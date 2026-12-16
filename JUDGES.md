@@ -101,14 +101,14 @@ That is the whole loop: **register → lesson → AI draft → teacher approval 
 
 Both servers send real WhatsApp messages. Meta only delivers our WhatsApp number's messages to phones registered with it, and for the finale **only the numbers of jury members Navya and Navneet are registered**. Navya, Navneet: this is for you.
 
-1. Open **Admin → Children** on the server you are using: https://slateai-prod.azurewebsites.net/admin/children or https://slateai-staging.azurewebsites.net/admin/children (no key needed).
+1. Open **Admin → Children** on the server you are using: https://slateai-prod.azurewebsites.net/admin/children or https://slateai-staging.azurewebsites.net/admin/children. Admin pages now need an admin's sign-in (D-131): ask Rahul for one.
 2. Pick any child, e.g. **Manjunath** (roll 15). Tap **Edit** under **Number 1**, type your 10-digit mobile number (`+91` is added for you), and tap **Save**. **Number 2** is optional: every message goes to each saved number.
 3. Make sure that child is absent today (on **Today**, edit the register if needed), then sign in as Shobha ([Real app](#4-real-app)) or follow the [5-minute path](#2-guided-demo-the-5-minute-path), confirm a lesson and tap **Approve and send now**.
 4. The message arrives on your WhatsApp in the child's home language, with a button that opens the [family pages](#what-the-parents-see). Open it, and answer as the child.
 
 - WhatsApp only goes to numbers saved on this page; the seeded numbers are never dialled. A saved number survives **Reset demo**.
 - Any other number is accepted by the page, but Meta won't deliver to it. Every family's pages can still be opened from **Family phone (simulated)** on the same page.
-- The admin page is open to anyone with the address, so please tap **Clear** on your number when you are done.
+- Please tap **Clear** on your number when you are done.
 
 ### Start today again: Reset today
 
@@ -157,7 +157,7 @@ The teacher app normally runs on today's real date. To use it as if it were an e
    - choose **Approve and send now**, or **Approve, send after 6 pm** as in a real school.
 4. If **Today** asks you to approve the evening message first, do it once: it is the short message every absent child's family gets.
 5. Back on **Today**, **See answers** shows each child's answer and level. **Missed**, **Back today** and **Week** show the rest.
-6. To see what a family received: get it on [your own WhatsApp](#get-the-link-on-your-own-whatsapp), or open **Admin → Children** and tap **Family phone (simulated)** next to the child.
+6. To see what a family received: get it on [your own WhatsApp](#get-the-link-on-your-own-whatsapp), or look at the family phone beside the teacher's in the [guided demo](#2-guided-demo-the-5-minute-path) (`/demo`). An admin can also open any child's from **Family phone (simulated)** on **Admin → Children**.
 
 ### What the parents see
 
@@ -245,7 +245,7 @@ All three teachers share one class, **Grade 3 · Kannada medium** (36 children),
 | Real | Simulated or fixed |
 |---|---|
 | **Every AI call**: Claude (lesson matching from voice or photo, choosing what to teach, writing messages and catch-ups, checking them) and Sarvam (speech-to-text, text-to-speech) | **SATS attendance**: a simulated feed, arriving at 9:00; **Bring in today's attendance** on `/demo` |
-| **The teacher app, approvals, the family pages, answers and levels**, stored in PostgreSQL on Azure | **WhatsApp delivery**: both servers send real WhatsApp templates, but Meta only delivers them to phones registered with it (jury members Navya and Navneet); every other family's pages open from **Family phone (simulated)** on `/admin/children`: see [Get the link on your own WhatsApp](#get-the-link-on-your-own-whatsapp) |
+| **The teacher app, approvals, the family pages, answers and levels**, stored in PostgreSQL on Azure | **WhatsApp delivery**: both servers send real WhatsApp templates, but Meta only delivers them to phones registered with it (jury members Navya and Navneet); every other family's pages open from the demo's family phone (`/demo`), or for an admin from **Family phone (simulated)** on `/admin/children`: see [Get the link on your own WhatsApp](#get-the-link-on-your-own-whatsapp) |
 | **The textbook**: Karnataka Grade 3 Maths (Kannada medium), all 61 lessons, with page numbers and descriptions read from the book | **The class**: 36 fictional children with first names only; families speak Kannada, Telugu, Tamil, Hindi or English |
 | **The 6 pm evening send**, the weekly star on Saturday, offline sync | In the demo, **Approve and send now** and **Send messages now** send at once instead of waiting for 6 pm |
 

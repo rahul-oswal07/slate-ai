@@ -52,8 +52,8 @@ public sealed record CurriculumProblems(IReadOnlyList<string> Problems);
 public sealed record ClassCurriculumConflict(IReadOnlyList<string> Missing);
 
 /// <summary>
-/// Review, publish and give out curricula on <c>/admin/curriculum</c> (T-147, D-125). Open to anyone with the address, like
-/// the other admin pages (D-112).
+/// Review, publish and give out curricula on <c>/admin/curriculum</c> (T-147, D-125). Admin only, like
+/// the other admin pages (D-131).
 /// </summary>
 public static class CurriculumAdminEndpoints
 {
@@ -66,7 +66,7 @@ public static class CurriculumAdminEndpoints
         app.MapGet("/api/admin/curricula", ListAsync)
             .WithTags("Admin")
             .WithSummary("Every stored curriculum, and which curriculum each class follows (T-147)")
-            .WithDescription("A class with no stored curriculum follows the built-in one (data/curriculum). Admin page; no key (D-112).");
+            .WithDescription("A class with no stored curriculum follows the built-in one (data/curriculum). Admin only (D-131).");
 
         app.MapGet("/api/admin/curricula/{id:guid}", GetAsync)
             .WithTags("Admin")
@@ -74,7 +74,7 @@ public static class CurriculumAdminEndpoints
             .WithDescription(
                 "Each lesson as in a curriculum file, with the answers code works out for its exercises, what the importer " +
                 "found (pages, description, other exercises, pictures described), its flags and whether it was reviewed. " +
-                "publishProblems says why a draft can't be published yet. Admin page; no key (D-112).");
+                "publishProblems says why a draft can't be published yet. Admin only (D-131).");
 
         app.MapPut("/api/admin/curricula/{id:guid}/lessons/{competencyId}", EditLessonAsync)
             .WithTags("Admin")
@@ -82,14 +82,14 @@ public static class CurriculumAdminEndpoints
             .WithDescription(
                 "The lesson must keep passing the curriculum rules; prerequisites must be earlier lessons. Idempotent per " +
                 "clientRequestId. 400 with errors by field, 404 unknown, 409 published (it never changes). Returns the " +
-                "curriculum. Admin page; no key (D-112).");
+                "curriculum. Admin only (D-131).");
 
         app.MapDelete("/api/admin/curricula/{id:guid}/lessons/{competencyId}", RemoveLessonAsync)
             .WithTags("Admin")
             .WithSummary("Remove a lesson from a draft (T-147)")
             .WithDescription(
                 "Also removes it from other lessons' prerequisites. ?clientRequestId= makes it idempotent. 404 unknown, 409 " +
-                "published. Returns the curriculum. Admin page; no key (D-112).");
+                "published. Returns the curriculum. Admin only (D-131).");
 
         app.MapPost("/api/admin/curricula/{id:guid}/publish", PublishAsync)
             .WithTags("Admin")
@@ -97,7 +97,7 @@ public static class CurriculumAdminEndpoints
             .WithDescription(
                 "Every lesson reviewed and the whole curriculum passing the curriculum file's rules; then it never changes " +
                 "again and classes can follow it. Its lessons' descriptions become what today's message is built on. 409 " +
-                "with the problems otherwise. Admin page; no key (D-112).");
+                "with the problems otherwise. Admin only (D-131).");
 
         app.MapPut("/api/admin/classes/{classId:guid}/curriculum", SetClassCurriculumAsync)
             .WithTags("Admin")
@@ -105,7 +105,7 @@ public static class CurriculumAdminEndpoints
             .WithDescription(
                 "curriculumId: a published curriculum, or null for the built-in one. 409 with the lesson IDs when the " +
                 "class has already used lessons the curriculum doesn't have (its days, today's messages and catch-ups " +
-                "point at them). 400 not a published curriculum, 404 unknown class. Admin page; no key (D-112).");
+                "point at them). 400 not a published curriculum, 404 unknown class. Admin only (D-131).");
         return app;
     }
 

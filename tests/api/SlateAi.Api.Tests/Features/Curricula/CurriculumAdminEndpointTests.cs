@@ -30,7 +30,7 @@ public sealed class CurriculumAdminEndpointTests
     public async Task The_list_has_every_curriculum_and_class_and_a_curriculum_shows_answers_flags_and_why_it_can_t_be_published()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var list = (await client.GetFromJsonAsync<AdminCurricula>(Url, Ct))!;
         var view = (await client.GetFromJsonAsync<AdminCurriculumView>($"{Url}/{_id}", Ct))!;
@@ -49,7 +49,7 @@ public sealed class CurriculumAdminEndpointTests
     public async Task An_edit_that_breaks_a_rule_is_400_by_field_and_a_good_one_returns_the_curriculum_with_code_s_answers()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
         var lesson = $"{Url}/{_id}/lessons/M3.ADD.CARRY";
 
         var bad = await client.PutAsJsonAsync(lesson, DraftRulesTests.Edit() with { Prerequisites = ["M3.ADD.CARRY"] }, Ct);
@@ -72,7 +72,7 @@ public sealed class CurriculumAdminEndpointTests
     public async Task Publishing_a_draft_with_unreviewed_lessons_is_409_with_why_and_a_published_one_never_changes()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var early = await client.PostAsJsonAsync($"{Url}/{_id}/publish", new PublishCurriculumRequest(Guid.NewGuid()), Ct);
         await client.PutAsJsonAsync($"{Url}/{_id}/lessons/M3.ADD.CARRY", DraftRulesTests.Edit() with { Reviewed = true }, Ct);
@@ -92,7 +92,7 @@ public sealed class CurriculumAdminEndpointTests
     {
         _store.Used[ClassId] = ["M3.NUM.TENS"];
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
         var url = $"/api/admin/classes/{ClassId}/curriculum";
 
         var draft = await client.PutAsJsonAsync(url, new SetClassCurriculumRequest(Guid.NewGuid(), _id), Ct);

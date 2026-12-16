@@ -16,8 +16,8 @@ function greetingFileName({ clipId, teacherName, recordedAt }: AdminGreeting) {
 }
 
 /**
- * /admin/greetings (T-66, D-83): every teacher's recorded greeting, to listen to. Linked from nowhere, no teacher
- * sign-in and no key: open to anyone with the address (D-112).
+ * /admin/greetings (T-66, D-83): every teacher's recorded greeting, to listen to. Linked from nowhere;
+ * open only to a signed-in admin (D-131).
  */
 export function GreetingsAdminScreen() {
   const { t } = useTranslation()

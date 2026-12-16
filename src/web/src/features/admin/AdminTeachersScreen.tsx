@@ -4,7 +4,7 @@ import { AdminPage, AdminQuery } from './AdminPage'
 import { type AdminTeacher, adminTime, useAdminTeachers, useClearConsent } from './useAdmin'
 
 /**
- * /admin/teachers (T-133; open without a key, D-112): each teacher's voice consent and greeting. Clear consent deletes
+ * /admin/teachers (T-133; admin only, D-131): each teacher's voice consent and greeting. Clear consent deletes
  * her greeting (D-44) and clears Teacher.ConsentAt, so at her next visit she sees the first-run Welcome and records her
  * greeting with her consent again. It asks first.
  */

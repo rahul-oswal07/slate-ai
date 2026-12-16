@@ -16,7 +16,7 @@ const children: AdminChild[] = [
 ]
 
 /**
- * The admin API (no key, D-112): GET lists the class; PUT …/phone saves number 1 or 2 (`slot`, T-140) as E.164, clears
+ * The admin API (admin only, D-131): GET lists the class; PUT …/phone saves number 1 or 2 (`slot`, T-140) as E.164, clears
  * it (blank) or refuses a short number (400); PUT …/language changes the home language (T-122), or fails with 500 when `languageFails`.
  */
 function stubApi({ languageFails = false, demo = false }: { languageFails?: boolean; demo?: boolean } = {}) {

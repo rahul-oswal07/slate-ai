@@ -4,6 +4,7 @@ import { CurriculumAdminScreen } from '../features/admin/CurriculumAdminScreen'
 import { CurriculumReviewScreen } from '../features/admin/CurriculumReviewScreen'
 import { AdminTeachersScreen } from '../features/admin/AdminTeachersScreen'
 import { AdminDemoScreen } from '../features/admin/AdminDemoScreen'
+import { AdminGate } from '../features/admin/AdminGate'
 import { AdminIndexScreen } from '../features/admin/AdminIndexScreen'
 import { GreetingsAdminScreen } from '../features/admin/GreetingsAdminScreen'
 import { LessonAudioAdminScreen } from '../features/admin/LessonAudioAdminScreen'
@@ -42,16 +43,18 @@ export function App() {
       {/* Each demo panel on its own, for a second screen or a real phone (T-126). */}
       <Route path="demo/ai" element={<DemoAiScreen />} />
       <Route path="demo/family/:childId" element={<DemoFamilyScreen />} />
-      {/* Admin pages for Rahul: linked from nowhere, opened only with the key in their link (T-66, T-67). */}
-      <Route path="admin" element={<AdminIndexScreen />} />
-      <Route path="admin/greetings" element={<GreetingsAdminScreen />} />
-      <Route path="admin/lesson-audio" element={<LessonAudioAdminScreen />} />
-      <Route path="admin/lesson-links" element={<LessonLinksAdminScreen />} />
-      <Route path="admin/curriculum" element={<CurriculumAdminScreen />} />
-      <Route path="admin/curriculum/:id" element={<CurriculumReviewScreen />} />
-      <Route path="admin/children" element={<AdminChildrenScreen />} />
-      <Route path="admin/teachers" element={<AdminTeachersScreen />} />
-      <Route path="admin/demo" element={<AdminDemoScreen />} />
+      {/* Admin pages: linked from nowhere in the app, open only to a signed-in admin (D-131). */}
+      <Route element={<AdminGate />}>
+        <Route path="admin" element={<AdminIndexScreen />} />
+        <Route path="admin/greetings" element={<GreetingsAdminScreen />} />
+        <Route path="admin/lesson-audio" element={<LessonAudioAdminScreen />} />
+        <Route path="admin/lesson-links" element={<LessonLinksAdminScreen />} />
+        <Route path="admin/curriculum" element={<CurriculumAdminScreen />} />
+        <Route path="admin/curriculum/:id" element={<CurriculumReviewScreen />} />
+        <Route path="admin/children" element={<AdminChildrenScreen />} />
+        <Route path="admin/teachers" element={<AdminTeachersScreen />} />
+        <Route path="admin/demo" element={<AdminDemoScreen />} />
+      </Route>
       <Route element={<AppShell />}>
         <Route path="login" element={<LoginScreen />} />
         <Route element={<TeacherGate need="setup" />}>

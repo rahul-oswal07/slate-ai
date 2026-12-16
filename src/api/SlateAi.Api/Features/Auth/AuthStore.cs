@@ -12,6 +12,9 @@ public interface IAuthStore
     /// <summary>The teacher with this normalised phone number, or null.</summary>
     Task<TeacherLogin?> FindByPhoneAsync(string phone, CancellationToken cancellationToken);
 
+    /// <summary>The teacher's phone as stored, or null if they no longer exist; for the admin check (D-131).</summary>
+    Task<string?> GetPhoneAsync(Guid teacherId, CancellationToken cancellationToken);
+
     /// <summary>Stores the failed-attempt count and, once the limit is reached, the lock end.</summary>
     Task SetPinFailuresAsync(
         Guid teacherId, int failedAttempts, DateTimeOffset? lockedUntil, CancellationToken cancellationToken);
@@ -29,6 +32,12 @@ public sealed class AuthStore(AppDbContext db) : IAuthStore
         db.Teachers
             .Where(t => t.Phone == phone)
             .Select(t => new TeacherLogin(t.Id, t.PinHash, t.FailedPinAttempts, t.PinLockedUntil))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public Task<string?> GetPhoneAsync(Guid teacherId, CancellationToken cancellationToken) =>
+        db.Teachers
+            .Where(t => t.Id == teacherId)
+            .Select(t => t.Phone)
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task SetPinFailuresAsync(

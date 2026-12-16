@@ -74,7 +74,7 @@ export function adminTime(at: string, language: string) {
   }).format(new Date(at))
 }
 
-/** Every greeting (T-66); no key needed (D-112). */
+/** Every greeting (T-66); admin only (D-131). */
 export function useAdminGreetings() {
   return useQuery({
     queryKey: ['admin', 'greetings'],

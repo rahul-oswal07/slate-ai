@@ -18,7 +18,7 @@ public sealed record SetLessonContentRequest(Guid ClientRequestId, string? Descr
 
 /// <summary>
 /// Edits a lesson's description and examples on <c>/admin/lesson-links</c> (T-141, D-123). The list itself comes with
-/// the lesson links (<c>GET /api/admin/lesson-links</c>). Open to anyone with the address, like the other admin pages (D-112).
+/// the lesson links (<c>GET /api/admin/lesson-links</c>). Admin only, like the other admin pages (D-131).
 /// </summary>
 public static class LessonContentEndpoints
 {
@@ -35,7 +35,7 @@ public static class LessonContentEndpoints
                 "Body { clientRequestId, description, examples[] }: a description of at most 700 characters and 1–4 " +
                 "examples of at most 200, no braces; all blank removes it. Idempotent per clientRequestId. 400 for text " +
                 "that breaks the rules, 404 for a lesson not in the curriculum. A new today's message for the lesson " +
-                "builds its spoken concept on it; the startup load never overwrites an edit. Admin page; no key (D-112).");
+                "builds its spoken concept on it; the startup load never overwrites an edit. Admin only (D-131).");
         return app;
     }
 

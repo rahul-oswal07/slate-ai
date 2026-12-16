@@ -28,7 +28,7 @@ public sealed class LessonLinkEndpointTests
     {
         _store.Links["M3.SUB.BORROW"] = "https://diksha.gov.in/play/content/do_9";
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.GetAsync(Url, Ct);
         var body = (await response.Content.ReadFromJsonAsync<AdminLessonLinksResponse>(Ct))!;
@@ -47,7 +47,7 @@ public sealed class LessonLinkEndpointTests
     public async Task Sets_replaces_and_removes_a_link_and_a_replay_changes_nothing()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
         var first = Guid.NewGuid();
 
         var set = await PutAsync(client, first, "  https://diksha.gov.in/play/content/do_1 ");
@@ -73,7 +73,7 @@ public sealed class LessonLinkEndpointTests
     public async Task Anything_but_an_https_link_is_refused(string url)
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await PutAsync(client, Guid.NewGuid(), url);
 
@@ -86,7 +86,7 @@ public sealed class LessonLinkEndpointTests
     public async Task A_lesson_not_in_the_curriculum_is_not_found()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PutAsJsonAsync(
             $"{Url}/M3.NOPE", new SetLessonLinkRequest(Guid.NewGuid(), "https://diksha.gov.in/x"), Ct);
@@ -98,10 +98,10 @@ public sealed class LessonLinkEndpointTests
     [Theory]
     [InlineData("Production")]
     [InlineData("Staging")]
-    public async Task It_opens_and_saves_without_a_key_D112(string environment)
+    public async Task It_opens_and_saves_for_an_admin_D131(string environment)
     {
         await using var factory = Create(environment);
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(Url, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await PutAsync(client, Guid.NewGuid(), "https://diksha.gov.in/x")).StatusCode);

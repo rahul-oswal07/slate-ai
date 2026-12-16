@@ -212,7 +212,7 @@ public sealed class VoiceUploadEndpointTests
 
         await client.PutAsJsonAsync(DayUrl, confirm, Ct);
         await client.PutAsJsonAsync(DayUrl, confirm, Ct);
-        using var admin = factory.CreateHttpsClient();
+        using var admin = factory.CreateAdminClient();
         var listed = await admin.GetAsync("/api/admin/lesson-feedback", Ct);
 
         var saved = Assert.Single(_store.Feedback).Feedback;

@@ -1160,6 +1160,10 @@
       "removeLesson": "Remove this lesson",
       "removeLessonConfirm": "Yes, remove it",
       "notSaved": "Not saved: {{detail}}"
+    },
+    "gate": {
+      "signInLead": "Sign in with an admin's phone number and PIN to open these pages.",
+      "notAdmin": "This account can't open the admin pages. Log out, then sign in with an admin's phone number."
     }
   },
   "settings": {

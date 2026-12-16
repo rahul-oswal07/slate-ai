@@ -105,7 +105,9 @@ public sealed class DeliveryStoreDbTests(PostgresFixture postgres)
     [Fact]
     public async Task Each_pending_row_carries_its_own_saved_number_and_a_seeded_or_cleared_one_gives_none_T140()
     {
-        await using var api = await DemoClassApi.StartAsync(postgres);
+        // The numbers are saved on the admin page, so the demo teacher (seeded phone) is made an admin (D-131).
+        await using var api = await DemoClassApi.StartAsync(
+            postgres, new Dictionary<string, string?> { ["Admin:Phones:0"] = "9000000000" });
         var today = SchoolClock.Today(TimeProvider.System);
         var ravi = api.ChildIds[3];       // both numbers saved
         var manjunath = api.ChildIds[14]; // only the seed's number 1 (never dialled) and number 2 saved then cleared

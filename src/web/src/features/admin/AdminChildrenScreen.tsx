@@ -14,7 +14,7 @@ import {
 } from './useAdmin'
 
 /**
- * /admin/children (T-118; open without a key, D-112): every class's children with the numbers their family's WhatsApp
+ * /admin/children (T-118; admin only, D-131): every class's children with the numbers their family's WhatsApp
  * goes to. WhatsApp uses only numbers saved here (T-123, D-114): each family has an optional Number 1 and Number 2, and
  * every message goes to each one saved (T-140, D-122); with neither it skips the family. Seeded numbers are fictional
  * and never shown. Saved numbers survive the demo Reset.

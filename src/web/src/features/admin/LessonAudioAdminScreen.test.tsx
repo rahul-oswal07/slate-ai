@@ -60,7 +60,7 @@ function renderAt(url: string) {
   )
 }
 
-/** The admin API for the day view: any date answers with `body`, no key needed (D-112). */
+/** The admin API for the day view: any date answers with `body`, admin only (D-131). */
 function stubApi(body: AdminLessonAudioDay) {
   const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
     return String(input).endsWith('/audio')

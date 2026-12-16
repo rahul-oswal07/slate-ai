@@ -21,7 +21,7 @@ public sealed class AdminDemoEndpointTests
     public async Task Starts_off_and_switches_on_and_off()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var before = await client.GetAsync(Url, Ct);
         var on = await client.PutAsJsonAsync($"{Url}/school-date", new SetSchoolDateSwitchRequest(Guid.NewGuid(), true), Ct);
@@ -40,7 +40,7 @@ public sealed class AdminDemoEndpointTests
     public async Task A_replayed_request_applies_once()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
         var request = new SetSchoolDateSwitchRequest(Guid.NewGuid(), true);
 
         await client.PutAsJsonAsync($"{Url}/school-date", request, Ct);
@@ -54,7 +54,7 @@ public sealed class AdminDemoEndpointTests
     public async Task Switching_without_a_client_request_id_is_400()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PutAsJsonAsync($"{Url}/school-date", new SetSchoolDateSwitchRequest(Guid.Empty, true), Ct);
 
@@ -66,7 +66,7 @@ public sealed class AdminDemoEndpointTests
     public async Task With_the_demo_off_there_is_nothing_to_switch()
     {
         await using var factory = Create(demoEnabled: false);
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var state = await client.GetFromJsonAsync<AdminDemo>(Url, Ct);
         var response = await client.PutAsJsonAsync($"{Url}/school-date", new SetSchoolDateSwitchRequest(Guid.NewGuid(), true), Ct);
@@ -80,10 +80,10 @@ public sealed class AdminDemoEndpointTests
     [InlineData("Production")]
     [InlineData("Staging")]
     [InlineData("Development")]
-    public async Task Opens_without_a_key_in_every_environment_and_is_not_indexed_D112(string environment)
+    public async Task Opens_for_an_admin_in_every_environment_and_is_not_indexed_D131(string environment)
     {
         await using var factory = Create(environment: environment);
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.GetAsync(Url, Ct);
 

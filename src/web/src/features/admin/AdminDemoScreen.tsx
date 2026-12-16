@@ -4,7 +4,7 @@ import { AdminPage, AdminQuery } from './AdminPage'
 import { type AdminDemo, adminTime, useAdminDemo, useSetSchoolDateSwitch } from './useAdmin'
 
 /**
- * /admin/demo (T-134; open without a key, D-112): the switch that lets the demo teacher act as a past school day, to
+ * /admin/demo (T-134; admin only, D-131): the switch that lets the demo teacher act as a past school day, to
  * make test data (D-120). One per server, saved in the database, off until switched on. Off: no bar in the app and the
  * server ignores any chosen day.
  */

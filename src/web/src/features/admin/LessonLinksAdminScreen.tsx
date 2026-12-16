@@ -11,7 +11,7 @@ import { type AdminLessonLink, type AdminLessonLinks, useAdminLessonLinks, useSe
 type Chapter = AdminLessonLinks['chapters'][number]
 
 /**
- * /admin/lesson-links (T-94, D-106; open without a key, D-112): every chapter and lesson of the curriculum with its video link. Whoever sets
+ * /admin/lesson-links (T-94, D-106; admin only, D-131): every chapter and lesson of the curriculum with its video link. Whoever sets
  * a link here has checked it on a phone; code copies it into a new today's message for that lesson, never the AI.
  * Chapters start folded with "N of M linked"; search and "Only lessons without a link" narrow the list; she types in
  * as many rows as she likes and saves them together from the bar at the bottom. Under each lesson, "About this lesson"

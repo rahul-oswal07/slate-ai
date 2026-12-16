@@ -20,6 +20,8 @@ export type Me = {
    * above describe that default. Missing in a `me` cached before T-115. Which one the app shows: `currentClass.ts`.
    */
   classes?: ClassInfo[]
+  /** Whether she may open the admin pages (D-131). Missing in a `me` cached before it existed, which reads as no. */
+  isAdmin?: boolean
 }
 
 /** One of her classes (T-115). */
@@ -113,3 +115,11 @@ export function normalisePhone(input: string): string | null {
 }
 
 export const isPin = (pin: string) => /^\d{4,6}$/.test(pin)
+
+/**
+ * Where sign-in goes afterwards when it was opened from an admin page (`/login?next=/admin/…`, D-131). Only an admin
+ * path on this site is accepted, so a crafted link can't send her anywhere else.
+ */
+export function adminNext(next: string | null): string | null {
+  return next !== null && /^\/admin(?:[/?#][^\\]*)?$/.test(next) ? next : null
+}

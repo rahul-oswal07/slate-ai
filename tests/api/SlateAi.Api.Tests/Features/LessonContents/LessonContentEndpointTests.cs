@@ -28,7 +28,7 @@ public sealed class LessonContentEndpointTests
     {
         _store.Contents["M3.SUB.BORROW"] = new StoredLessonContent("Open a bundle of ten.", ["52 − 18: open a ten."], "textbook");
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var body = (await client.GetFromJsonAsync<AdminLessonLinksResponse>("/api/admin/lesson-links", Ct))!;
 
@@ -42,7 +42,7 @@ public sealed class LessonContentEndpointTests
     public async Task Sets_trims_and_removes_content_marks_it_edited_and_a_replay_changes_nothing()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
         var first = Guid.NewGuid();
 
         var set = await PutAsync(client, first, "  Look at the tens first. ", [" 52 and 25: 52 is more. ", "", null]);
@@ -68,7 +68,7 @@ public sealed class LessonContentEndpointTests
     public async Task Content_that_breaks_the_rules_is_refused_and_says_which_field(string description, string example, string field)
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await PutAsync(client, Guid.NewGuid(), description, [example]);
 
@@ -81,7 +81,7 @@ public sealed class LessonContentEndpointTests
     public async Task A_lesson_not_in_the_curriculum_is_not_found()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PutAsJsonAsync(
             $"{Url}/M3.NOPE", new SetLessonContentRequest(Guid.NewGuid(), "A description", ["An example"]), Ct);
@@ -91,10 +91,10 @@ public sealed class LessonContentEndpointTests
     }
 
     [Fact]
-    public async Task It_saves_without_a_key_on_production_D112()
+    public async Task It_saves_for_an_admin_on_production_D131()
     {
         await using var factory = Create("Production");
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         Assert.Equal(HttpStatusCode.OK, (await PutAsync(client, Guid.NewGuid(), "A description", ["An example"])).StatusCode);
     }

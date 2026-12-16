@@ -263,12 +263,59 @@ public sealed class AuthEndpointTests
         Assert.Null(_store.ConsentAt);
     }
 
-    private ApiFactory Create() =>
-        FakeApi.Create(services =>
-        {
-            services.AddSingleton<IAuthStore>(_store);
-            services.AddSingleton<TimeProvider>(_clock);
-        });
+    [Fact]
+    public async Task A_teacher_whose_phone_is_listed_is_an_admin_and_opens_the_admin_routes_D131()
+    {
+        await using var factory = Create(adminPhones: "+91 90000 00000");
+        using var client = factory.CreateHttpsClient();
+
+        var signedIn = await (await SignInAsync(client, Phone, Pin)).Content.ReadFromJsonAsync<MeResponse>(Ct);
+        var me = await client.GetFromJsonAsync<MeResponse>("/api/me", Ct);
+        var admin = await client.GetAsync("/api/admin/lesson-links", Ct);
+
+        Assert.True(signedIn!.IsAdmin);
+        Assert.True(me!.IsAdmin);
+        Assert.Equal(HttpStatusCode.OK, admin.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_teacher_whose_phone_is_not_listed_is_not_an_admin_and_gets_404_D131()
+    {
+        await using var factory = Create(adminPhones: "9123456789");
+        using var client = factory.CreateHttpsClient();
+
+        var signedIn = await (await SignInAsync(client, Phone, Pin)).Content.ReadFromJsonAsync<MeResponse>(Ct);
+        var me = await client.GetFromJsonAsync<MeResponse>("/api/me", Ct);
+        var admin = await client.GetAsync("/api/admin/lesson-links", Ct);
+
+        Assert.False(signedIn!.IsAdmin);
+        Assert.False(me!.IsAdmin);
+        Assert.Equal(HttpStatusCode.NotFound, admin.StatusCode);
+    }
+
+    [Fact]
+    public async Task Signing_out_closes_the_admin_routes_D131()
+    {
+        await using var factory = Create(adminPhones: Phone);
+        using var client = factory.CreateHttpsClient();
+        await SignInAsync(client, Phone, Pin);
+
+        await client.PostAsync("/api/auth/logout", null, Ct);
+        var admin = await client.GetAsync("/api/admin/lesson-links", Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, admin.StatusCode);
+    }
+
+    private ApiFactory Create(string? adminPhones = null) =>
+        FakeApi.Create(
+            services =>
+            {
+                services.AddSingleton<IAuthStore>(_store);
+                services.AddSingleton<TimeProvider>(_clock);
+                // The real check (D-131): her phone against Admin:Phones.
+                services.AddScoped<IAdminAccess, AdminAccess>();
+            },
+            settings: new Dictionary<string, string?> { ["Admin:Phones:0"] = adminPhones });
 
     private static string CurriculumUrl(Guid classId) => $"/api/classes/{classId}/curriculum";
 
@@ -307,6 +354,9 @@ public sealed class AuthEndpointTests
             Task.FromResult(phone == _phone
                 ? new TeacherLogin(TeacherId, PinHash, FailedPinAttempts, PinLockedUntil)
                 : null);
+
+        public Task<string?> GetPhoneAsync(Guid teacherId, CancellationToken cancellationToken) =>
+            Task.FromResult(teacherId == TeacherId ? _phone : null);
 
         public Task SetPinFailuresAsync(
             Guid teacherId, int failedAttempts, DateTimeOffset? lockedUntil, CancellationToken cancellationToken)

@@ -17,7 +17,7 @@ Today's message's spoken concept (D-91, the lesson audio since D-105) was 3 sent
   - They come from `data/lesson-content/grade3-maths.json`: read from the KTBS textbook in our own words (the book is not to be republished), with the book's methods and numbers.
   - No characters' names, and no pair of the book's exercises in an example.
 - **Loaded at startup on every server.** New lessons are added and unedited rows follow the file. **An edit on `/admin/lesson-links` is never overwritten** (`EditedAt`).
-- **Editable on `/admin/lesson-links`** ("About this lesson"), open like the other admin pages (D-112).
+- **Editable on `/admin/lesson-links`** ("About this lesson"), open like the other admin pages (D-112; since D-131, to a signed-in admin only).
 - **A9 builds the concept on it**: 5–6 sentences, 80–110 words, about a minute with the AI notice. It says what the lesson is and the book's way, walks through one worked example step by step, and ends with the idea to remember. Prompts: `a9-todays-message` v5, `a9-todays-message-sums` v2, `a9-todays-message-lesson` v2.
 - **Code checks** (guardrails 2 and 4):
   - The concept may be at most 6 sentences and 140 words.

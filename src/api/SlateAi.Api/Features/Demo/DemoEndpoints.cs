@@ -233,6 +233,7 @@ public static class DemoEndpoints
             return TypedResults.NotFound();
         }
 
+        // No PIN here, so the session isn't marked as a PIN one and never opens the admin pages (D-131).
         await http.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
             AuthClaims.Teacher(me.TeacherId, me.ClassIds, CookieAuthenticationDefaults.AuthenticationScheme),
