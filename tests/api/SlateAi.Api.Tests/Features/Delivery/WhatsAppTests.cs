@@ -38,7 +38,7 @@ public sealed class WhatsAppTests
             : [() => StubHttpHandler.Json("""{"messaging_product":"whatsapp","messages":[{"id":"wamid.ABC"}]}""")]);
         var options = Options.Create(settings ?? Settings());
         var client = new WhatsAppClient(new HttpClient(http), options, NullLogger<WhatsAppClient>.Instance);
-        return (new WhatsAppChannel(client, options), http);
+        return (new WhatsAppChannel(client, options, new FixedClock(new(2026, 12, 17, 13, 0, 0, TimeSpan.Zero))), http);
     }
 
     [Fact]
@@ -82,6 +82,24 @@ public sealed class WhatsAppTests
 
         using var json = JsonDocument.Parse(Assert.Single(http.Requests).Body);
         Assert.Equal(message.DeliveryId.ToString(), json.RootElement.GetProperty("biz_opaque_callback_data").GetString());
+    }
+
+    [Theory]
+    [InlineData("utility", true, "0.115")]
+    [InlineData("marketing", true, null)] // not in the list: no price, rather than free
+    [InlineData("utility", false, null)] // refused: not charged
+    public async Task A_sent_message_gets_the_price_of_its_templates_category_T202(string category, bool accepted, string? price)
+    {
+        var settings = Settings();
+        settings.Evening.Category = category;
+        settings.Prices = [new() { CountryCode = "91", From = new(2026, 10, 1), Categories = new() { ["utility"] = 0.115m } }];
+        var (channel, _) = accepted
+            ? Create(settings)
+            : Create(settings, () => StubHttpHandler.Json("""{"error":{"code":132001}}""", System.Net.HttpStatusCode.BadRequest));
+
+        var result = await channel.SendAsync(Evening(Ravi), Ct);
+
+        Assert.Equal(price, result.Price?.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
     [Fact]
@@ -138,6 +156,9 @@ public sealed class WhatsAppTests
         configuration.GetSection(WhatsAppOptions.Section).Bind(settings);
 
         Assert.Equal("", settings.Evening.Name);
+        // T-202: a price for today in both categories Meta could bill our templates in.
+        Assert.Equal("INR", settings.Currency);
+        Assert.All(["utility", "marketing"], c => Assert.NotNull(MessagePrices.For(settings.Prices, c, RaviPhone, new(2026, 12, 17))));
         Assert.Equal("todays_lesson_link_v1", settings.Todays.Name);
         Assert.Equal(["en", "hi", "kn", "ta", "te"], settings.Todays.Languages.Keys.Order());
         Assert.Equal("catchup_link_v1", settings.CatchUp.Name);

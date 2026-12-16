@@ -25,12 +25,25 @@ export interface Delivery {
   deliveredAt: string | null
 }
 
+/** What WhatsApp messages cost (T-202): an estimate from the server's price list. `unpriced` ones aren't in `amount`. */
+export interface MessageCost {
+  amount: number
+  messages: number
+  unpriced: number
+}
+
+export interface DeliveryLog {
+  date: string
+  deliveries: Delivery[]
+  cost: { currency: string; day: MessageCost; month: MessageCost }
+}
+
 /** `GET /api/admin/deliveries`: what was queued on a day (IST); a blank day is today, a blank class all of them. */
 export function useDeliveries(date: string, classId: string) {
   const query = new URLSearchParams({ ...(date && { date }), ...(classId && { classId }) }).toString()
   return useQuery({
     queryKey: ['admin', 'deliveries', date, classId],
-    queryFn: () => api<{ date: string; deliveries: Delivery[] }>(`/api/admin/deliveries${query && `?${query}`}`),
+    queryFn: () => api<DeliveryLog>(`/api/admin/deliveries${query && `?${query}`}`),
     retry: false,
   })
 }

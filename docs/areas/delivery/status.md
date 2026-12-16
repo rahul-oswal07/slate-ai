@@ -18,12 +18,14 @@ Spec: [`spec.md`](spec.md)
 
 - **Job log (T-162):** the worker's four jobs (`SendJobs`) run one at a time, by the minute timer or by Run now on `/admin/jobs`, through the same `EveningSendWorker.RunJobAsync`. Each run is noted in `JobRuns`; failing to note one never stops a send.
 - **Delivery statuses (T-200):** Meta's webhook marks a sent message delivered (with Meta's time) or failed (with Meta's code), and the delivery log shows it. Delivered wins over failed, and a repeated or late status changes nothing. Read isn't stored (D-20). It works with the chat lesson off.
+- **Cost (T-202):** each sent WhatsApp message keeps its price from `WhatsApp:Prices` (dated, by country and category), and Meta's delivered status corrects it. The delivery log shows the day's and the month's total, without tax. Not counted: the replies in the chat (T-106), which Meta charges for after the first 1,000 a month.
 - **The webhook answers once `WhatsApp:AppSecret` and `WhatsApp:VerifyToken` are set** (404 until then). With the chat lesson off it takes statuses, STOP and START; other taps do nothing.
 - **START in the chat (T-206):** undoes the family's own STOP for every child of that number and confirms; consent No or No phone stays and gets no confirmation. Needs the webhook, like STOP.
 - **Delivery log (T-154):** `/admin/deliveries` shows every row of the outbox for a day with why it was skipped or failed, and retries a failed one. `ParentDeliveries.LastTriedAt` is the time of the latest try.
 
 ## Known gaps and drafts
 
+- The prices in `WhatsApp:Prices` (utility ₹0.115, marketing ₹0.8631) come from third-party price lists: Meta's page has no rupee figures in its text. Check them against the rate card in Meta's WhatsApp Manager.
 - The webhook isn't connected at Meta for any server, so every message stays "Sent" in the log and STOP typed in the chat isn't seen. Steps in [`whatsapp-setup.md`](../../whatsapp-setup.md) §5.
 - WhatsApp is simulated unless `Delivery:Channel=whatsapp` (T-40).
 - Step 2 (T-106) isn't switched on anywhere and hasn't been tried on a phone: it needs `todays_lesson_chat_v1` live at Meta, the app secret, the verify token and the webhook set up. In the chat the picture question is written ("47 ? 52"), not drawn.

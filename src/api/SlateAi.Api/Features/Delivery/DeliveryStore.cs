@@ -18,7 +18,8 @@ public sealed record PendingDelivery(
 
 /// <param name="Status">A <see cref="DeliveryStatus"/> value.</param>
 public sealed record DeliveryUpdate(
-    Guid Id, string Status, string Channel, string? ProviderMessageId, string? Error, DateTimeOffset? SentAt);
+    Guid Id, string Status, string Channel, string? ProviderMessageId, string? Error, DateTimeOffset? SentAt,
+    decimal? Price = null);
 
 /// <summary>Database side of the delivery outbox, behind an interface so the dispatcher can be tested with a fake.</summary>
 public interface IDeliveryStore
@@ -154,7 +155,8 @@ public sealed class DeliveryStore(AppDbContext db, ICurriculumProvider curricula
                 .SetProperty(d => d.Channel, update.Channel)
                 .SetProperty(d => d.ProviderMessageId, update.ProviderMessageId)
                 .SetProperty(d => d.LastError, update.Error)
-                .SetProperty(d => d.SentAt, update.SentAt), cancellationToken);
+                .SetProperty(d => d.SentAt, update.SentAt)
+                .SetProperty(d => d.Price, update.Price), cancellationToken);
 
     /// <summary>The family's numbers a message goes to (T-140, D-122): each has its own row.</summary>
     public static readonly short[] Recipients = [1, 2];

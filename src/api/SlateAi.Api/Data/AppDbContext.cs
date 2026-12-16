@@ -285,6 +285,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(d => d.Channel).HasMaxLength(10);
             e.Property(d => d.ProviderMessageId).HasMaxLength(100);
             e.Property(d => d.LastError).HasMaxLength(40);
+            e.Property(d => d.Price).HasPrecision(10, 4);
             e.HasOne<Class>().WithMany().HasForeignKey(d => d.ClassId);
             e.HasOne<Child>().WithMany().HasForeignKey(d => d.ChildId).OnDelete(DeleteBehavior.Cascade);
             // A message has one delivery per family number (T-140, D-122), so these are one-to-many.

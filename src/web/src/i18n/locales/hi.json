@@ -1434,7 +1434,13 @@
         "chatTemplate": "आज का पाठ चैट के अंदर",
         "notSent": "अभी WhatsApp से नहीं जाता"
       },
-      "delivered": "पहुँच गया, {{time}}"
+      "delivered": "पहुँच गया, {{time}}",
+      "cost": {
+        "total": "WhatsApp खर्च: इस दिन {{day}} · {{name}} में {{month}}",
+        "note": "Meta की मूल्य सूची से अनुमान, टैक्स के बिना। चैट के जवाब इसमें नहीं गिने गए।",
+        "unpriced_one": "{{count}} संदेश का दाम नहीं है, वह इसमें नहीं है।",
+        "unpriced_other": "{{count}} संदेशों का दाम नहीं है, वे इसमें नहीं हैं।"
+      }
     },
     "approvals": {
       "title": "मंज़ूरियाँ",

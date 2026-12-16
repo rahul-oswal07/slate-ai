@@ -21,7 +21,7 @@ public static class DeliveryLogKind
 public sealed record DeliveryLogEntry(
     Guid Id, Guid ClassId, string Kind, Guid ChildId, int RollNo, string FirstName, int Slot, string? Phone, string Status,
     string? Channel, string? Error, int Attempts, DateTimeOffset QueuedAt, DateTimeOffset? LastTriedAt, DateTimeOffset? SentAt,
-    DateTimeOffset? DeliveredAt = null);
+    DateTimeOffset? DeliveredAt = null, decimal? Price = null);
 
 public enum DeliveryRetry
 {
@@ -41,6 +41,13 @@ public interface IDeliveryLogStore
 {
     /// <summary>The deliveries queued on a school day (IST), of one class or all, newest first.</summary>
     Task<IReadOnlyList<DeliveryLogEntry>> GetDayAsync(DateOnly date, Guid? classId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The WhatsApp messages sent and not failed, of those queued in the month (IST) of <paramref name="date"/>, counted by
+    /// price (T-202).
+    /// </summary>
+    Task<IReadOnlyList<(decimal? Price, int Count)>> GetMonthPricesAsync(
+        DateOnly date, Guid? classId, CancellationToken cancellationToken);
 
     /// <summary>Puts a failed delivery back to waiting, with its tries counted from 0 again. It makes no new message.</summary>
     Task<DeliveryRetry> RetryAsync(Guid clientRequestId, Guid id, DateTimeOffset now, CancellationToken cancellationToken);
@@ -76,8 +83,23 @@ public sealed class DeliveryLogStore(AppDbContext db) : IDeliveryLogStore
                     d.Recipient == 2
                         ? (c.ParentPhone2SetAt != null ? c.ParentPhone2 : null)
                         : (c.ParentPhoneSetAt != null ? c.ParentPhone : null),
-                    d.Status, d.Channel, d.LastError, d.Attempts, d.CreatedAt, d.LastTriedAt, d.SentAt, d.DeliveredAt))
+                    d.Status, d.Channel, d.LastError, d.Attempts, d.CreatedAt, d.LastTriedAt, d.SentAt, d.DeliveredAt, d.Price))
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<(decimal? Price, int Count)>> GetMonthPricesAsync(
+        DateOnly date, Guid? classId, CancellationToken cancellationToken)
+    {
+        var first = new DateOnly(date.Year, date.Month, 1);
+        var start = SchoolClock.At(first, TimeOnly.MinValue).ToUniversalTime();
+        var end = SchoolClock.At(first.AddMonths(1), TimeOnly.MinValue).ToUniversalTime();
+        var counts = await db.ParentDeliveries
+            .Where(d => d.CreatedAt >= start && d.CreatedAt < end && (classId == null || d.ClassId == classId)
+                && d.Status == DeliveryStatus.Sent && d.Channel == DeliveryChannels.WhatsApp)
+            .GroupBy(d => d.Price)
+            .Select(g => new { Price = g.Key, Count = g.Count() })
+            .ToListAsync(cancellationToken);
+        return counts.Select(c => (c.Price, c.Count)).ToList();
     }
 
     public Task<DateTimeOffset?> GetLastWebhookAtAsync(CancellationToken cancellationToken) =>

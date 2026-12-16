@@ -1434,7 +1434,13 @@
         "chatTemplate": "Today's lesson inside the chat",
         "notSent": "Not sent by WhatsApp yet"
       },
-      "delivered": "Delivered {{time}}"
+      "delivered": "Delivered {{time}}",
+      "cost": {
+        "total": "WhatsApp cost: {{day}} this day · {{month}} in {{name}}",
+        "note": "An estimate from Meta's price list, without tax. Replies in the chat aren't counted.",
+        "unpriced_one": "It leaves out {{count}} message without a price.",
+        "unpriced_other": "It leaves out {{count}} messages without a price."
+      }
     },
     "approvals": {
       "title": "Approvals",

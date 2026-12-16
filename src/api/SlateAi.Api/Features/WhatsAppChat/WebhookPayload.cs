@@ -87,8 +87,10 @@ public static class WebhookPayload
     /// What became of messages we sent (T-200): "delivered" and "failed". "read" counts as delivered, since Meta may leave
     /// "delivered" out when the chat is open, and nothing says it was read (D-20); "sent" adds nothing to Meta's answer.
     /// </summary>
+    /// <param name="price">Our price for a category, a number and a time (T-202). Only a delivered message is charged.</param>
     /// <exception cref="JsonException">The body isn't JSON.</exception>
-    public static IReadOnlyList<DeliveryStatusEvent> Statuses(string json, string? phoneNumberId)
+    public static IReadOnlyList<DeliveryStatusEvent> Statuses(
+        string json, string? phoneNumberId, Func<string, string, DateTimeOffset, decimal?> price)
     {
         using var document = JsonDocument.Parse(json);
         List<DeliveryStatusEvent> statuses = [];
@@ -106,11 +108,22 @@ public static class WebhookPayload
             }
 
             var delivery = Guid.TryParse(String(status, "biz_opaque_callback_data"), out var ours) ? ours : (Guid?)null;
-            statuses.Add(new DeliveryStatusEvent(ProviderMessageIds.Hash(id), delivery, at, what == "failed" ? ErrorOf(status) : null));
+            statuses.Add(what == "failed"
+                ? new DeliveryStatusEvent(ProviderMessageIds.Hash(id), delivery, at, ErrorOf(status))
+                : new DeliveryStatusEvent(ProviderMessageIds.Hash(id), delivery, at, null, PriceOf(status, at, price)));
         }
 
         return statuses;
     }
+
+    /// <summary>
+    /// Meta says whether it charges for the message and in which category, which it can change after approving a template.
+    /// </summary>
+    private static decimal? PriceOf(JsonElement status, DateTimeOffset at, Func<string, string, DateTimeOffset, decimal?> price) =>
+        Object(status, "pricing") is not { } pricing ? null
+        : pricing.TryGetProperty("billable", out var billable) && billable.ValueKind == JsonValueKind.False ? 0
+        : String(pricing, "category") is { } category && String(status, "recipient_id") is { } to ? price(category, to, at)
+        : null;
 
     /// <summary>Meta's code for the first error, as the send's own errors are written; never its text.</summary>
     private static string ErrorOf(JsonElement status) =>

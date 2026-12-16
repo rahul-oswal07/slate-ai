@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using SlateAi.Api.Features.Attendance;
 
 namespace SlateAi.Api.Features.Delivery;
 
@@ -9,16 +10,16 @@ namespace SlateAi.Api.Features.Delivery;
 /// its approved template (T-104, D-98); a kind or language without one is skipped (<c>no-template</c>), as is the plain
 /// evening message until its factual template is approved (D-107).
 /// </summary>
-public sealed class WhatsAppChannel(WhatsAppClient client, IOptions<WhatsAppOptions> options) : IParentChannel
+public sealed class WhatsAppChannel(WhatsAppClient client, IOptions<WhatsAppOptions> options, TimeProvider clock) : IParentChannel
 {
     public string Name => DeliveryChannels.WhatsApp;
 
-    public Task<ChannelResult> SendAsync(DeliveryMessage message, CancellationToken cancellationToken)
+    public async Task<ChannelResult> SendAsync(DeliveryMessage message, CancellationToken cancellationToken)
     {
         var settings = options.Value;
         if (message.Phone is not { Length: > 0 } number)
         {
-            return Task.FromResult(ChannelResult.Skipped("no-recipient"));
+            return ChannelResult.Skipped("no-recipient");
         }
 
         var template = message.Kind switch
@@ -30,19 +31,19 @@ public sealed class WhatsAppChannel(WhatsAppClient client, IOptions<WhatsAppOpti
         };
         if (string.IsNullOrWhiteSpace(template.Name) || !template.Languages.TryGetValue(message.Language, out var language))
         {
-            return Task.FromResult(ChannelResult.Skipped("no-template"));
+            return ChannelResult.Skipped("no-template");
         }
 
         // Code couldn't fill the template (a lesson not in Nalikali, a name missing in this language): send nothing
         // rather than a half-filled or wrong message.
         if (message.Parameters.Count == 0)
         {
-            return Task.FromResult(ChannelResult.Skipped("no-values"));
+            return ChannelResult.Skipped("no-values");
         }
 
         if (template.WordingVersion is { } version && message.WordingVersion != version)
         {
-            return Task.FromResult(ChannelResult.Skipped("wording-version"));
+            return ChannelResult.Skipped("wording-version");
         }
 
         // Step 2 (T-106), when switched on: the same values as todays_lesson_chat_v1, whose "Send it here" brings the
@@ -51,12 +52,16 @@ public sealed class WhatsAppChannel(WhatsAppClient client, IOptions<WhatsAppOpti
             && settings.ChatLesson is { Enabled: true, Template: { Name.Length: > 0 } chat }
             && chat.Languages.TryGetValue(message.Language, out var chatLanguage))
         {
-            return client.SendTemplateAsync(
+            return Priced(chat, await client.SendTemplateAsync(
                 number, chat.Name, chatLanguage, message.Parameters, message.Token, cancellationToken,
-                quickReplyPayload: ChatReplyIds.ForLesson(message.Token), deliveryId: message.DeliveryId);
+                quickReplyPayload: ChatReplyIds.ForLesson(message.Token), deliveryId: message.DeliveryId));
         }
 
-        return client.SendTemplateAsync(
-            number, template.Name, language, message.Parameters, message.Token, cancellationToken, deliveryId: message.DeliveryId);
+        return Priced(template, await client.SendTemplateAsync(
+            number, template.Name, language, message.Parameters, message.Token, cancellationToken, deliveryId: message.DeliveryId));
+
+        ChannelResult Priced(WhatsAppTemplate sent, ChannelResult result) => result.Outcome == DeliveryStatus.Sent
+            ? result with { Price = MessagePrices.For(settings.Prices, sent.Category, number, SchoolClock.Today(clock)) }
+            : result;
     }
 }

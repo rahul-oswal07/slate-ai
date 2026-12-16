@@ -51,4 +51,11 @@ public sealed class ParentDelivery
     /// Whether the family opened it is not kept (D-20).
     /// </summary>
     public DateTimeOffset? DeliveredAt { get; set; }
+
+    /// <summary>
+    /// What Meta charges for it, as an estimate in <c>WhatsApp:Currency</c> (T-202): our price list's at the send, then 0
+    /// when Meta says it isn't billable. Null without a price. Meta charges only what it delivers, so a failed row's counts
+    /// nowhere.
+    /// </summary>
+    public decimal? Price { get; set; }
 }

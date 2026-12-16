@@ -49,6 +49,26 @@ public sealed class DeliveryLogEndpointTests
     }
 
     [Fact]
+    public async Task Adds_up_the_days_and_the_months_cost_T202()
+    {
+        _log.Entries.AddRange([
+            Entry(DeliveryStatus.Sent, null) with { Price = 0.115m },
+            Entry(DeliveryStatus.Sent, null) with { Price = 0.115m },
+            Entry(DeliveryStatus.Sent, null) with { Price = 0m }, // Meta said it wasn't billable
+            Entry(DeliveryStatus.Sent, null), // sent before prices were kept
+            Entry(DeliveryStatus.Failed, "graph-131026") with { Price = 0.115m }, // not delivered: not charged
+            Entry(DeliveryStatus.Skipped, "demo") with { Channel = "demo" },
+        ]);
+        _log.Month.AddRange([(0.115m, 200), (0.8631m, 1), (null, 3)]);
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+
+        var cost = (await client.GetFromJsonAsync<DeliveryLogResponse>($"{Url}?date=2026-12-15", Ct))!.Cost;
+
+        Assert.Equal(new DeliveryLogCost("INR", new MessageCost(0.230m, 4, 1), new MessageCost(23.8631m, 204, 3)), cost);
+    }
+
+    [Fact]
     public async Task Without_a_date_it_is_today()
     {
         await using var factory = Create();
@@ -132,6 +152,12 @@ public sealed class DeliveryLogEndpointTests
             Asked = (date, classId);
             return Task.FromResult<IReadOnlyList<DeliveryLogEntry>>(Entries);
         }
+
+        public List<(decimal? Price, int Count)> Month { get; } = [];
+
+        public Task<IReadOnlyList<(decimal? Price, int Count)>> GetMonthPricesAsync(
+            DateOnly date, Guid? classId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<(decimal? Price, int Count)>>(Month);
 
         public DateTimeOffset? LastWebhookAt { get; init; }
 

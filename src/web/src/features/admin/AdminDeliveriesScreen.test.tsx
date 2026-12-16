@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { createQueryClient } from '../../app/queryClient'
 import { initI18n } from '../../i18n'
 import { AdminDeliveriesScreen } from './AdminDeliveriesScreen'
-import type { Delivery, WhatsAppSetup } from './useDeliveries'
+import type { Delivery, DeliveryLog, WhatsAppSetup } from './useDeliveries'
 
 const i18n = initI18n()
 
@@ -28,7 +28,11 @@ const allSet: WhatsAppSetup = {
   ],
 }
 
-function stubApi(deliveries: Delivery[], { retryStatus = 204, setup = allSet } = {}) {
+const noCost: DeliveryLog['cost'] = {
+  currency: 'INR', day: { amount: 0, messages: 0, unpriced: 0 }, month: { amount: 0, messages: 0, unpriced: 0 },
+}
+
+function stubApi(deliveries: Delivery[], { retryStatus = 204, setup = allSet, cost = noCost } = {}) {
   let rows = deliveries
   const calls: { method: string; url: string; body: unknown }[] = []
   vi.stubGlobal(
@@ -53,7 +57,7 @@ function stubApi(deliveries: Delivery[], { retryStatus = 204, setup = allSet } =
           classes: [{ id: 'k1', label: 'Shobha · Grade 3', name: '3A', demo: false, children: [child('c1', 'Meena', null), child('c4', 'Ravi', '+919876543644')] }],
         })
       }
-      return Response.json({ date: '2026-12-16', deliveries: rows })
+      return Response.json({ date: '2026-12-16', deliveries: rows, cost })
     }),
   )
   render(
@@ -84,6 +88,24 @@ describe('AdminDeliveriesScreen (T-154)', () => {
     expect(screen.getByText(/^Delivered 6:02.PM$/)).toBeInTheDocument()
     expect(screen.getByText('Sent')).toBeInTheDocument()
     expect(screen.getByText("Failed: this number can't get WhatsApp messages (131026)")).toBeInTheDocument()
+  })
+
+  it("adds up the day's and the month's cost, and says what is left out (T-202)", async () => {
+    stubApi([delivery('d1', {})], {
+      cost: {
+        currency: 'INR', day: { amount: 0.23, messages: 2, unpriced: 0 }, month: { amount: 1023.8631, messages: 204, unpriced: 3 },
+      },
+    })
+
+    expect(await screen.findByText('WhatsApp cost: ₹0.23 this day · ₹1,023.86 in December 2026')).toBeInTheDocument()
+    expect(screen.getByText(/without tax.*It leaves out 3 messages without a price\.$/)).toBeInTheDocument()
+  })
+
+  it('says nothing about cost while nothing has gone by WhatsApp that month', async () => {
+    stubApi([delivery('d1', { status: 'skipped', error: 'demo', channel: 'demo' })])
+
+    expect(await screen.findByText('Skipped: demo mode sends nothing to phones')).toBeInTheDocument()
+    expect(screen.queryByText(/WhatsApp cost/)).not.toBeInTheDocument()
   })
 
   it('shows what became of each message, with the reason in words or the code of Meta', async () => {
