@@ -40,7 +40,7 @@ describe('/admin: every admin page', () => {
     expect(await screen.findByRole('heading', { name: 'Admin pages' })).toBeInTheDocument()
     const list = screen.getByRole('list')
     const items = within(list).getAllByRole('listitem')
-    expect(items.map((item) => within(item).getByRole('link').textContent)).toEqual(['Greetings', 'Lesson audio', 'Lesson links', 'Curriculum', 'Classes', 'Children', 'Teachers', 'Approvals', 'Delivery log', 'AI calls', 'Demo', 'Under the hood'])
+    expect(items.map((item) => within(item).getByRole('link').textContent)).toEqual(['Greetings', 'Lesson audio', 'Lesson links', 'Curriculum', 'Classes', 'Children', 'Teachers', 'Approvals', 'Delivery log', 'AI calls', 'Lesson feedback', 'Demo', 'Under the hood'])
     expect(within(list).getByText('/admin/lesson-links')).toBeInTheDocument()
     expect(within(list).getByText(/Set the video link for each lesson/)).toBeInTheDocument()
   })
@@ -61,6 +61,7 @@ describe('/admin: every admin page', () => {
       '/admin/approvals',
       '/admin/deliveries',
       '/admin/ai-calls',
+      '/admin/lesson-feedback',
       '/admin/demo',
       '/demo/ai',
     ])

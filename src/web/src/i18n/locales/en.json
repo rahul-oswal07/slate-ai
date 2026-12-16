@@ -929,7 +929,8 @@
       "classes": "Classes",
       "deliveries": "Delivery log",
       "approvals": "Approvals",
-      "aiCalls": "AI calls"
+      "aiCalls": "AI calls",
+      "lessonFeedback": "Lesson feedback"
     },
     "greetings": {
       "title": "Teacher greetings",
@@ -1016,7 +1017,8 @@
       "classes": "Create a class, rename it and choose the teachers who can open it.",
       "deliveries": "Every message to families on a day: sent, skipped or failed, and why.",
       "approvals": "What each teacher has approved, and what waits for her. Read only.",
-      "aiCalls": "Every call to Claude and Sarvam: what it cost, how long it took and what failed."
+      "aiCalls": "Every call to Claude and Sarvam: what it cost, how long it took and what failed.",
+      "lessonFeedback": "The lesson the AI matched for each voice note, and what the teacher confirmed. Download them to test the AI."
     },
     "children": {
       "title": "Children and phone numbers",
@@ -1434,6 +1436,28 @@
         "cost": "Cost"
       },
       "tokens": "{{input}} tokens in, {{output}} out"
+    },
+    "lessonFeedback": {
+      "title": "Lesson feedback",
+      "intro": "Each time a teacher confirms a lesson after a voice note: what the AI matched and what she chose. What she said and names are never kept.",
+      "from": "Lesson days from",
+      "none": "No confirmed voice notes in these days.",
+      "newest": "Only the newest {{n}} are shown and counted.",
+      "changed_one": "Teachers changed {{n}} of {{count}} match",
+      "changed_other": "Teachers changed {{n}} of {{count}} matches",
+      "download_one": "Download {{count}} case",
+      "download_other": "Download {{count}} cases",
+      "leftOut_one": "{{count}} is left out of the download: the AI test only knows the built-in book, and needs the AI's summary.",
+      "leftOut_other": "{{count}} are left out of the download: the AI test only knows the built-in book, and needs the AI's summary.",
+      "outcome": {
+        "accepted": "Confirmed as matched",
+        "edited": "Changed part of the match",
+        "replaced": "Chose another lesson"
+      },
+      "matched": "AI matched",
+      "sure": "{{percent}}% sure",
+      "confirmed": "Teacher confirmed",
+      "nothing": "Nothing"
     }
   },
   "settings": {
