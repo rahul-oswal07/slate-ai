@@ -8,9 +8,11 @@ namespace SlateAi.Api.Features.Admin;
 /// <param name="SavedPhone">Number 1 saved on the admin page; null when none (seeded numbers are never shown).</param>
 /// <param name="LanguageChanged">The home language was changed on the admin page (T-122), not the seed's.</param>
 /// <param name="SavedPhone2">Number 2 saved on the admin page (T-140, D-122); null when none.</param>
+/// <param name="ConsentChangedAt">When the consent was set on the admin page (T-153); null while it is the seed's.</param>
+/// <param name="ConsentChangedBy">The name of the admin who set it.</param>
 public sealed record AdminChildRow(
     Guid Id, int RollNo, string FirstName, string HomeLanguage, string Consent, bool Stopped, string? SavedPhone,
-    bool LanguageChanged, string? SavedPhone2 = null);
+    bool LanguageChanged, string? SavedPhone2 = null, DateTimeOffset? ConsentChangedAt = null, string? ConsentChangedBy = null);
 
 /// <summary>A number saved on the admin page and which of the family's two it is (T-140, D-122).</summary>
 /// <param name="Slot">1 or 2.</param>
@@ -57,6 +59,14 @@ public interface IAdminChildStore
     Task<AdminChildRow?> SetLanguageAsync(
         Guid clientRequestId, Guid childId, string language, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Records what the family's paper consent form says ("yes", "no" or "nophone"; T-153, D-133) with when and who,
+    /// unless <paramref name="clientRequestId"/> was already applied. The family's own stop stays as it is (D-30).
+    /// Returns the child afterwards, or null for an unknown child.
+    /// </summary>
+    Task<AdminChildRow?> SetConsentAsync(
+        Guid clientRequestId, Guid childId, string consent, Guid changedBy, DateTimeOffset now, CancellationToken cancellationToken);
+
     /// <summary>The roll numbers of a class (T-152), or null for an unknown class.</summary>
     Task<IReadOnlySet<int>?> GetRollNosAsync(Guid classId, CancellationToken cancellationToken);
 
@@ -86,6 +96,7 @@ public sealed class AdminChildStore(AppDbContext db) : IAdminChildStore
 {
     private const string Endpoint = "admin-parent-phone";
     private const string LanguageEndpoint = "admin-home-language";
+    private const string ConsentEndpoint = "admin-family-consent";
 
     public async Task<IReadOnlyList<AdminChildClass>> ListAsync(CancellationToken cancellationToken)
     {
@@ -94,16 +105,7 @@ public sealed class AdminChildStore(AppDbContext db) : IAdminChildStore
                 join teacher in db.Teachers on cls.TeacherId equals teacher.Id
                 select new { cls.Id, teacher.DisplayName, cls.Grade, cls.Name })
             .ToListAsync(cancellationToken);
-        var children = await db.Children.AsNoTracking()
-            .Select(c => new
-            {
-                c.ClassId,
-                Row = new AdminChildRow(
-                    c.Id, c.RollNo, c.FirstName, c.HomeLanguage, c.Consent, c.ParentStoppedAt != null,
-                    c.ParentPhoneSetAt != null ? c.ParentPhone : null, c.HomeLanguageSetAt != null,
-                    c.ParentPhone2SetAt != null ? c.ParentPhone2 : null),
-            })
-            .ToListAsync(cancellationToken);
+        var children = await Rows(db.Children).ToListAsync(cancellationToken);
         var byClass = children.ToLookup(c => c.ClassId, c => c.Row);
         return classes
             .OrderBy(c => c.DisplayName).ThenBy(c => c.Grade).ThenBy(c => c.Name, StringComparer.Ordinal)
@@ -141,8 +143,9 @@ public sealed class AdminChildStore(AppDbContext db) : IAdminChildStore
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        var row = await RowAsync(childId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return Row(child);
+        return row;
     }
 
     public async Task<AdminChildRow?> SetLanguageAsync(
@@ -164,8 +167,34 @@ public sealed class AdminChildStore(AppDbContext db) : IAdminChildStore
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        var row = await RowAsync(childId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return Row(child);
+        return row;
+    }
+
+    public async Task<AdminChildRow?> SetConsentAsync(
+        Guid clientRequestId, Guid childId, string consent, Guid changedBy, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({$"consent:{childId}"}, 0))", cancellationToken);
+        if (await db.Children.SingleOrDefaultAsync(c => c.Id == childId, cancellationToken) is not { } child)
+        {
+            return null;
+        }
+
+        if (!await db.ProcessedRequests.AnyAsync(r => r.ClientRequestId == clientRequestId, cancellationToken))
+        {
+            child.Consent = consent;
+            child.ConsentChangedAt = now;
+            child.ConsentChangedBy = changedBy;
+            db.ProcessedRequests.Add(new ProcessedRequest { ClientRequestId = clientRequestId, Endpoint = ConsentEndpoint, CreatedAt = now });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var row = await RowAsync(childId, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return row;
     }
 
     public async Task<IReadOnlySet<int>?> GetRollNosAsync(Guid classId, CancellationToken cancellationToken) =>
@@ -267,8 +296,17 @@ public sealed class AdminChildStore(AppDbContext db) : IAdminChildStore
             : new[] { new SavedNumber(1, saved.One), new SavedNumber(2, saved.Two) }.Where(n => n.Phone is not null).ToList();
     }
 
-    private static AdminChildRow Row(Child child) => new(
-        child.Id, child.RollNo, child.FirstName, child.HomeLanguage, child.Consent, child.ParentStoppedAt != null,
-        child.ParentPhoneSetAt is null ? null : child.ParentPhone, child.HomeLanguageSetAt is not null,
-        child.ParentPhone2SetAt is null ? null : child.ParentPhone2);
+    private sealed record ClassRow(Guid ClassId, AdminChildRow Row);
+
+    private IQueryable<ClassRow> Rows(IQueryable<Child> children) =>
+        from c in children.AsNoTracking()
+        join t in db.Teachers on c.ConsentChangedBy equals (Guid?)t.Id into changedBy
+        from t in changedBy.DefaultIfEmpty()
+        select new ClassRow(c.ClassId, new AdminChildRow(
+            c.Id, c.RollNo, c.FirstName, c.HomeLanguage, c.Consent, c.ParentStoppedAt != null,
+            c.ParentPhoneSetAt != null ? c.ParentPhone : null, c.HomeLanguageSetAt != null,
+            c.ParentPhone2SetAt != null ? c.ParentPhone2 : null, c.ConsentChangedAt, t == null ? null : t.DisplayName));
+
+    private async Task<AdminChildRow> RowAsync(Guid childId, CancellationToken cancellationToken) =>
+        (await Rows(db.Children.Where(c => c.Id == childId)).SingleAsync(cancellationToken)).Row;
 }

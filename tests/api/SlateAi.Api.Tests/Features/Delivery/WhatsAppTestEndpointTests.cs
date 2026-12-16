@@ -161,6 +161,10 @@ public sealed class WhatsAppTestEndpointTests
             CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<AdminChildRow?> SetConsentAsync(
+            Guid clientRequestId, Guid childId, string consent, Guid changedBy, DateTimeOffset now, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<SavedNumber>> GetSavedPhonesAsync(Guid childId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<SavedNumber>>(
                 new[] { new SavedNumber(1, numbers.GetValueOrDefault(childId)), new SavedNumber(2, second?.GetValueOrDefault(childId)) }

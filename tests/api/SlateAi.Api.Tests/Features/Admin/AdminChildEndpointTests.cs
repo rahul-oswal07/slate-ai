@@ -260,6 +260,40 @@ public sealed class AdminChildEndpointTests
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("yes")]
+    [InlineData("no")]
+    [InlineData("nophone")]
+    public async Task Consent_is_saved_with_when_and_who_and_a_familys_own_stop_stays_T153(string consent)
+    {
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+
+        var response = await client.PutAsJsonAsync($"{Url}/{Ravi}/consent", new SetConsentRequest(Guid.NewGuid(), consent), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var child = (await response.Content.ReadFromJsonAsync<AdminChild>(Ct))!;
+        Assert.Equal((consent, true, "Shobha"), (child.Consent, child.Stopped, child.ConsentChangedBy));
+        Assert.NotNull(child.ConsentChangedAt);
+        Assert.NotNull(_store.ConsentBy);
+        Assert.NotEqual(Guid.Empty, _store.ConsentBy);
+    }
+
+    [Fact]
+    public async Task Another_consent_is_400_no_request_id_400_and_an_unknown_child_404()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+        async Task<HttpStatusCode> Put(Guid child, Guid requestId, string? consent) =>
+            (await client.PutAsJsonAsync($"{Url}/{child}/consent", new SetConsentRequest(requestId, consent), Ct)).StatusCode;
+
+        Assert.Equal(HttpStatusCode.BadRequest, await Put(Ananya, Guid.NewGuid(), "maybe"));
+        Assert.Equal(HttpStatusCode.BadRequest, await Put(Ananya, Guid.NewGuid(), null));
+        Assert.Equal(HttpStatusCode.BadRequest, await Put(Ananya, Guid.Empty, "yes"));
+        Assert.Equal(HttpStatusCode.NotFound, await Put(Guid.NewGuid(), Guid.NewGuid(), "yes"));
+        Assert.Null(_store.ConsentBy);
+    }
+
     [Fact]
     public async Task A_repeated_language_change_is_applied_once()
     {
@@ -323,6 +357,21 @@ public sealed class AdminChildEndpointTests
             }
 
             return Task.FromResult<AdminChildRow?>(Rows[index]);
+        }
+
+        public Guid? ConsentBy { get; private set; }
+
+        public Task<AdminChildRow?> SetConsentAsync(
+            Guid clientRequestId, Guid childId, string consent, Guid changedBy, DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            var index = Rows.FindIndex(r => r.Id == childId);
+            if (index >= 0 && _applied.Add(clientRequestId))
+            {
+                ConsentBy = changedBy;
+                Rows[index] = Rows[index] with { Consent = consent, ConsentChangedAt = now, ConsentChangedBy = "Shobha" };
+            }
+
+            return Task.FromResult(index < 0 ? null : Rows[index]);
         }
 
         public int LanguageWrites { get; private set; }

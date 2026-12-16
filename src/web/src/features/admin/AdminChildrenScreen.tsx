@@ -5,6 +5,7 @@ import { ApiError } from '../../api/client'
 import { type Language, SUPPORTED_LANGUAGES } from '../../i18n'
 import { AdminPage, AdminQuery } from './AdminPage'
 import { ChildForm } from './ChildForm'
+import { ConsentPicker } from './ConsentPicker'
 import { ImportRoster } from './ImportRoster'
 import { RemoveChild } from './RemoveChild'
 import { classLabel } from './useAdminRoster'
@@ -25,6 +26,7 @@ import {
  * Each child's home language can be changed here too (T-122, D-113): it is used for everything made after the change
  * and also survives the Reset.
  * Children are added, edited, moved, removed and imported from a CSV here too (T-152).
+ * The family's consent from their paper form is marked here, with when and who (T-153, D-133).
  * In the demo class each child links to their simulated family phone, /demo/family/:childId (T-130).
  */
 export function AdminChildrenScreen() {
@@ -161,6 +163,7 @@ function ChildRow({ child, cls, classes }: { child: AdminChild; cls: AdminClassC
         </Link>
       )}
 
+      <ConsentPicker child={child} />
       <LanguagePicker child={child} />
 
       {!child.phone && !child.phone2 && (

@@ -24,8 +24,9 @@ Spec: [`spec.md`](spec.md)
 - In the demo class, each child on the children page links to their simulated family phone, `/demo/family/<id>`. Other classes have no link, and with the demo off neither does the demo class (T-130).
 - **Add child**, **Edit child** (name, roll number, class) and **Remove** on the children page. A roll number is unique in a class. Another class moves the child at once; registers, lessons and messages from before stay with the old class. Remove asks first and then deletes everything about the child (FR-15). A new child starts without consent, so nothing is sent yet (T-152).
 - **Import a class list** per class from a CSV (roll number, first name, home language as a code or name, Number 1, Number 2; header optional, at most 200 rows): every row is shown with its problems before anything is saved, and a row with a problem is left out only by choice (T-152).
+- **Consent** per child (Yes, No, No phone, from the paper form) on the children page, saved at once with when and who, and kept across the demo Reset. With No or No phone nothing is sent, including what was already queued; a family's own stop stays whatever is marked (T-153, D-133).
 - The demo Reset puts the demo class back to the seed's children, including one who was moved; children added to it are removed (T-152).
-- The kn, te, ta and hi strings of the children page are drafts for Monika (T-118, T-122, T-130, T-152).
+- The kn, te, ta and hi strings of the children page are drafts for Monika (T-118, T-122, T-130, T-152, T-153).
 - **Classes** (`/admin/classes`): every class with its grade, medium, curriculum, number of children and teachers. New class; edit the name, medium, teachers and main teacher (the one families see named); the grade is chosen once. Names are unique within a grade and medium. Only a class with no children and nothing recorded can be deleted (T-150).
 - A teacher taken off a class can't open it from her next request, and one added can, without signing in again (T-150).
 - The kn, te, ta and hi strings of the classes page are drafts for Monika (T-150).

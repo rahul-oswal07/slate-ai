@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 using SlateAi.Api.Data;
 using SlateAi.Api.Data.Seed;
+using SlateAi.Api.Features.Auth;
+using SlateAi.Api.Features.EveningMessages;
 
 namespace SlateAi.Api.Features.Admin;
 
@@ -11,9 +13,11 @@ namespace SlateAi.Api.Features.Admin;
 /// <param name="LanguageChanged">The home language was changed on this page (T-122), not the seed's.</param>
 /// <param name="Phone2">Number 2 saved on the admin page (T-140, D-122). Every message goes to each saved number; with
 /// neither, WhatsApp skips the family.</param>
+/// <param name="ConsentChangedAt">When the consent was set on this page (T-153), or null while it is the seed's.</param>
+/// <param name="ConsentChangedBy">The name of the admin who set it.</param>
 public sealed record AdminChild(
     Guid Id, int RollNo, string FirstName, string HomeLanguage, string Consent, bool Stopped, string? Phone,
-    bool LanguageChanged, string? Phone2 = null);
+    bool LanguageChanged, string? Phone2 = null, DateTimeOffset? ConsentChangedAt = null, string? ConsentChangedBy = null);
 
 /// <param name="Label">"Shobha · Grade 3": the main teacher and grade.</param>
 /// <param name="Demo">The demo class, with the demo on: each child has a simulated family phone at <c>/demo/family/{id}</c> (T-130).</param>
@@ -29,6 +33,9 @@ public sealed record SetParentPhoneRequest(Guid ClientRequestId, string? Phone, 
 
 /// <param name="Language">"kn", "en", "te", "ta" or "hi".</param>
 public sealed record SetHomeLanguageRequest(Guid ClientRequestId, string? Language);
+
+/// <param name="Consent">"yes", "no" or "nophone", as the family's paper form says.</param>
+public sealed record SetConsentRequest(Guid ClientRequestId, string? Consent);
 
 /// <summary>
 /// The admin children page (T-118): every class's children with the number their family's WhatsApp goes to, which can
@@ -70,6 +77,15 @@ public static class AdminChildEndpoints
                 "it (evening message, today's message, lesson audio, catch-ups); what was already made keeps its language. " +
                 "Kept across the demo Reset. Sends nothing. Idempotent per clientRequestId. 400 for another language, 404 " +
                 "for an unknown child. Admin only (D-131).");
+
+        app.MapPut("/api/admin/children/{childId:guid}/consent", SetConsentAsync)
+            .WithTags("Admin")
+            .WithSummary("Record what a family's paper consent form says (T-153, D-133, FR-15)")
+            .WithDescription(
+                "Body { clientRequestId, consent }: yes, no or nophone, saved with when and who. With no or nophone " +
+                "nothing more is sent, including what is still queued. It never undoes the family's own stop (D-30). Kept " +
+                "across the demo Reset. Sends nothing. Idempotent per clientRequestId. 400 for another value, 404 for an " +
+                "unknown child. Admin only (D-131).");
         app.MapAdminRosterEndpoints();
         return app;
     }
@@ -167,7 +183,43 @@ public static class AdminChildEndpoints
         return TypedResults.Ok(View(row));
     }
 
+    private static async Task<Results<Ok<AdminChild>, NotFound, ValidationProblem>> SetConsentAsync(
+        Guid childId,
+        SetConsentRequest request,
+        HttpContext http,
+        IAdminChildStore store,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (request.ClientRequestId == Guid.Empty)
+        {
+            errors["clientRequestId"] = ["Required."];
+        }
+
+        if (request.Consent is not (ConsentValues.Yes or ConsentValues.No or ConsentValues.NoPhone))
+        {
+            errors["consent"] = ["yes, no or nophone."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        // AdminGuard let her in, so there is a signed-in teacher.
+        if (await store.SetConsentAsync(
+                request.ClientRequestId, childId, request.Consent!, http.User.GetTeacherId()!.Value, clock.GetUtcNow(),
+                cancellationToken) is not { } row)
+        {
+            return TypedResults.NotFound();
+        }
+
+        AdminEndpoints.NoStore(http);
+        return TypedResults.Ok(View(row));
+    }
+
     private static AdminChild View(AdminChildRow row) => new(
         row.Id, row.RollNo, row.FirstName, row.HomeLanguage, row.Consent, row.Stopped, row.SavedPhone, row.LanguageChanged,
-        row.SavedPhone2);
+        row.SavedPhone2, row.ConsentChangedAt, row.ConsentChangedBy);
 }

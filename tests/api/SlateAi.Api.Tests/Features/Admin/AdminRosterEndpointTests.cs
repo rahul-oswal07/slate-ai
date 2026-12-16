@@ -199,6 +199,10 @@ public sealed class AdminRosterEndpointTests
             Guid clientRequestId, Guid childId, string language, DateTimeOffset now, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
+        public Task<AdminChildRow?> SetConsentAsync(
+            Guid clientRequestId, Guid childId, string consent, Guid changedBy, DateTimeOffset now, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<SavedNumber>> GetSavedPhonesAsync(Guid childId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }

@@ -506,6 +506,9 @@ namespace SlateAi.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("ConsentChangedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("ConsentChangedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -546,6 +549,8 @@ namespace SlateAi.Api.Data.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ConsentChangedBy");
 
                     b.HasIndex("ClassId", "RollNo")
                         .IsUnique();
@@ -1593,6 +1598,11 @@ namespace SlateAi.Api.Data.Migrations
                         .HasForeignKey("ClassId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("SlateAi.Api.Data.Entities.Teacher", null)
+                        .WithMany()
+                        .HasForeignKey("ConsentChangedBy")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("SlateAi.Api.Data.Entities.Class", b =>

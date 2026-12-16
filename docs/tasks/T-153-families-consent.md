@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #331 |
 | Owner | R |
 | Screens | admin, T10-settings |
@@ -32,4 +32,5 @@ Consent comes only from the seed. The send filter (consent Yes and not stopped) 
 
 ## Notes
 
+- 16 Dec 2026: built on `/admin/children` (D-133): `PUT /api/admin/children/{id}/consent`, migration `FamilyConsentChangedBy`, kept across the demo Reset. **The "409" in the criteria:** the sends are for a whole class, so a family without consent is left out of the send rather than the send refused; the dispatcher checks again before each message goes. Not done: a run in the browser, screenshots and axe (Rahul tests later); telling Monika about T8.
 - 27 Nov 2026: proposed; where it lives is open.
