@@ -7,6 +7,9 @@ namespace SlateAi.Api.Features.Auth;
 public sealed record TeacherLogin(
     Guid TeacherId, string? PinHash, int FailedPinAttempts, DateTimeOffset? PinLockedUntil, int SessionVersion = 0);
 
+/// <summary>What a session of hers must match (D-132): her session version and the classes she belongs to now.</summary>
+public sealed record TeacherSession(int Version, IReadOnlyList<Guid> ClassIds);
+
 /// <summary>Database side of sign-in, kept behind an interface so endpoint tests can use a fake.</summary>
 public interface IAuthStore
 {
@@ -16,8 +19,8 @@ public interface IAuthStore
     /// <summary>The teacher's phone as stored, or null if they no longer exist; for the admin check (D-131).</summary>
     Task<string?> GetPhoneAsync(Guid teacherId, CancellationToken cancellationToken);
 
-    /// <summary>Her current <c>Teacher.SessionVersion</c> (D-132), or null if they no longer exist.</summary>
-    Task<int?> GetSessionVersionAsync(Guid teacherId, CancellationToken cancellationToken);
+    /// <summary>What her sessions must match now (D-132), or null if they no longer exist. Read on every request.</summary>
+    Task<TeacherSession?> GetSessionAsync(Guid teacherId, CancellationToken cancellationToken);
 
     /// <summary>Stores the failed-attempt count and, once the limit is reached, the lock end.</summary>
     Task SetPinFailuresAsync(
@@ -44,11 +47,18 @@ public sealed class AuthStore(AppDbContext db) : IAuthStore
             .Select(t => t.Phone)
             .SingleOrDefaultAsync(cancellationToken);
 
-    public Task<int?> GetSessionVersionAsync(Guid teacherId, CancellationToken cancellationToken) =>
-        db.Teachers
+    public async Task<TeacherSession?> GetSessionAsync(Guid teacherId, CancellationToken cancellationToken)
+    {
+        var row = await db.Teachers.AsNoTracking()
             .Where(t => t.Id == teacherId)
-            .Select(t => (int?)t.SessionVersion)
+            .Select(t => new
+            {
+                t.SessionVersion,
+                ClassIds = db.ClassTeachers.Where(m => m.TeacherId == t.Id).Select(m => m.ClassId).ToList(),
+            })
             .SingleOrDefaultAsync(cancellationToken);
+        return row is null ? null : new TeacherSession(row.SessionVersion, row.ClassIds);
+    }
 
     public Task SetPinFailuresAsync(
         Guid teacherId, int failedAttempts, DateTimeOffset? lockedUntil, CancellationToken cancellationToken) =>

@@ -23,6 +23,9 @@ Spec: [`spec.md`](spec.md)
 - Each child's home language can be changed there too, from a picker of Kannada, English, Telugu, Tamil and Hindi that saves on change. A changed language shows "Changed here", is used for everything made or sent after it, and survives the demo Reset. What was already made keeps its language (T-122, D-113).
 - In the demo class, each child on the children page links to their simulated family phone, `/demo/family/<id>`. Other classes have no link, and with the demo off neither does the demo class (T-130).
 - The kn, te, ta and hi strings of the children page are drafts for Monika (T-118, T-122, T-130).
+- **Classes** (`/admin/classes`): every class with its grade, medium, curriculum, number of children and teachers. New class; edit the name, medium, teachers and main teacher (the one families see named); the grade is chosen once. Names are unique within a grade and medium. Only a class with no children and nothing recorded can be deleted (T-150).
+- A teacher taken off a class can't open it from her next request, and one added can, without signing in again (T-150).
+- The kn, te, ta and hi strings of the classes page are drafts for Monika (T-150).
 - **Teachers** (`/admin/teachers`): each teacher's class, voice consent and greeting length. Clear consent asks first, then clears `Teacher.ConsentAt` and deletes her greeting (D-44): at her next visit she sees the Welcome and records it again (T-133).
 - **Reset PIN** on each teacher: the new PIN (4 to 6 digits) typed twice. The old one stops working, a lockout is lifted and she is signed out on every phone; an admin who resets her own stays signed in on that browser (T-149, D-132).
 - The kn, te, ta and hi strings of the teachers page are drafts for Monika (T-133, T-149).

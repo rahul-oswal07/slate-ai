@@ -539,8 +539,10 @@ public sealed class DemoShellEndpointTests
             Task.FromResult(Seeded && teacherId == TeacherId ? "9000000000" : null);
 
         /// <summary>Not 0, so a demo session without the current version would fail (D-132).</summary>
-        public Task<int?> GetSessionVersionAsync(Guid teacherId, CancellationToken cancellationToken) =>
-            Task.FromResult(Seeded && teacherId == TeacherId ? 3 : (int?)null);
+        public Task<TeacherSession?> GetSessionAsync(Guid teacherId, CancellationToken cancellationToken) =>
+            Task.FromResult(Seeded && teacherId == TeacherId
+                ? new TeacherSession(3, Classes is { } classes ? [.. classes.Select(c => c.Id)] : [ClassId])
+                : null);
 
         public Task SetPinFailuresAsync(
             Guid teacherId, int failedAttempts, DateTimeOffset? lockedUntil, CancellationToken cancellationToken) =>

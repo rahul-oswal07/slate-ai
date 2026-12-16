@@ -240,7 +240,7 @@ public static class DemoEndpoints
                 me.TeacherId,
                 me.ClassIds,
                 CookieAuthenticationDefaults.AuthenticationScheme,
-                sessionVersion: await auth.GetSessionVersionAsync(me.TeacherId, cancellationToken) ?? 0),
+                sessionVersion: (await auth.GetSessionAsync(me.TeacherId, cancellationToken))?.Version ?? 0),
             new AuthenticationProperties { IsPersistent = true });
         return TypedResults.Ok(me);
     }

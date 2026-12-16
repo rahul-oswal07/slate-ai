@@ -134,7 +134,7 @@ public static class AdminTeacherEndpoints
                     http.User.GetClassIds(),
                     CookieAuthenticationDefaults.AuthenticationScheme,
                     pinSession: http.User.IsPinSession(),
-                    sessionVersion: await auth.GetSessionVersionAsync(teacherId, cancellationToken) ?? 0),
+                    sessionVersion: (await auth.GetSessionAsync(teacherId, cancellationToken))?.Version ?? 0),
                 new AuthenticationProperties { IsPersistent = true });
         }
 
