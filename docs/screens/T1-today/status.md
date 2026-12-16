@@ -6,6 +6,7 @@ Spec: [`spec.md`](spec.md)
 
 ## Built
 
+- **Holiday (T-163, D-134):** on a day of the school calendar (`/admin/calendar`) the attendance card says which holiday it is and its last day, and the steps, the next-step button, the recap reminder and the lesson card are hidden. "My class has school today" opens the register; once marked, the day is an ordinary one. Offline, the card comes from the saved copy of the day.
 - **Attendance:** a simulated SATS register arrives at 9:00 (retry 2 pm). The teacher's marking wins over a late feed, and the register works offline through the Dexie outbox (T-12, D-69).
 - There is a day strip (T-49).
 - **One next step:** under the day strip, one primary button follows the day: Record today's lesson → Confirm today's lesson → Check today's message → See answers. Every other button on Today is secondary. Nothing shows when there is nothing to do now (T-96).

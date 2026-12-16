@@ -16,6 +16,8 @@ export type AttendanceDay = {
   children: RosterChild[]
   /** The school is shut today but the demo class has a register anyway (D-84). Missing in older offline copies. */
   demoDayOff?: boolean
+  /** The school calendar's holiday today is in, with its last day (T-163). Missing in older offline copies. */
+  holiday?: { name: string; to: string } | null
   /** When this copy was saved on the phone, if it came from the offline snapshot (D-68). */
   savedAt?: number
 }

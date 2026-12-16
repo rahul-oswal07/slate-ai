@@ -810,6 +810,36 @@ namespace SlateAi.Api.Data.Migrations
                     b.ToTable("EveningMessages");
                 });
 
+            modelBuilder.Entity("SlateAi.Api.Data.Entities.Holiday", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("From")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateOnly>("To")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("From");
+
+                    b.ToTable("Holidays", t =>
+                        {
+                            t.HasCheckConstraint("CK_Holidays_Range", "\"To\" >= \"From\"");
+                        });
+                });
+
             modelBuilder.Entity("SlateAi.Api.Data.Entities.JobRun", b =>
                 {
                     b.Property<string>("Job")

@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using SlateAi.Api.Features.Attendance;
 using SlateAi.Api.Features.Attendance.Source;
+using SlateAi.Api.Features.Holidays;
+using SlateAi.Api.Tests.Features.Holidays;
 using SlateAi.Api.Tests.Infrastructure;
 
 namespace SlateAi.Api.Tests.Features.Attendance;
@@ -17,6 +19,7 @@ public sealed class AttendanceDayEndpointTests
     private readonly MovableClock _clock = new() { Now = Ist(12, 30) };
     private readonly FakeAttendanceStore _store;
     private readonly FakeSource _source = new();
+    private readonly FakeHolidayStore _holidays = new();
 
     public AttendanceDayEndpointTests() => _store = new FakeAttendanceStore(ClassId, Children, _clock);
 
@@ -110,6 +113,50 @@ public sealed class AttendanceDayEndpointTests
         Assert.False(day.DemoDayOff);
     }
 
+    [Theory]
+    [InlineData(8)] // before the register is due: it must not say "waiting"
+    [InlineData(15)]
+    public async Task On_a_holiday_no_register_is_asked_for_and_Today_gets_its_name(int hour)
+    {
+        _clock.Now = Ist(hour, 0);
+        _source.Result = new SourceResult.Arrived(new HashSet<Guid> { Children[3] }, Ist(9, 0));
+        _holidays.Holidays.Add(new AdminHoliday(Guid.NewGuid(), "Dasara", Today.AddDays(-1), Today.AddDays(2), 0));
+
+        var day = await GetDayAsync();
+
+        Assert.Equal("noSchool", day.Status);
+        Assert.Equal(new HolidayOn("Dasara", Today.AddDays(2)), day.Holiday);
+        Assert.Equal(0, _source.Calls);
+        Assert.Empty(_store.Day(Today));
+    }
+
+    [Fact]
+    public async Task A_register_taken_before_the_day_became_a_holiday_stays_and_she_can_still_mark_one()
+    {
+        _source.Result = new SourceResult.Arrived(new HashSet<Guid> { Children[3] }, Ist(9, 0));
+        await GetDayAsync();
+        _holidays.Holidays.Add(new AdminHoliday(Guid.NewGuid(), "Rain", Today.AddDays(-1), Today, 0));
+
+        Assert.Equal(("sats", 1), ((await GetDayAsync()).Status, (await GetDayAsync()).AbsentChildIds.Count));
+
+        // Her class has school on the holiday: what she marks is the register, as on any day.
+        await PostAsync([Children[4]], Today.AddDays(-1));
+        Assert.Equal("manual", (await GetDayAsync(Today.AddDays(-1))).Status);
+    }
+
+    [Fact]
+    public async Task The_demo_class_has_a_register_on_a_holiday_too()
+    {
+        _source.Result = new SourceResult.Arrived(new HashSet<Guid> { Children[3] }, Ist(9, 0));
+        _holidays.Holidays.Add(new AdminHoliday(Guid.NewGuid(), "Dasara", Today, Today, 0));
+        await using var factory = Create(sats: o => o.EveryDayClassIds = [ClassId]);
+        using var client = factory.CreateTeacherClient(ClassId);
+
+        var day = await client.GetFromJsonAsync<AttendanceDayResponse>($"/api/classes/{ClassId}/attendance/{Today:yyyy-MM-dd}", Ct);
+
+        Assert.Equal(("sats", true), (day!.Status, day.DemoDayOff));
+    }
+
     [Fact]
     public async Task A_correction_shows_as_corrected()
     {
@@ -192,6 +239,7 @@ public sealed class AttendanceDayEndpointTests
             services.AddSingleton<IAttendanceStore>(_store);
             services.AddSingleton<IAttendanceSource>(_source);
             services.AddSingleton(demoHolds);
+            services.AddSingleton<IHolidayStore>(_holidays);
             services.AddSingleton<TimeProvider>(_clock);
         });
 
@@ -204,12 +252,12 @@ public sealed class AttendanceDayEndpointTests
         return day!;
     }
 
-    private async Task PostAsync(Guid[] absent)
+    private async Task PostAsync(Guid[] absent, DateOnly? date = null)
     {
         await using var factory = Create();
         using var client = factory.CreateTeacherClient(ClassId);
         var response = await client.PostAsJsonAsync(
-            $"/api/classes/{ClassId}/attendance", new MarkAttendanceRequest(Guid.NewGuid(), Today, absent), Ct);
+            $"/api/classes/{ClassId}/attendance", new MarkAttendanceRequest(Guid.NewGuid(), date ?? Today, absent), Ct);
         response.EnsureSuccessStatusCode();
     }
 

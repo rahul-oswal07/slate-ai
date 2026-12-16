@@ -1,4 +1,5 @@
 using SlateAi.Api.Features.Attendance.Source;
+using SlateAi.Api.Features.Holidays;
 
 namespace SlateAi.Api.Features.Attendance;
 
@@ -30,6 +31,7 @@ public static class AttendanceDayStatus
 /// The school is shut this day (Sunday, second Saturday, holiday) but this class has a register every day: the demo
 /// class (D-84), so Today says it is for the demo only.
 /// </param>
+/// <param name="Holiday">The school calendar's holiday this day falls in (T-163), also when a register was taken.</param>
 public sealed record AttendanceDayResponse(
     DateOnly Date,
     string Status,
@@ -40,7 +42,8 @@ public sealed record AttendanceDayResponse(
     TimeOnly? RetryAt,
     IReadOnlyList<Guid> AbsentChildIds,
     IReadOnlyList<RosterChild> Children,
-    bool DemoDayOff = false);
+    bool DemoDayOff = false,
+    HolidayOn? Holiday = null);
 
 public static class AttendanceDay
 {
@@ -51,9 +54,11 @@ public static class AttendanceDay
         IReadOnlyList<AttendanceRow> rows,
         bool noSchool,
         DateTimeOffset now,
-        SatsOptions options)
+        SatsOptions options,
+        HolidayOn? holiday = null)
     {
-        var demoDayOff = options.EveryDayClassIds.Contains(classId) && !SchoolCalendar.IsSchoolDay(date, options.Holidays);
+        var demoDayOff = options.EveryDayClassIds.Contains(classId)
+            && (holiday is not null || !SchoolCalendar.IsSchoolDay(date, options.Holidays));
         if (rows.Count == 0)
         {
             var status = noSchool ? AttendanceDayStatus.NoSchool
@@ -61,7 +66,7 @@ public static class AttendanceDay
                 : AttendanceDayStatus.Waiting;
             var waiting = status == AttendanceDayStatus.Waiting;
             return new AttendanceDayResponse(date, status, null, false, false,
-                waiting ? options.ArrivesAt : null, waiting ? options.RetryAt : null, [], roster, demoDayOff);
+                waiting ? options.ArrivesAt : null, waiting ? options.RetryAt : null, [], roster, demoDayOff, holiday);
         }
 
         // Past registers keep a child who moved to another class (T-152); the card only knows today's roster.
@@ -77,6 +82,7 @@ public static class AttendanceDay
             RetryAt: null,
             rows.Where(r => !r.Present && inClass.Contains(r.ChildId)).Select(r => r.ChildId).ToList(),
             roster,
-            demoDayOff);
+            demoDayOff,
+            holiday);
     }
 }

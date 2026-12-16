@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Icon } from '../../components/Icon'
-import { formatSchoolTime } from './schoolTime'
+import { formatSchoolDate, formatSchoolTime } from './schoolTime'
 import type { AttendanceDay } from './types'
 
 const card = 'card p-[14px]'
@@ -45,6 +45,30 @@ export function AttendanceCard({ day, onEdit }: { day: AttendanceDay; onEdit: ()
           className="mt-3 min-h-target-primary w-full rounded-button bg-primary font-extrabold text-label text-on-primary"
         >
           {t('today.attendance.missing.action')}
+        </button>
+      </section>
+    )
+  }
+
+  // A holiday of the school calendar (T-163, D-134): nothing to do, unless her class has school anyway.
+  if (day.status === 'noSchool' && day.holiday) {
+    return (
+      <section aria-labelledby="attendance-title" className={card}>
+        <div className="flex items-start gap-3">
+          <Icon name="calendarX" className="mt-0.5 shrink-0 text-ink-muted" />
+          <div className="min-w-0">
+            <h2 id="attendance-title" className="text-title break-words">
+              {t('today.attendance.holiday.title', { name: day.holiday.name })}
+            </h2>
+            <p className="mt-1 text-body text-ink-muted">
+              {day.holiday.to > day.date
+                ? t('today.attendance.holiday.until', { date: formatSchoolDate(day.holiday.to, i18n.language) })
+                : t('today.attendance.holiday.body')}
+            </p>
+          </div>
+        </div>
+        <button type="button" onClick={onEdit} className={textButton}>
+          {t('today.attendance.holiday.open')}
         </button>
       </section>
     )

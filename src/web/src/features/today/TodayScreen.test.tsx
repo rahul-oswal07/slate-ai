@@ -84,6 +84,22 @@ describe('TodayScreen', () => {
     await waitFor(() => expect(localStorage.getItem('slate.schoolDate')).toBeNull())
   })
 
+  it('on a holiday says so and asks for nothing, unless her class has school (T-163)', async () => {
+    const lessonUrl = `GET /api/classes/${teacher.classId}/lessons/${date}`
+    const holiday = { status: 'noSchool' as const, receivedAt: null, absentChildIds: [], holiday: { name: 'Dasara', to: '2099-10-24' } }
+    today(day(holiday), { [lessonUrl]: () => ({ status: 200, body: { date, lesson: null, nextInBook: null } }) })
+    renderApp('/')
+
+    expect(await screen.findByRole('heading', { name: 'Holiday: Dasara' })).toBeInTheDocument()
+    expect(screen.getByText(/The last day is Saturday, October 24/)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Today’s lesson/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Today’s steps' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Record today’s lesson' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'My class has school today' }))
+    expect(screen.getByText('Mark attendance here')).toBeInTheDocument()
+  })
+
   it('offers "Record your greeting" until she has one, linking to the greeting step', async () => {
     today(day())
     renderApp('/')

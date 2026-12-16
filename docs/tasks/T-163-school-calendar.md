@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #341 |
 | Owner | R |
 | Screens | admin, T1-today, T6-week, P6-weekly-star |
@@ -34,3 +34,4 @@ On a calendar holiday:
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 17 Dec 2026: built, with D-134 (a register already taken stays and the day counts). `GET`/`POST /api/admin/holidays`, `DELETE /api/admin/holidays/{id}`, migration `Holidays`. The rule sits in one place, `AttendanceDayLoader`: no register is fetched on a holiday, and everything that counts school days already counted registers, so `LedgerBuilder`, `StarRules` and Week needed no change (their "no register, no school day" tests already cover it). Adding is idempotent by `clientRequestId`; removing is by nature, so it takes none. Today hides the lesson and the steps on a holiday, with "My class has school today" for a make-up day. Not done: browser check, 360 px screenshots, axe. Translations are drafts for Monika; Today's holiday card has no design card yet.
