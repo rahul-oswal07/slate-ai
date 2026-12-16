@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SlateAi.Api.Data;
 using SlateAi.Api.Data.Entities;
 using SlateAi.Api.Features.Audio;
+using SlateAi.Api.Features.Greeting;
 
 namespace SlateAi.Api.Features.Admin;
 
@@ -11,6 +12,7 @@ namespace SlateAi.Api.Features.Admin;
 /// <param name="GreetingSeconds">Her recorded greeting's length, or null when she has none.</param>
 /// <param name="Phone">The 10-digit number she signs in with, or null.</param>
 /// <param name="SwitchedOffAt">When an admin switched her off (T-151); null: she can sign in.</param>
+/// <param name="WithdrawnAt">When she withdrew her voice consent herself in Settings (T-172), or null.</param>
 public sealed record AdminTeacherRow(
     Guid Id,
     string Name,
@@ -19,7 +21,8 @@ public sealed record AdminTeacherRow(
     DateTimeOffset? ConsentAt,
     double? GreetingSeconds,
     string? Phone = null,
-    DateTimeOffset? SwitchedOffAt = null);
+    DateTimeOffset? SwitchedOffAt = null,
+    DateTimeOffset? WithdrawnAt = null);
 
 public enum TeacherSave
 {
@@ -86,8 +89,7 @@ public sealed class AdminTeacherStore(AppDbContext db) : IAdminTeacherStore
         Guid clientRequestId, Guid teacherId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.Database.ExecuteSqlAsync(
-            $"SELECT pg_advisory_xact_lock(hashtextextended({$"teacher-consent:{teacherId}"}, 0))", cancellationToken);
+        await VoiceConsent.LockAsync(db, teacherId, cancellationToken);
         if (await db.Teachers.SingleOrDefaultAsync(t => t.Id == teacherId, cancellationToken) is not { } teacher)
         {
             return null;
@@ -95,12 +97,8 @@ public sealed class AdminTeacherStore(AppDbContext db) : IAdminTeacherStore
 
         if (!await db.ProcessedRequests.AnyAsync(r => r.ClientRequestId == clientRequestId, cancellationToken))
         {
-            // Withdrawn consent deletes her greeting recordings (D-44), as re-recording replaces them (GreetingStore).
-            await db.AudioClips
-                .Where(c => c.TeacherId == teacherId && c.Kind == AudioKind.Greeting)
-                .ExecuteDeleteAsync(cancellationToken);
-            teacher.ConsentAt = null;
-            teacher.GreetingAudioUrl = null;
+            // No withdrawal date: the admin asks her again, so her next visit opens the Welcome (T-133).
+            await VoiceConsent.EndAsync(db, teacher, withdrawnAt: null, cancellationToken);
             db.ProcessedRequests.Add(new ProcessedRequest { ClientRequestId = clientRequestId, Endpoint = Endpoint, CreatedAt = now });
             await db.SaveChangesAsync(cancellationToken);
         }
@@ -248,7 +246,7 @@ public sealed class AdminTeacherStore(AppDbContext db) : IAdminTeacherStore
     {
         var teachers = await db.Teachers.AsNoTracking()
             .Where(t => teacherId == null || t.Id == teacherId)
-            .Select(t => new { t.Id, t.DisplayName, t.ConsentAt, t.Phone, t.SwitchedOffAt })
+            .Select(t => new { t.Id, t.DisplayName, t.ConsentAt, t.Phone, t.SwitchedOffAt, t.VoiceConsentWithdrawnAt })
             .ToListAsync(cancellationToken);
         var ids = teachers.Select(t => t.Id).ToList();
         var classes = (await (
@@ -277,7 +275,8 @@ public sealed class AdminTeacherStore(AppDbContext db) : IAdminTeacherStore
                 t.ConsentAt,
                 greetings.TryGetValue(t.Id, out var seconds) ? seconds : null,
                 t.Phone,
-                t.SwitchedOffAt))
+                t.SwitchedOffAt,
+                t.VoiceConsentWithdrawnAt))
             .ToList();
     }
 }

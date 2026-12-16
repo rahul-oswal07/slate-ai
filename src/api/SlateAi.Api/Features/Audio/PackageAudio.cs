@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using SlateAi.Api.Features.CatchUps.Verify;
 using SlateAi.Api.Speech;
@@ -22,6 +23,22 @@ public sealed record AudioSegments(IReadOnlyList<AudioSegment> Segments, double 
             Math.Round(clips.Sum(c => c.Seconds), 1),
             clips.Sum(c => c.SizeBytes),
             disclosureText);
+    }
+
+    public static Guid? ClipId(string url) => Guid.TryParse(url.AsSpan(url.LastIndexOf('/') + 1), out var id) ? id : null;
+
+    /// <summary>The greeting this catch-up was made with, or null.</summary>
+    [JsonIgnore]
+    public Guid? GreetingClipId => Segments.FirstOrDefault(s => s.Kind == AudioKind.Greeting) is { } s ? ClipId(s.Url) : null;
+
+    /// <summary>
+    /// Without the greeting, for when its recording is gone: she withdrew her consent or recorded another one (T-172).
+    /// A player that starts with it would stop there and never reach the lesson.
+    /// </summary>
+    public AudioSegments WithoutGreeting()
+    {
+        var rest = Segments.Where(s => s.Kind != AudioKind.Greeting).ToList();
+        return this with { Segments = rest, TotalSeconds = Math.Round(rest.Sum(s => s.Seconds), 1) };
     }
 }
 

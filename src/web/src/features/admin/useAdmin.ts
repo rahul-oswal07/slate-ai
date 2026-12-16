@@ -263,6 +263,8 @@ export interface AdminTeacher {
   phone?: string | null
   /** When an admin switched her off (T-151); null: she can sign in. */
   switchedOffAt?: string | null
+  /** When she withdrew her voice consent herself (T-172); she then doesn't see the Welcome again. */
+  withdrawnAt?: string | null
 }
 
 /** Why the server refused a change to a teacher (409, T-151). */

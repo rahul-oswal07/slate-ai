@@ -33,6 +33,7 @@ public sealed record GreetingInfo(string Url, double Seconds);
 /// <c>ClassId</c>, <c>Grade</c>, <c>Medium</c>, <c>ClassTeacherName</c> and <c>Demo</c> describe the first, her default.
 /// </param>
 /// <param name="IsAdmin">Whether she may open the admin pages (D-131): her phone is in <c>Admin:Phones</c>.</param>
+/// <param name="VoiceWithdrawn">She withdrew her voice consent (T-172): Today doesn't ask for a greeting again.</param>
 public sealed record MeResponse(
     Guid TeacherId,
     string DisplayName,
@@ -45,7 +46,8 @@ public sealed record MeResponse(
     string? Medium = null,
     string? ClassTeacherName = null,
     IReadOnlyList<MeClass>? Classes = null,
-    bool IsAdmin = false)
+    bool IsAdmin = false,
+    bool VoiceWithdrawn = false)
 {
     /// <summary>The classes her session cookie lists (T-115).</summary>
     [JsonIgnore]

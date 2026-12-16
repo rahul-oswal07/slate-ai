@@ -108,7 +108,11 @@ function TeacherCard({ teacher }: { teacher: AdminTeacher }) {
           </p>
         </>
       ) : (
-        <p className="text-body text-ink-muted">{t('admin.teachers.noConsent')}</p>
+        <p className="text-body text-ink-muted">
+          {teacher.withdrawnAt
+            ? t('admin.teachers.withdrawn', { date: adminTime(teacher.withdrawnAt, i18n.language) })
+            : t('admin.teachers.noConsent')}
+        </p>
       )}
 
       {clear.isSuccess && <output className="text-caption text-primary-strong">{t('admin.teachers.cleared')}</output>}

@@ -6,6 +6,8 @@ export type Me = {
   setupComplete: boolean
   /** Her recorded greeting (T0 step 1), or null. Missing in a `me` cached before greetings existed. */
   greeting?: Greeting | null
+  /** She withdrew her voice consent in Settings (T-172): Today doesn't ask for a greeting again. */
+  voiceWithdrawn?: boolean
   /** Only for the demo teacher (T-93): Approve sends at once; Today offers the sample voice note. */
   demo?: DemoFlags | null
   /** For her Profile screen (T-109). The last 4 digits only: the full number never leaves the server. */

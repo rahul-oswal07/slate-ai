@@ -4,6 +4,8 @@ using SlateAi.Api.Speech;
 
 namespace SlateAi.Api.Features.Greeting;
 
+public sealed record WithdrawVoiceRequest(Guid ClientRequestId);
+
 /// <summary>
 /// The teacher's own greeting (T0 step 1, FR-09, D-44): about ten seconds recorded once with her voice consent, played
 /// first in every catch-up and evening message. The phone sends 16 kHz mono WAV (the server has no ffmpeg) and it is
@@ -35,7 +37,40 @@ public static class GreetingEndpoints
                 $"Multipart: file (16 kHz mono 16-bit WAV, {MinSeconds}-{MaxSeconds} s, up to 1 MB), clientRequestId and " +
                 "consent=true. Replaces her previous greeting, sets Teacher.ConsentAt the first time and returns /api/me. " +
                 "400 without consent or outside the length; 413 too large; 415 not a WAV. Idempotent by clientRequestId.");
+        app.MapPost("/api/me/greeting/withdraw", WithdrawAsync)
+            .RequireAuthorization()
+            .WithTags("Greeting")
+            .WithSummary("Withdraw the signed-in teacher's voice consent and delete her greeting (T-172, D-44)")
+            .WithDescription(
+                "Body { clientRequestId }. Deletes every greeting recording of hers, so no message plays it any more, " +
+                "also ones approved or sent before. She stays set up and works on without her voice (D-136); " +
+                "POST /api/me/greeting with consent records one again. Returns /api/me. Idempotent by clientRequestId.");
         return app;
+    }
+
+    private static async Task<Results<Ok<MeResponse>, ValidationProblem, UnauthorizedHttpResult>> WithdrawAsync(
+        WithdrawVoiceRequest request,
+        HttpContext http,
+        IGreetingStore store,
+        IAuthStore auth,
+        IAdminAccess admin,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        if (http.User.GetTeacherId() is not { } teacherId)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        if (request.ClientRequestId == Guid.Empty)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["clientRequestId"] = ["Required."] });
+        }
+
+        await store.WithdrawAsync(teacherId, request.ClientRequestId, clock.GetUtcNow(), cancellationToken);
+        return await auth.GetMeAsync(teacherId, cancellationToken) is { } me
+            ? TypedResults.Ok(me with { IsAdmin = await admin.IsAdminAsync(http.User, cancellationToken) })
+            : TypedResults.Unauthorized();
     }
 
     private static async Task<Results<Ok<MeResponse>, ValidationProblem, UnauthorizedHttpResult, StatusCodeHttpResult>> SaveAsync(

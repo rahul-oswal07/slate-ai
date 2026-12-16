@@ -1422,6 +1422,9 @@ namespace SlateAi.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("SwitchedOffAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("VoiceConsentWithdrawnAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Phone")

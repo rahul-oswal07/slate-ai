@@ -1166,7 +1166,8 @@
         "main": "She is the main teacher of {{classes}}. Choose another main teacher on the Classes page first.",
         "self": "You can't switch yourself off.",
         "failed": "Could not save it. Try again."
-      }
+      },
+      "withdrawn": "She withdrew her voice consent {{date}}. Messages go without her voice; she can record again in Settings."
     },
     "demo": {
       "title": "Demo",
@@ -1624,7 +1625,15 @@
       "none": "Not recorded yet. Messages go without your voice.",
       "play": "Play my greeting",
       "again": "Record again",
-      "first": "Record my greeting"
+      "first": "Record my greeting",
+      "withdrawn": "Not recorded. You withdrew your voice consent, so messages go without your voice. You can agree and record again.",
+      "withdraw": "Withdraw voice consent",
+      "withdrawConfirm": "All your greeting recordings are deleted. Messages go without your voice. You can agree and record again later. A voice note already in a family's WhatsApp chat stays there.",
+      "withdrawYes": "Withdraw and delete",
+      "withdrawCancel": "Keep",
+      "withdrawFailed": "Could not withdraw it. Check your network and try again.",
+      "withdrawTitle": "Withdraw voice consent?",
+      "withdrawDone": "Consent withdrawn. Recordings deleted."
     },
     "evening": {
       "title": "Evening message",

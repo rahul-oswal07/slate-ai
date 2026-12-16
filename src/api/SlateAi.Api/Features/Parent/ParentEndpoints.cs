@@ -88,6 +88,7 @@ public static class ParentEndpoints
             IParentStore parents,
             IEveningStore evenings,
             IWeeklyStarStore stars,
+            IAudioStore audio,
             DisclosureClips disclosure,
             ICurriculumProvider curricula,
             TimeProvider clock,
@@ -111,6 +112,12 @@ public static class ParentEndpoints
                 return TypedResults.Json(
                     new ParentExpiredResponse(record.Language, record.ChildName, record.TeacherName, homework),
                     statusCode: StatusCodes.Status410Gone);
+            }
+
+            if (record.Audio is { GreetingClipId: { } greetingId } made
+                && await audio.GetInfoAsync(greetingId, cancellationToken) is null)
+            {
+                record = record with { Audio = made.WithoutGreeting() };
             }
 
             return TypedResults.Ok(record.Stopped
@@ -199,7 +206,7 @@ public static class ParentEndpoints
         if (!LooksLikeToken(token)
             || await parents.FindCatchUpAsync(token, cancellationToken) is not { } record
             || !Usable(record, clock)
-            || record.Audio?.Segments.Any(s => ClipId(s.Url) == clipId) != true
+            || record.Audio?.Segments.Any(s => AudioSegments.ClipId(s.Url) == clipId) != true
             || await audio.GetBytesAsync(clipId, cancellationToken) is not { } bytes)
         {
             return TypedResults.NotFound();
@@ -396,7 +403,7 @@ public static class ParentEndpoints
         var audio = record.Audio is { } segments
             ? new ParentAudio(
                 segments.Segments
-                    .Select(s => new ParentAudioSegment(s.Kind, $"/api/p/{token}/audio/{ClipId(s.Url)}", s.Seconds))
+                    .Select(s => new ParentAudioSegment(s.Kind, $"/api/p/{token}/audio/{AudioSegments.ClipId(s.Url)}", s.Seconds))
                     .ToList(),
                 segments.TotalSeconds)
             : null;
@@ -433,9 +440,6 @@ public static class ParentEndpoints
         record.TargetIds.Count > 0 ? curriculum.Get(record.TargetIds[0])?.TextbookPage : null;
 
     /// <summary>Segment URLs are <c>/api/audio/{id}</c>.</summary>
-    private static Guid? ClipId(string url) =>
-        Guid.TryParse(url.AsSpan(url.LastIndexOf('/') + 1), out var id) ? id : null;
-
     /// <summary>Tokens are 22 URL-safe characters; anything far off is not worth a query.</summary>
     private static async Task<Results<Ok<PictureAnswerResponse>, Conflict, NotFound, ValidationProblem>> PictureAsync(
         string token,

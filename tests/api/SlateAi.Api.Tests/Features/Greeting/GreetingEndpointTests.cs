@@ -11,6 +11,7 @@ namespace SlateAi.Api.Tests.Features.Greeting;
 public sealed class GreetingEndpointTests
 {
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
+    private const string WithdrawUrl = "/api/me/greeting/withdraw";
     private readonly FakeGreeting _store = new();
 
     [Fact]
@@ -28,6 +29,57 @@ public sealed class GreetingEndpointTests
         Assert.StartsWith("/api/audio/", me.Greeting.Url);
         Assert.Equal("OggS", System.Text.Encoding.ASCII.GetString(_store.Ogg![..4]));
         Assert.True(_store.Ogg.Length < 60_000, $"a 10 s greeting should be about 30 KB, was {_store.Ogg.Length}");
+    }
+
+    [Fact]
+    public async Task Withdrawing_deletes_the_greeting_and_she_stays_set_up()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateTeacherClient(Guid.NewGuid(), _store.TeacherId);
+        await Post(client, Wav(10));
+
+        var response = await client.PostAsJsonAsync(WithdrawUrl, new WithdrawVoiceRequest(Guid.NewGuid()), Ct);
+        var me = (await response.Content.ReadFromJsonAsync<MeResponse>(Ct))!;
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Null(me.Greeting);
+        Assert.True(me.VoiceWithdrawn);
+        Assert.True(me.SetupComplete); // D-136: withdrawing her voice doesn't shut her out of the app
+        Assert.Null(_store.Ogg);
+        Assert.Null(_store.ConsentAt);
+    }
+
+    [Fact]
+    public async Task She_can_consent_and_record_again_and_a_late_replay_of_the_withdrawal_leaves_the_new_one()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateTeacherClient(Guid.NewGuid(), _store.TeacherId);
+        await Post(client, Wav(10));
+        var withdraw = new WithdrawVoiceRequest(Guid.NewGuid());
+        await client.PostAsJsonAsync(WithdrawUrl, withdraw, Ct);
+
+        await Post(client, Wav(5));
+        var replay = (await (await client.PostAsJsonAsync(WithdrawUrl, withdraw, Ct)).Content.ReadFromJsonAsync<MeResponse>(Ct))!;
+
+        Assert.Equal(5, replay.Greeting!.Seconds);
+        Assert.False(replay.VoiceWithdrawn);
+        Assert.True(replay.SetupComplete);
+    }
+
+    [Fact]
+    public async Task Withdrawing_needs_a_session_and_a_client_request_id()
+    {
+        await using var factory = Create();
+        using var signedOut = factory.CreateHttpsClient();
+        using var client = factory.CreateTeacherClient(Guid.NewGuid(), _store.TeacherId);
+        await Post(client, Wav(10));
+
+        var anonymous = await signedOut.PostAsJsonAsync(WithdrawUrl, new WithdrawVoiceRequest(Guid.NewGuid()), Ct);
+        var withoutId = await client.PostAsJsonAsync(WithdrawUrl, new WithdrawVoiceRequest(Guid.Empty), Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, withoutId.StatusCode);
+        Assert.NotNull(_store.Ogg);
     }
 
     [Fact]
@@ -172,6 +224,8 @@ public sealed class GreetingEndpointTests
         public double Seconds { get; private set; }
         public DateTimeOffset? ConsentAt { get; private set; }
         public Guid? RequestId { get; private set; }
+        public DateTimeOffset? WithdrawnAt { get; private set; }
+        private readonly HashSet<Guid> _withdrawals = [];
 
         public Task SaveAsync(
             Guid teacherId, Guid clientRequestId, byte[] ogg, double seconds, DateTimeOffset at, CancellationToken cancellationToken)
@@ -179,15 +233,27 @@ public sealed class GreetingEndpointTests
             Ogg = ogg;
             Seconds = seconds;
             ConsentAt ??= at;
+            WithdrawnAt = null;
             RequestId = clientRequestId;
+            return Task.CompletedTask;
+        }
+
+        public Task WithdrawAsync(Guid teacherId, Guid clientRequestId, DateTimeOffset at, CancellationToken cancellationToken)
+        {
+            if (_withdrawals.Add(clientRequestId) && ConsentAt is not null)
+            {
+                (Ogg, ConsentAt, WithdrawnAt) = (null, null, at);
+            }
+
             return Task.CompletedTask;
         }
 
         public Task<MeResponse?> GetMeAsync(Guid teacherId, CancellationToken cancellationToken) =>
             Task.FromResult<MeResponse?>(teacherId == TeacherId
                 ? new MeResponse(
-                    TeacherId, "Shobha", null, ConsentAt is not null,
-                    Ogg is null ? null : new GreetingInfo("/api/audio/" + Guid.NewGuid(), Math.Round(Seconds, 1)))
+                    TeacherId, "Shobha", null, ConsentAt is not null || WithdrawnAt is not null,
+                    Ogg is null ? null : new GreetingInfo("/api/audio/" + Guid.NewGuid(), Math.Round(Seconds, 1)),
+                    VoiceWithdrawn: WithdrawnAt is not null)
                 : null);
 
         public Task<TeacherLogin?> FindByPhoneAsync(string phone, CancellationToken cancellationToken) =>

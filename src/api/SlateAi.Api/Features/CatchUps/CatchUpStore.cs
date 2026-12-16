@@ -469,6 +469,21 @@ public sealed class CatchUpStore(AppDbContext db, TimeProvider clock) : ICatchUp
                 orderby c.RollNo
                 select new { Assignment = a, c.FirstName, c.Consent, Stopped = c.ParentStoppedAt != null })
             .ToListAsync(cancellationToken);
+        var audio = packages.Where(p => p.AudioSegments is not null)
+            .ToDictionary(p => p.Id, p => JsonSerializer.Deserialize<AudioSegments>(p.AudioSegments!, Json)!);
+        var greetings = audio.Values.Select(a => a.GreetingClipId).OfType<Guid>().Distinct().ToList();
+        var stored = greetings.Count == 0
+            ? []
+            : await db.AudioClips.Where(c => greetings.Contains(c.Id)).Select(c => c.Id).ToListAsync(cancellationToken);
+        foreach (var (id, made) in audio)
+        {
+            // She hears what the family will: not a greeting whose recording is gone (T-172).
+            if (made.GreetingClipId is { } greeting && !stored.Contains(greeting))
+            {
+                audio[id] = made.WithoutGreeting();
+            }
+        }
+
         return packages.Select(p => new PackageView(
                 p.Id, p.Language, p.TargetCompetencyIds, p.Status, p.ScriptVersion, p.Verdict, p.Script, p.KeyWordsKn,
                 p.GlossKn, p.GlossEn,
@@ -482,7 +497,7 @@ public sealed class CatchUpStore(AppDbContext db, TimeProvider clock) : ICatchUp
                     .ToList(),
                 p.UpdatedAt,
                 p.Review is null ? null : JsonSerializer.Deserialize<PackageReview>(p.Review, Json),
-                p.AudioSegments is null ? null : JsonSerializer.Deserialize<AudioSegments>(p.AudioSegments, Json),
+                audio.GetValueOrDefault(p.Id),
                 p.ClassId,
                 p.ApprovedAt,
                 p.SentAt,

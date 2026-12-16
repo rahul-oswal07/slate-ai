@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using SlateAi.Api.Data.Entities;
+using SlateAi.Api.Features.Audio;
 
 namespace SlateAi.Api.Features.Demo;
 
@@ -41,7 +42,8 @@ public sealed partial record DemoSnapshot(
             package.Review, package.AudioUrl, package.AudioSegments,
             assignment?.MissedCompetencyIds ?? package.TargetCompetencyIds,
             assignment?.CompressionRationale ?? "{}",
-            clips.Select(c => new SnapshotClip(
+            // Never her greeting: a copy in a file would outlive her withdrawing her consent (D-44, T-172).
+            clips.Where(c => c.Kind != AudioKind.Greeting).Select(c => new SnapshotClip(
                 c.Id, c.Kind, c.Language, c.PackageId is null, c.TextHash, c.ContentType,
                 Convert.ToBase64String(c.Bytes), c.Seconds)).ToList());
 

@@ -51,6 +51,22 @@ public sealed class PackageAudioTests
     }
 
     [Fact]
+    public async Task Without_its_greeting_a_catch_up_keeps_the_rest_and_counts_the_time_again()
+    {
+        var greeting = _store.AddGreeting(Guid.NewGuid(), ClassId, seconds: 8);
+        var (audio, _) = await Audio().MakeAsync(Guid.NewGuid(), ClassId, "te", "పాఠం.", Ct);
+
+        var rest = audio!.WithoutGreeting();
+
+        Assert.Equal(greeting.Id, audio.GreetingClipId);
+        Assert.Null(rest.GreetingClipId);
+        Assert.Equal(["disclosure", "script"], rest.Segments.Select(s => s.Kind));
+        Assert.Equal(Math.Round(audio.TotalSeconds - 8, 1), rest.TotalSeconds);
+        Assert.Equal(audio.DisclosureText, rest.DisclosureText);
+        Assert.DoesNotContain("greetingClipId", System.Text.Json.JsonSerializer.Serialize(audio), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task Another_class_greeting_is_not_used()
     {
         _store.AddGreeting(Guid.NewGuid(), Guid.NewGuid());

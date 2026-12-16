@@ -1,19 +1,22 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api } from '../../api/client'
 import { Icon } from '../../components/Icon'
+import { useAnnounce } from '../../components/useAnnounce'
 import { db } from '../../offline/db'
 import { useFocusOnMount } from '../../components/useFocusOnMount'
+import { saveCachedMe, type Me } from '../auth/session'
 import { useClassId, useCurrentClass } from '../auth/useCurrentClass'
-import { useMe } from '../auth/useMe'
+import { meQueryKey, useMe } from '../auth/useMe'
 import { useMessageTemplate } from '../evening/useEvening'
 import { useWeeklyStarWording } from '../star/useWeeklyStar'
 
 /**
- * T10 Settings, MVP part (T-71, D-86): opened from the gear on Today. Her greeting (play it, record it again) and the
- * evening message (approved or not, review it). Families, Help, app language and withdrawing voice consent are roadmap.
+ * T10 Settings, MVP part (T-71, D-86): opened from the gear on Today. Her greeting (play it, record it again, withdraw
+ * her voice consent, T-172) and the evening message (approved or not, review it). Families, Help and app language are
+ * roadmap.
  * In the demo class only, "Reset today" clears the day so the Today flow can be run again (T-143).
  */
 export function SettingsScreen() {
@@ -111,7 +114,8 @@ function ResetTodayRow() {
 
 function GreetingRow() {
   const { t } = useTranslation()
-  const greeting = useMe().data?.greeting ?? null
+  const me = useMe().data
+  const greeting = me?.greeting ?? null
   const [playing, setPlaying] = useState(false)
   const player = useRef<HTMLAudioElement | null>(null)
   useEffect(() => () => player.current?.pause(), [])
@@ -143,7 +147,7 @@ function GreetingRow() {
           <p className="text-caption text-ink-muted">
             {greeting
               ? t('settings.greeting.recorded', { seconds: Math.round(greeting.seconds) })
-              : t('settings.greeting.none')}
+              : t(me?.voiceWithdrawn ? 'settings.greeting.withdrawn' : 'settings.greeting.none')}
           </p>
         </div>
         {greeting && (
@@ -161,7 +165,83 @@ function GreetingRow() {
       <Link to="/settings/greeting" className="btn-secondary flex items-center justify-center">
         {t(greeting ? 'settings.greeting.again' : 'settings.greeting.first')}
       </Link>
+      {greeting && <WithdrawVoice onWithdraw={() => player.current?.pause()} />}
     </section>
+  )
+}
+
+/**
+ * Withdraws her voice consent (T-172, D-44): asks first, with Keep focused (Escape is Keep too), then her recordings are
+ * deleted and messages go without her voice. Recording again, with her consent, is the button above.
+ */
+function WithdrawVoice({ onWithdraw }: { onWithdraw: () => void }) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const announce = useAnnounce()
+  const [confirming, setConfirming] = useState(false)
+  const requestId = useRef(crypto.randomUUID())
+  const keepRef = useRef<HTMLButtonElement>(null)
+  const withdraw = useMutation({
+    mutationFn: () =>
+      api<Me>('/api/me/greeting/withdraw', { method: 'POST', body: { clientRequestId: requestId.current } }),
+    onSuccess: (updated) => {
+      onWithdraw()
+      announce(t('settings.greeting.withdrawDone'))
+      saveCachedMe(updated)
+      queryClient.setQueryData(meQueryKey, updated)
+    },
+  })
+
+  // The button goes away while she is asked, so keyboard focus moves to the safe answer.
+  useEffect(() => {
+    if (confirming) {
+      keepRef.current?.focus()
+    }
+  }, [confirming])
+
+  function keep() {
+    withdraw.reset()
+    setConfirming(false)
+  }
+
+  function keepOnEscape(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      keep()
+    }
+  }
+
+  if (!confirming) {
+    return (
+      <button type="button" onClick={() => setConfirming(true)} className="btn-link min-h-target self-start">
+        {t('settings.greeting.withdraw')}
+      </button>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-2 rounded-card border-l-4 border-l-error bg-error-bg p-3">
+      <h3 className="text-label">{t('settings.greeting.withdrawTitle')}</h3>
+      <p className="text-body">{t('settings.greeting.withdrawConfirm')}</p>
+      {withdraw.isError && (
+        <p role="alert" className="text-caption text-error">
+          {t('settings.greeting.withdrawFailed')}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <button ref={keepRef} type="button" disabled={withdraw.isPending} onClick={keep} onKeyDown={keepOnEscape} className="btn-primary w-auto">
+          {t('settings.greeting.withdrawCancel')}
+        </button>
+        <button
+          type="button"
+          disabled={withdraw.isPending}
+          onClick={() => withdraw.mutate()}
+          onKeyDown={keepOnEscape}
+          className="btn-secondary w-auto"
+        >
+          {t('settings.greeting.withdrawYes')}
+        </button>
+      </div>
+    </div>
   )
 }
 
