@@ -336,11 +336,101 @@ public sealed class AuthEndpointTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(CurriculumUrl(_store.ClassId), Ct)).StatusCode);
     }
 
+    [Fact]
+    public async Task She_changes_her_own_pin_and_only_this_phone_stays_signed_in()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+        using var other = factory.CreateHttpsClient();
+        await SignInAsync(client, Phone, Pin);
+        await SignInAsync(other, Phone, Pin);
+        var request = new ChangePinRequest(Guid.NewGuid(), Pin, "135790");
+
+        var changed = await client.PostAsJsonAsync("/api/me/pin", request, Ct);
+        var replay = await client.PostAsJsonAsync("/api/me/pin", request, Ct);
+
+        Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+        // The replay's current PIN is the old one by now: it must not count as a wrong try.
+        Assert.Equal((HttpStatusCode.NoContent, 0, 1), (replay.StatusCode, _store.FailedPinAttempts, _store.SessionVersion));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/me", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await other.GetAsync("/api/me", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SignInAsync(other, Phone, Pin)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await SignInAsync(other, Phone, "135790")).StatusCode);
+        Assert.DoesNotContain("135790", request.ToString());
+    }
+
+    [Theory]
+    [InlineData("9999", "135790", "currentPin", 1)]
+    [InlineData(null, "135790", "currentPin", 1)]
+    [InlineData(Pin, "12", "newPin", 0)]
+    [InlineData(Pin, Pin, "newPin", 0)]
+    public async Task A_wrong_current_pin_or_a_bad_new_one_changes_nothing(string? current, string next, string field, int failures)
+    {
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+        await SignInAsync(client, Phone, Pin);
+
+        var response = await client.PostAsJsonAsync("/api/me/pin", new ChangePinRequest(Guid.NewGuid(), current, next), Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(field, await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal((failures, 0), (_store.FailedPinAttempts, _store.SessionVersion));
+    }
+
+    [Fact]
+    public async Task Wrong_current_pins_lock_the_change_and_sign_in_alike()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+        await SignInAsync(client, Phone, Pin);
+
+        HttpResponseMessage response = null!;
+        for (var i = 0; i < AuthEndpoints.MaxPinAttempts; i++)
+        {
+            response = await client.PostAsJsonAsync("/api/me/pin", new ChangePinRequest(Guid.NewGuid(), "9999", "135790"), Ct);
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        Assert.Equal(Now + AuthEndpoints.PinLockout, (await response.Content.ReadFromJsonAsync<PinLockedResponse>(Ct))!.LockedUntil);
+        Assert.Equal(HttpStatusCode.TooManyRequests,
+            (await client.PostAsJsonAsync("/api/me/pin", new ChangePinRequest(Guid.NewGuid(), Pin, "135790"), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await SignInAsync(client, Phone, Pin)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_shared_demo_login_keeps_its_pin()
+    {
+        // D-135: the demo PIN is public, so one visitor could shut everyone else out.
+        var seed = await SlateAi.Api.Data.Seed.DemoSeedFile.LoadAsync(new SlateAi.Api.Data.DatabaseOptions().SeedFile, Ct);
+        _store.Classes = [Class(Guid.NewGuid(), "3B", "Monika"), Class(seed.Class.Id, "3A", "Shobha")];
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+        await SignInAsync(client, Phone, Pin);
+
+        var response = await client.PostAsJsonAsync("/api/me/pin", new ChangePinRequest(Guid.NewGuid(), Pin, "135790"), Ct);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("demo", (await response.Content.ReadFromJsonAsync<ChangePinRefused>(Ct))!.Reason);
+        Assert.Equal(HttpStatusCode.OK, (await SignInAsync(client, Phone, Pin)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Changing_a_pin_needs_a_session()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+
+        var response = await client.PostAsJsonAsync("/api/me/pin", new ChangePinRequest(Guid.NewGuid(), Pin, "135790"), Ct);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     private ApiFactory Create(string? adminPhones = null) =>
         FakeApi.Create(
             services =>
             {
                 services.AddSingleton<IAuthStore>(_store);
+                services.AddSingleton<IOwnPinStore>(_store);
                 services.AddSingleton<TimeProvider>(_clock);
                 // The real check (D-131): her phone against Admin:Phones.
                 services.AddScoped<IAdminAccess, AdminAccess>();
@@ -360,8 +450,10 @@ public sealed class AuthEndpointTests
     private sealed record ProblemTitle(string? Title);
 
     /// <summary>One teacher, held in memory.</summary>
-    private sealed class FakeAuthStore : IAuthStore
+    private sealed class FakeAuthStore : IAuthStore, IOwnPinStore
     {
+        private readonly HashSet<Guid> _applied = [];
+
         private readonly string _phone;
 
         public FakeAuthStore(string phone, string pin)
@@ -388,6 +480,23 @@ public sealed class AuthEndpointTests
             Task.FromResult(phone == _phone
                 ? new TeacherLogin(TeacherId, PinHash, FailedPinAttempts, PinLockedUntil, SessionVersion)
                 : null);
+
+        public Task<TeacherLogin?> FindAsync(Guid teacherId, CancellationToken cancellationToken) => FindByPhoneAsync(_phone, cancellationToken);
+
+        public Task<bool> AppliedAsync(Guid clientRequestId, CancellationToken cancellationToken) =>
+            Task.FromResult(_applied.Contains(clientRequestId));
+
+        public Task<int?> ChangeAsync(
+            Guid clientRequestId, Guid teacherId, string pinHash, DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            if (_applied.Add(clientRequestId))
+            {
+                (PinHash, FailedPinAttempts, PinLockedUntil) = (pinHash, 0, null);
+                SessionVersion++;
+            }
+
+            return Task.FromResult<int?>(SessionVersion);
+        }
 
         public Task<string?> GetPhoneAsync(Guid teacherId, CancellationToken cancellationToken) =>
             Task.FromResult(teacherId == TeacherId ? _phone : null);

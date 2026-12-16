@@ -7,7 +7,7 @@ Spec: [`spec.md`](spec.md)
 ## Built
 
 - **Sign-in:** phone + PIN, lockout after 5 wrong PINs, 30-day session (T-47).
-- A session ends when her PIN is reset on `/admin/teachers` (`Teachers.SessionVersion`, T-149, D-132).
+- A session ends when her PIN is changed on another phone (Profile, T-174) or reset on `/admin/teachers` (`Teachers.SessionVersion`, T-149, D-132).
 - A teacher switched off on `/admin/teachers` can't sign in: she gets the same message as for a wrong PIN (T-151).
 - The phone and PIN boxes have placeholders: "10-digit number" and "Your PIN" (T-96).
 - Several teachers can share one class (D-79), and a teacher can be in several classes: the session lists each one, and she picks the class on Today (T-115). Monika is the main teacher of 3B and a co-teacher of the demo class 3A, so she signs in to two.

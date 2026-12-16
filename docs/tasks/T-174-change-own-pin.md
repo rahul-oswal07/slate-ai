@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #352 |
 | Owner | R |
 | Screens | T11-profile, T9-sign-in |
@@ -27,3 +27,4 @@ Every login on a server shares one PIN until it's changed after judging, and a t
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 17 Dec 2026: built. `POST /api/me/pin` (current PIN, new PIN); Change PIN on Profile. Her other phones are signed out, as after an admin's reset (D-132); this one stays. A replay doesn't count its old PIN as a wrong try. If the answer to a change is lost, this phone is signed out too and she signs in with the new PIN. Demo logins can't do it (D-135). Not done: browser check, 360 px screenshots, axe. Translations are drafts for Monika.

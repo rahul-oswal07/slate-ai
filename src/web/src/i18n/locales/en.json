@@ -1651,7 +1651,17 @@
     "name": "Name",
     "phone": "Phone",
     "class": "Class",
-    "classValue": "Grade {{grade}} · {{medium}} medium"
+    "classValue": "Grade {{grade}} · {{medium}} medium",
+    "pin": {
+      "change": "Change PIN",
+      "lead": "You will be signed out on your other phones.",
+      "current": "Your PIN now",
+      "saved": "Your PIN is changed.",
+      "wrong": "That isn’t your PIN now. Try again.",
+      "same": "The new PIN must be different from the one you have now.",
+      "offline": "No network. Connect to change your PIN.",
+      "demo": "This is a shared demo login, so only an admin can change its PIN."
+    }
   },
   "todays": {
     "title": "Today's message",
