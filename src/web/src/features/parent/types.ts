@@ -97,6 +97,16 @@ export type ParentTodaysMessage = {
   note: string | null
 }
 
+/** One line of Recent lessons (T-183). `token` opens its page. */
+export type RecentLesson = {
+  kind: 'evening' | 'todays' | 'catchUp' | 'weeklyStar'
+  /** The day, or the Monday of the week for a catch-up or a star. */
+  date: string
+  token: string
+  /** Whether the child answered its question; null when it has none. */
+  done: boolean | null
+}
+
 /** The five picture buttons on the reason page (FR-21, D-23): a category, never a diagnosis. */
 export const REASON_CATEGORIES = ['unwell', 'travelOrWork', 'festival', 'neededAtHome', 'other'] as const
 export type ReasonCategory = (typeof REASON_CATEGORIES)[number]

@@ -10,6 +10,7 @@ Spec: [`spec.md`](spec.md)
 - On the picture question a tap only chooses; Submit sends it. Two submits whatever they are, then locked; nothing says right or wrong, and the answer never reaches the phone; code scores the latest (T-90, D-108).
 - For an add or subtract lesson (`TodaysMessage:ArithmeticExercises`, on by default; `false` turns it off), the picture question is the sum, e.g. "248 + 438 = ?", with three stick pictures to choose from. The numeral shows only on the one tapped, the same two-submit rule applies, and code scores the number (D-116, T-128).
 - Done asks **Was this helpful?** with Yes and No (T-182). It is optional, sent on the tap, and another tap changes it. The teacher and the team see only counts per lesson.
+- **Recent lessons**, above the stop link on every page that still opens: this child's messages whose links still open (14 days), newest first, each opening its own page (T-183). Done or not done shows only where the message has a question, since opens are never counted (D-20). A catch-up she withdrew is left out; an expired or stopped link has no list.
 - Every step has Back (but the first) and its title in one row, then the teacher line; a reopened link starts at the first step (T-116).
 - A stop link is on every step; removed sections are skipped (T-91).
 - Her note is shown in the family's home language, Kannada included, whatever language she wrote it in, and marked with that language so a screen reader reads it right (T-119, D-111).

@@ -678,6 +678,20 @@
       "no": "No",
       "thanks": "Thank you for telling us.",
       "failed": "Could not send. Check the network and tap again."
+    },
+    "recent": {
+      "title": "Recent lessons",
+      "kind": {
+        "evening": "Evening message",
+        "todays": "Today’s lesson",
+        "catchUp": "Weekly catch-up",
+        "weeklyStar": "Star of the week"
+      },
+      "week": "Week of {{date}}",
+      "done": "Done",
+      "notDone": "Not done yet",
+      "days": "Messages from the last 14 days.",
+      "failed": "Could not load the lessons. Check the network and try again."
     }
   },
   "missed": {

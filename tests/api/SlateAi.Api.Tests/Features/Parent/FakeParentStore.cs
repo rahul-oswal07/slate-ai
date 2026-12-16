@@ -50,6 +50,24 @@ public sealed class FakeParentStore : IParentStore
         }
     }
 
+    /// <summary>Messages sent, by child (T-183).</summary>
+    public List<(Guid ChildId, SentLesson Lesson)> Sent { get; } = [];
+
+    public Task<FamilyLink?> FindFamilyLinkAsync(string token, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            (Guid ChildId, DateTimeOffset ExpiresAt)? found =
+                CatchUps.TryGetValue(token, out var record) ? (record.ChildId, record.ExpiresAt)
+                : EveningLinks.TryGetValue(token, out var link) ? (link.ChildId, link.ExpiresAt)
+                : null;
+            return Task.FromResult(found is var (child, expires) ? new FamilyLink(child, expires, Stopped.ContainsKey(child)) : null);
+        }
+    }
+
+    public Task<IReadOnlyList<SentLesson>> SentLessonsAsync(Guid childId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<SentLesson>>([.. Sent.Where(s => s.ChildId == childId).Select(s => s.Lesson)]);
+
     public Task<int?> SaveAnswerAsync(CheckResponse response, CancellationToken cancellationToken)
     {
         lock (_gate)

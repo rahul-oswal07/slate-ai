@@ -462,6 +462,48 @@ public sealed class ParentEndpointTests
     }
 
     [Fact]
+    public async Task Recent_lessons_lists_this_childs_open_approved_links_newest_first_T183()
+    {
+        SentLesson Sent(string kind, int daysAgo, string token, bool approved = true, bool? done = null) => new(
+            kind, Friday.AddDays(-daysAgo), token, _clock.Now.AddDays(-daysAgo), _clock.Now.AddDays(14 - daysAgo), approved, done);
+        _parents.Sent.AddRange(
+        [
+            (Ravi, Sent(RecentLessons.WeeklyStar, 6, "star")),
+            (Ravi, Sent(RecentLessons.CatchUp, 1, "catchup", done: false)),
+            (Ravi, Sent(RecentLessons.CatchUp, 8, "withdrawn", approved: false)),
+            (Ravi, Sent(RecentLessons.Todays, 2, "todays", done: true)),
+            (Ravi, Sent(RecentLessons.Evening, 14, "expired")),
+            (Guid.NewGuid(), Sent(RecentLessons.Evening, 0, "another-child")),
+        ]);
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+
+        var response = await client.GetAsync($"/api/p/{Token}/recent", Ct);
+        var lessons = (await response.Content.ReadFromJsonAsync<RecentLessonsResponse>(Ct))!.Lessons;
+
+        Assert.Equal(
+            [("catchUp", "catchup", false), ("todays", "todays", true), ("weeklyStar", "star", null)],
+            lessons.Select(l => (l.Kind, l.Token, l.Done)));
+        Assert.True(response.Headers.CacheControl!.NoStore);
+    }
+
+    [Fact]
+    public async Task Recent_lessons_need_a_link_that_still_opens()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+        async Task<HttpStatusCode> Get(string token) => (await client.GetAsync($"/api/p/{token}/recent", Ct)).StatusCode;
+
+        Assert.Equal(HttpStatusCode.OK, await Get(EveningToken));
+        Assert.Equal(HttpStatusCode.NotFound, await Get("AAAAAAAAAAAAAAAAAAAAAA"));
+        _parents.Stopped[Ravi] = _clock.Now;
+        Assert.Equal(HttpStatusCode.Conflict, await Get(EveningToken));
+        _parents.Stopped.Clear();
+        _clock.Now = _clock.Now.AddDays(14); // an old link must not lead to newer ones
+        Assert.Equal(HttpStatusCode.Gone, await Get(EveningToken));
+    }
+
+    [Fact]
     public async Task Reason_is_refused_once_expired_or_stopped()
     {
         await using var factory = Create();
