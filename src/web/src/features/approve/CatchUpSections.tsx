@@ -1,5 +1,7 @@
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApiError } from '../../api/client'
+import { useAnnounce } from '../../components/useAnnounce'
 import { useCurriculum } from '../lessons/useLessons'
 import { checkQuestion, needsSentence } from '../parent/sumQuestion'
 import { lessonNames } from './packageText'
@@ -8,7 +10,7 @@ import { SECTION_ORDER, type SectionKind } from './sectionKinds'
 import { type EditField, SectionActions, SectionCard, SectionEditForm } from './Sections'
 import type { CatchUpPackage } from './types'
 import { editProblem } from './useTodaysMessage'
-import { useEditPackageSection, useSetPackageRemoved } from './usePackages'
+import { useAnotherQuestion, useEditPackageSection, useSetPackageRemoved } from './usePackages'
 
 type Editable = 'concept' | 'activity' | 'note'
 
@@ -139,7 +141,10 @@ function Body({ kind, pkg }: { kind: SectionKind; pkg: CatchUpPackage }) {
   }
 }
 
-/** One section with Edit / Remove while she can change the catch-up. The picture's numbers are code's: no Edit. */
+/**
+ * One section with Edit / Remove while she can change the catch-up. The picture's numbers are code's: no Edit, but she can
+ * choose another question (T-168).
+ */
 function Section({
   kind,
   pkg,
@@ -172,6 +177,7 @@ function Section({
       ) : (
         <>
           {children}
+          {canChange && kind === 'picture' && <AnotherQuestion pkg={pkg} classId={classId} />}
           {canChange && (
             <SectionActions
               editLabel={editable ? (kind === 'note' && !pkg.note ? t('todays.addNote') : t('todays.edit')) : null}
@@ -190,6 +196,37 @@ function Section({
         </>
       )}
     </SectionCard>
+  )
+}
+
+/** Another question from the same lesson (T-168): code picks the numbers and works out the answer, never an AI. */
+function AnotherQuestion({ pkg, classId }: { pkg: CatchUpPackage; classId: string }) {
+  const { t } = useTranslation()
+  const announce = useAnnounce()
+  const another = useAnotherQuestion(classId)
+  const none = another.error instanceof ApiError && another.error.status === 400
+
+  return (
+    <>
+      <button
+        type="button"
+        disabled={another.isPending}
+        onClick={() =>
+          another.mutate(
+            { id: pkg.id, scriptVersion: pkg.scriptVersion },
+            { onSuccess: () => announce(t('approve.sections.questionChanged')) },
+          )
+        }
+        className="btn-secondary w-auto self-start"
+      >
+        {t('approve.sections.anotherQuestion')}
+      </button>
+      {another.isError && (
+        <p role="alert" className="text-caption text-error">
+          {t(none ? 'approve.sections.noOtherQuestion' : 'approve.sections.questionFailed')}
+        </p>
+      )}
+    </>
   )
 }
 

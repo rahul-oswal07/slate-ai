@@ -14,6 +14,9 @@ public sealed record ApprovePackageRequest(Guid ClientRequestId, int ScriptVersi
 /// <param name="Hint">"simpler", "shorter", or null for "Try again".</param>
 public sealed record RegeneratePackageRequest(Guid ClientRequestId, string? Hint);
 
+/// <param name="ScriptVersion">The version she was reading; a newer one means 409 with the latest.</param>
+public sealed record AnotherQuestionRequest(Guid ClientRequestId, int ScriptVersion);
+
 public sealed record WithdrawPackageRequest(Guid ClientRequestId);
 
 public sealed record SendPackageRequest(Guid ClientRequestId);
@@ -89,6 +92,16 @@ public static class CatchUpApprovalEndpoints
                 "A removed section is not sent. A new scriptVersion with her approval cleared. The concept, the activity " +
                 "and the picture question stay: the family's page needs them (400). 409 while generating, once sent, or " +
                 "when there is no such section. Replaying the same clientRequestId is a no-op.");
+
+        app.MapPost("/api/packages/{id:guid}/another-question", AnotherQuestionAsync)
+            .RequireAuthorization()
+            .WithTags("Catch-ups")
+            .WithSummary("Choose another picture question for a catch-up (T-168)")
+            .WithDescription(
+                "Code makes another question of the same kind for the same lesson and works out its answer; never an AI. A " +
+                "new scriptVersion with her approval cleared, so she ticks again (guardrail 3). 400 with problem no-other " +
+                "when there is none to offer. 409 with the latest for an older version, while generating, once sent or " +
+                "failed. Replaying the same clientRequestId is a no-op.");
 
         app.MapPost("/api/packages/{id:guid}/send", SendAsync)
             .RequireAuthorization()
@@ -273,6 +286,34 @@ public static class CatchUpApprovalEndpoints
         }
 
         var change = await editor.SetRemovedAsync(id, request.ClientRequestId, kind, request.Removed, cancellationToken);
+        var latest = (await store.GetViewAsync(id, cancellationToken))!;
+        return change == PackageChange.Conflict ? TypedResults.Conflict(latest) : TypedResults.Ok(latest);
+    }
+
+    private static async Task<Results<Ok<PackageView>, Conflict<PackageView>, NotFound, ValidationProblem>> AnotherQuestionAsync(
+        Guid id,
+        AnotherQuestionRequest request,
+        HttpContext http,
+        ICatchUpStore store,
+        CatchUpEditor editor,
+        CancellationToken cancellationToken)
+    {
+        if (request.ClientRequestId == Guid.Empty)
+        {
+            return Required();
+        }
+
+        if (await OwnedAsync(id, http, store, cancellationToken) is not { } view)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var (change, found) = await editor.AnotherQuestionAsync(view, request.ClientRequestId, request.ScriptVersion, cancellationToken);
+        if (!found && CatchUpRevision.CanChange(view.Status))
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["problem"] = ["no-other"] });
+        }
+
         var latest = (await store.GetViewAsync(id, cancellationToken))!;
         return change == PackageChange.Conflict ? TypedResults.Conflict(latest) : TypedResults.Ok(latest);
     }

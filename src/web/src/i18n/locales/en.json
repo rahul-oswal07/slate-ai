@@ -483,7 +483,11 @@
         "numbers": "Use only this catch-up’s numbers. You can use: {{numbers}}.",
         "activity-number": "Keep the activity’s numbers in the words: {{numbers}}.",
         "other": "This could not be saved. Check it and try again."
-      }
+      },
+      "anotherQuestion": "Choose another question",
+      "questionChanged": "New question. Check it again.",
+      "noOtherQuestion": "There is no other question for this lesson.",
+      "questionFailed": "Could not change the question. Check what it says now and try again."
     }
   },
   "parent": {
