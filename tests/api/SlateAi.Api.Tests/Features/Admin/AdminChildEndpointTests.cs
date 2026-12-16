@@ -327,6 +327,18 @@ public sealed class AdminChildEndpointTests
 
         public int LanguageWrites { get; private set; }
 
+        public Task<IReadOnlySet<int>?> GetRollNosAsync(Guid classId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<RosterSave> AddAsync(
+            Guid clientRequestId, Guid classId, IReadOnlyList<NewChild> children, DateTimeOffset now, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<RosterSave> EditAsync(
+            Guid clientRequestId, Guid childId, Guid classId, int rollNo, string firstName, DateTimeOffset now,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<SavedNumber>> GetSavedPhonesAsync(Guid childId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<SavedNumber>>(
                 Rows.SingleOrDefault(r => r.Id == childId) is { } row

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #330 |
 | Owner | R |
 | Screens | admin |
@@ -34,4 +34,5 @@ The class list comes only from the seed; `/admin/children` can change a family's
 
 ## Notes
 
+- 16 Dec 2026: built. `POST /api/admin/classes/{id}/children` and `…/import`, `PUT /api/admin/children/{id}`, `DELETE /api/admin/classes/{id}/children/{childId}` (the teacher's delete, already covered by `ChildDeleteDbTests`); no migration. **Differs from "What":** a move takes effect at once, not from the next school day, because a child has one class and a dated move needs a new column and a job; `[CONFIRM: Rahul]`. The "one per child" checks for catch-ups, evening messages and weekly stars now go by child, so a child moved mid-week gets no second one (checked on a local Postgres). Left as is: a child moved after the old class's message went, and marked absent in the new class the same day, still counts as a message to send on the new class's Today; none goes. A replayed import adds nobody twice, but its answer shows the rows as clashing. Not done: a run in the browser, screenshots and axe (Rahul tests later).
 - 27 Nov 2026: proposed.

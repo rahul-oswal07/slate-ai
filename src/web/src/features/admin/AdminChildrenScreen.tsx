@@ -4,6 +4,10 @@ import { Link } from 'react-router'
 import { ApiError } from '../../api/client'
 import { type Language, SUPPORTED_LANGUAGES } from '../../i18n'
 import { AdminPage, AdminQuery } from './AdminPage'
+import { ChildForm } from './ChildForm'
+import { ImportRoster } from './ImportRoster'
+import { RemoveChild } from './RemoveChild'
+import { classLabel } from './useAdminRoster'
 import {
   type AdminChild,
   type AdminChildren,
@@ -20,6 +24,7 @@ import {
  * and never shown. Saved numbers survive the demo Reset.
  * Each child's home language can be changed here too (T-122, D-113): it is used for everything made after the change
  * and also survives the Reset.
+ * Children are added, edited, moved, removed and imported from a CSV here too (T-152).
  * In the demo class each child links to their simulated family phone, /demo/family/:childId (T-130).
  */
 export function AdminChildrenScreen() {
@@ -38,23 +43,75 @@ function Classes({ data }: { data: AdminChildren }) {
     <>
       <p className="text-body text-ink-muted">{t('admin.children.intro')}</p>
       {data.classes.map((cls) => (
-        <section key={cls.id} aria-labelledby={`class-${cls.id}`} className="flex flex-col gap-2">
-          <h2 id={`class-${cls.id}`} className="text-label">
-            {t('admin.children.class', { label: cls.label, count: cls.children.length })}
-          </h2>
-          <ul className="flex flex-col divide-y divide-divider rounded-card border-[1.5px] border-edge bg-surface">
-            {cls.children.map((child) => (
-              <ChildRow key={child.id} child={child} demo={cls.demo} />
-            ))}
-          </ul>
-        </section>
+        <ClassSection key={cls.id} cls={cls} classes={data.classes} />
       ))}
     </>
   )
 }
 
-function ChildRow({ child, demo }: { child: AdminChild; demo: boolean }) {
+type AdminClassChildren = AdminChildren['classes'][number]
+
+function ClassSection({ cls, classes }: { cls: AdminClassChildren; classes: AdminClassChildren[] }) {
   const { t } = useTranslation()
+  const [open, setOpen] = useState<'add' | 'import' | null>(null)
+  const [added, setAdded] = useState(0)
+  const start = (what: 'add' | 'import') => {
+    setAdded(0)
+    setOpen(what)
+  }
+  const done = (count: number) => {
+    setAdded(count)
+    setOpen(null)
+  }
+
+  return (
+    <section aria-labelledby={`class-${cls.id}`} className="flex flex-col gap-2">
+      <h2 id={`class-${cls.id}`} className="text-label">
+        {t('admin.children.class', { label: classLabel(cls), count: cls.children.length })}
+      </h2>
+      {open === null && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => start('add')}
+            aria-label={t('admin.children.addTo', { label: classLabel(cls) })}
+            className="btn-secondary w-auto"
+          >
+            {t('admin.children.add')}
+          </button>
+          <button
+            type="button"
+            onClick={() => start('import')}
+            aria-label={t('admin.children.import.openFor', { label: classLabel(cls) })}
+            className="btn-secondary w-auto"
+          >
+            {t('admin.children.import.open')}
+          </button>
+        </div>
+      )}
+      {open === 'add' && (
+        <div className="rounded-card border-[1.5px] border-edge bg-surface p-3">
+          <ChildForm child={null} classId={cls.id} classes={classes} onDone={() => done(1)} onCancel={() => setOpen(null)} />
+        </div>
+      )}
+      {open === 'import' && <ImportRoster classId={cls.id} onDone={done} onCancel={() => setOpen(null)} />}
+      {added > 0 && (
+        <output className="text-caption text-primary-strong">{t('admin.children.added', { count: added })}</output>
+      )}
+      {cls.children.length > 0 && (
+        <ul className="flex flex-col divide-y divide-divider rounded-card border-[1.5px] border-edge bg-surface">
+          {cls.children.map((child) => (
+            <ChildRow key={child.id} child={child} cls={cls} classes={classes} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function ChildRow({ child, cls, classes }: { child: AdminChild; cls: AdminClassChildren; classes: AdminClassChildren[] }) {
+  const { t } = useTranslation()
+  const [editing, setEditing] = useState(false)
   const name = t('admin.children.child', {
     rollNo: child.rollNo,
     name: child.firstName,
@@ -72,7 +129,29 @@ function ChildRow({ child, demo }: { child: AdminChild; demo: boolean }) {
         )}
       </div>
 
-      {demo && (
+      {editing ? (
+        <ChildForm
+          child={child}
+          classId={cls.id}
+          classes={classes}
+          onDone={() => setEditing(false)}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            aria-label={t('admin.children.editChildFor', { name: child.firstName })}
+            className="btn-secondary w-auto"
+          >
+            {t('admin.children.editChild')}
+          </button>
+          <RemoveChild child={child} classId={cls.id} />
+        </div>
+      )}
+
+      {cls.demo && (
         <Link
           to={`/demo/family/${child.id}`}
           aria-label={t('admin.children.familyPhoneFor', { name: child.firstName })}

@@ -18,7 +18,23 @@ public sealed record SavedNumber(int Slot, string? Phone);
 
 /// <summary>One class with its children by roll number.</summary>
 /// <param name="TeacherName">The class's main teacher, for the "Shobha · Grade 3" label.</param>
-public sealed record AdminChildClass(Guid Id, string TeacherName, int Grade, IReadOnlyList<AdminChildRow> Children);
+/// <param name="Name">"3A"; empty for a class that has none yet.</param>
+public sealed record AdminChildClass(
+    Guid Id, string TeacherName, int Grade, IReadOnlyList<AdminChildRow> Children, string Name = "");
+
+/// <summary>A child to add, already checked by <see cref="RosterCsv"/>.</summary>
+public sealed record NewChild(Guid Id, int RollNo, string FirstName, string HomeLanguage, string? Phone, string? Phone2);
+
+public enum RosterSave
+{
+    Saved,
+
+    /// <summary>No such child, or no such class.</summary>
+    NotFound,
+
+    /// <summary>A child of the class has the roll number.</summary>
+    RollTaken,
+}
 
 /// <summary>Database side of the admin children page (T-118), behind an interface so endpoint tests can use a fake.</summary>
 public interface IAdminChildStore
@@ -41,6 +57,24 @@ public interface IAdminChildStore
     Task<AdminChildRow?> SetLanguageAsync(
         Guid clientRequestId, Guid childId, string language, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>The roll numbers of a class (T-152), or null for an unknown class.</summary>
+    Task<IReadOnlySet<int>?> GetRollNosAsync(Guid classId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Adds all the children to the class, or none when a roll number is taken (T-152), unless
+    /// <paramref name="clientRequestId"/> was already applied. They start without consent, so nothing is sent yet.
+    /// </summary>
+    Task<RosterSave> AddAsync(
+        Guid clientRequestId, Guid classId, IReadOnlyList<NewChild> children, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Saves a child's name, roll number and class (T-152), unless <paramref name="clientRequestId"/> was already applied.
+    /// Registers, lessons and messages from before a move stay with the old class.
+    /// </summary>
+    Task<RosterSave> EditAsync(
+        Guid clientRequestId, Guid childId, Guid classId, int rollNo, string firstName, DateTimeOffset now,
+        CancellationToken cancellationToken);
+
     /// <summary>
     /// The numbers saved for the child on the admin page, number 1 first; empty when none (seeded numbers never count,
     /// D-114).
@@ -58,7 +92,7 @@ public sealed class AdminChildStore(AppDbContext db) : IAdminChildStore
         var classes = await (
                 from cls in db.Classes.AsNoTracking()
                 join teacher in db.Teachers on cls.TeacherId equals teacher.Id
-                select new { cls.Id, teacher.DisplayName, cls.Grade })
+                select new { cls.Id, teacher.DisplayName, cls.Grade, cls.Name })
             .ToListAsync(cancellationToken);
         var children = await db.Children.AsNoTracking()
             .Select(c => new
@@ -72,8 +106,9 @@ public sealed class AdminChildStore(AppDbContext db) : IAdminChildStore
             .ToListAsync(cancellationToken);
         var byClass = children.ToLookup(c => c.ClassId, c => c.Row);
         return classes
-            .OrderBy(c => c.DisplayName).ThenBy(c => c.Grade)
-            .Select(c => new AdminChildClass(c.Id, c.DisplayName, c.Grade, byClass[c.Id].OrderBy(r => r.RollNo).ToList()))
+            .OrderBy(c => c.DisplayName).ThenBy(c => c.Grade).ThenBy(c => c.Name, StringComparer.Ordinal)
+            .Select(c => new AdminChildClass(
+                c.Id, c.DisplayName, c.Grade, byClass[c.Id].OrderBy(r => r.RollNo).ToList(), c.Name))
             .ToList();
     }
 
@@ -131,6 +166,90 @@ public sealed class AdminChildStore(AppDbContext db) : IAdminChildStore
 
         await transaction.CommitAsync(cancellationToken);
         return Row(child);
+    }
+
+    public async Task<IReadOnlySet<int>?> GetRollNosAsync(Guid classId, CancellationToken cancellationToken) =>
+        await db.Classes.AnyAsync(c => c.Id == classId, cancellationToken)
+            ? (await db.Children.Where(c => c.ClassId == classId).Select(c => c.RollNo).ToListAsync(cancellationToken)).ToHashSet()
+            : null;
+
+    public async Task<RosterSave> AddAsync(
+        Guid clientRequestId, Guid classId, IReadOnlyList<NewChild> children, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var transaction = await LockRostersAsync(cancellationToken);
+        if (await db.ProcessedRequests.AnyAsync(r => r.ClientRequestId == clientRequestId, cancellationToken))
+        {
+            return RosterSave.Saved;
+        }
+
+        if (await GetRollNosAsync(classId, cancellationToken) is not { } taken)
+        {
+            return RosterSave.NotFound;
+        }
+
+        if (children.Any(c => taken.Contains(c.RollNo)))
+        {
+            return RosterSave.RollTaken;
+        }
+
+        db.Children.AddRange(children.Select(c => new Child
+        {
+            Id = c.Id,
+            ClassId = classId,
+            RollNo = c.RollNo,
+            FirstName = c.FirstName,
+            HomeLanguage = c.HomeLanguage,
+            HasPhone = c.Phone is not null || c.Phone2 is not null,
+            ParentPhone = c.Phone,
+            ParentPhoneSetAt = c.Phone is null ? null : now,
+            ParentPhone2 = c.Phone2,
+            ParentPhone2SetAt = c.Phone2 is null ? null : now,
+        }));
+        db.ProcessedRequests.Add(
+            new ProcessedRequest { ClientRequestId = clientRequestId, Endpoint = "admin-children-add", CreatedAt = now });
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return RosterSave.Saved;
+    }
+
+    public async Task<RosterSave> EditAsync(
+        Guid clientRequestId, Guid childId, Guid classId, int rollNo, string firstName, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await LockRostersAsync(cancellationToken);
+        if (await db.Children.SingleOrDefaultAsync(c => c.Id == childId, cancellationToken) is not { } child
+            || !await db.Classes.AnyAsync(c => c.Id == classId, cancellationToken))
+        {
+            return RosterSave.NotFound;
+        }
+
+        if (await db.ProcessedRequests.AnyAsync(r => r.ClientRequestId == clientRequestId, cancellationToken))
+        {
+            return RosterSave.Saved;
+        }
+
+        if (await db.Children.AnyAsync(c => c.ClassId == classId && c.RollNo == rollNo && c.Id != childId, cancellationToken))
+        {
+            return RosterSave.RollTaken;
+        }
+
+        child.ClassId = classId;
+        child.RollNo = rollNo;
+        child.FirstName = firstName;
+        db.ProcessedRequests.Add(
+            new ProcessedRequest { ClientRequestId = clientRequestId, Endpoint = "admin-child-edit", CreatedAt = now });
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return RosterSave.Saved;
+    }
+
+    /// <summary>One roster change at a time, so two can't take one roll number.</summary>
+    private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockRostersAsync(CancellationToken cancellationToken)
+    {
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({"admin-rosters"}, 0))", cancellationToken);
+        return transaction;
     }
 
     public async Task<IReadOnlyList<SavedNumber>> GetSavedPhonesAsync(Guid childId, CancellationToken cancellationToken)

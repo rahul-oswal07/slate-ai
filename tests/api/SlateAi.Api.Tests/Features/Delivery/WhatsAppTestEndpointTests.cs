@@ -149,6 +149,18 @@ public sealed class WhatsAppTestEndpointTests
     /// <summary>Only the saved numbers matter to the test send (D-114, T-140); the page's other calls aren't used here.</summary>
     private sealed class SavedNumbers(Dictionary<Guid, string> numbers, Dictionary<Guid, string>? second = null) : IAdminChildStore
     {
+        public Task<IReadOnlySet<int>?> GetRollNosAsync(Guid classId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<RosterSave> AddAsync(
+            Guid clientRequestId, Guid classId, IReadOnlyList<NewChild> children, DateTimeOffset now, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<RosterSave> EditAsync(
+            Guid clientRequestId, Guid childId, Guid classId, int rollNo, string firstName, DateTimeOffset now,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<IReadOnlyList<SavedNumber>> GetSavedPhonesAsync(Guid childId, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<SavedNumber>>(
                 new[] { new SavedNumber(1, numbers.GetValueOrDefault(childId)), new SavedNumber(2, second?.GetValueOrDefault(childId)) }

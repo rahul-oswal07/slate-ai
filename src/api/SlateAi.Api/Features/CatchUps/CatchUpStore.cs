@@ -172,7 +172,11 @@ public sealed class CatchUpStore(AppDbContext db, TimeProvider clock) : ICatchUp
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<IReadOnlySet<Guid>> GetAssignedChildIdsAsync(Guid classId, DateOnly weekOf, CancellationToken cancellationToken) =>
-        (await db.CatchUpAssignments.Where(a => a.ClassId == classId && a.WeekOf == weekOf).Select(a => a.ChildId)
+        // Also a child who moved here this week with a catch-up from the old class (T-152): one per child per week.
+        (await db.CatchUpAssignments
+            .Where(a => a.WeekOf == weekOf
+                && (a.ClassId == classId || db.Children.Any(c => c.Id == a.ChildId && c.ClassId == classId)))
+            .Select(a => a.ChildId)
             .ToListAsync(cancellationToken)).ToHashSet();
 
     public async Task<IReadOnlyDictionary<Guid, string>?> GetChildLanguagesAsync(Guid classId, CancellationToken cancellationToken)
@@ -234,8 +238,7 @@ public sealed class CatchUpStore(AppDbContext db, TimeProvider clock) : ICatchUp
             }
         }
 
-        var assigned = (await db.CatchUpAssignments.Where(a => a.ClassId == classId && a.WeekOf == weekOf)
-            .Select(a => a.ChildId).ToListAsync(cancellationToken)).ToHashSet();
+        var assigned = await GetAssignedChildIdsAsync(classId, weekOf, cancellationToken);
         foreach (var planned in assignments.Where(a => !assigned.Contains(a.ChildId)))
         {
             db.CatchUpAssignments.Add(new CatchUpAssignment
