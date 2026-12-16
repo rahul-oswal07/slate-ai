@@ -692,6 +692,10 @@
       "notDone": "Not done yet",
       "days": "Messages from the last 14 days.",
       "failed": "Could not load the lessons. Check the network and try again."
+    },
+    "kept": {
+      "page": "No network. This page is saved on your phone.",
+      "waiting": "Waiting to send. It goes by itself when the network is back."
     }
   },
   "missed": {

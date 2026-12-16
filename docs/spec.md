@@ -327,7 +327,7 @@ LLM check (Haiku): script teaches the target competency; age-appropriate; no sha
 | App shell, class list, ledger snapshot, buddy cards | Cached (service worker + IndexedDB); readable offline |
 | Attendance, voice notes | Queued in IndexedDB outbox; auto-sync on reconnect; visible "3 waiting to send" |
 | Lesson mapping, script generation, approval | Need connection; approval taps queue and replay |
-| Parent page | Needs a connection once to load; audio ≤ 300 KB; works on 2G/3G |
+| Parent page | Needs a connection once to load; audio ≤ 300 KB; works on 2G/3G. Once opened, the page and its audio work offline until the link expires, and answers wait to send ([D-138](decisions/D-138-family-pages-kept-on-the-phone.md)) |
 | Children without a phone at home | Buddy card in class: no connection needed |
 
 ---

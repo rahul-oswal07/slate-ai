@@ -98,7 +98,8 @@ public sealed record StopResponse(bool Stopped);
 /// with the child's name filled in by code; null when the family stopped messages. No numbers anywhere.
 /// </summary>
 public sealed record ParentWeeklyStarResponse(
-    string Language, string ChildName, string TeacherName, DateOnly WeekOf, bool Stopped, string? Message, string? Badge)
+    string Language, string ChildName, string TeacherName, DateOnly WeekOf, bool Stopped, string? Message, string? Badge,
+    DateTimeOffset ExpiresAt)
 {
     public string Kind => "weeklyStar";
 }

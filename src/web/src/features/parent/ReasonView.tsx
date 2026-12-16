@@ -62,8 +62,8 @@ export function ReasonView({
       return
     }
     reason.mutate(chosen, {
-      onSuccess: () => {
-        announce(t('parent.announce.reasonSent'))
+      onSuccess: ({ waiting }) => {
+        announce(t(waiting ? 'parent.kept.waiting' : 'parent.announce.reasonSent'))
         setSent(true)
       },
     })

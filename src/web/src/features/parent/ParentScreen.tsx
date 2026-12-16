@@ -13,7 +13,7 @@ import { AiLabel, HomeworkCard, ParentHeader, PrimaryButton, StepDots, StopContr
 import type { ParentCatchUp, ParentExpired } from './types'
 import { cleanToken } from './parentToken'
 import { RecentLessons, RecentLink } from './RecentLessons'
-import { useParentPage } from './useParentPage'
+import { useParentPage, useWaiting } from './useParentPage'
 import { WeeklyStarPages } from './WeeklyStarPages'
 
 /**
@@ -59,12 +59,14 @@ export function ParentScreen() {
   }, [token, raw, query, navigate])
   const { i18n } = useTranslation()
   const page = useParentPage(token)
+  const waiting = useWaiting(token, page.data?.fromPhone === true, page.refetch)
   const error = page.error instanceof ApiError ? page.error : null
   const expired = error?.status === 410 && isExpired(error.body) ? error.body : null
   const language = page.data?.language ?? expired?.language ?? i18n.language
 
   return (
     <ParentFrame language={language}>
+      {page.data && <KeptLine fromPhone={page.data.fromPhone === true} waiting={waiting > 0} />}
       {page.data && !page.data.stopped && search.get('view') === 'recent' ? (
         <RecentLessons token={token} teacherName={page.data.teacherName} childName={page.data.childName} />
       ) : page.data?.kind === 'catchUp' ? (
@@ -91,6 +93,20 @@ export function ParentScreen() {
         <Message text="parent.offline" onRetry={() => void page.refetch()} />
       )}
     </ParentFrame>
+  )
+}
+
+/** No network: the page is the one kept on the phone, and answers wait (T-179). */
+function KeptLine({ fromPhone, waiting }: { fromPhone: boolean; waiting: boolean }) {
+  const { t } = useTranslation()
+  if (!fromPhone && !waiting) {
+    return null
+  }
+  return (
+    <output className="mx-4 mt-3 flex flex-col gap-1 border-l-4 border-l-warning bg-surface p-3 text-body text-ink">
+      {fromPhone && <span>{t('parent.kept.page')}</span>}
+      {waiting && <span>{t('parent.kept.waiting')}</span>}
+    </output>
   )
 }
 
