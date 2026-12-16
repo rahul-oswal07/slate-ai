@@ -1,6 +1,6 @@
 # T3 Approve (list + catch-up detail)
 
-> **MVP scope (D-70):** approve one catch-up at a time (tick → Approve). Withdraw is built (T-167); bulk approve is roadmap. See [mvp-build-flow.md](mvp-build-flow.md).
+> **MVP scope (D-70):** approve one catch-up at a time (tick → Approve). Withdraw (T-167) and bulk approve (T-166) are built. See [mvp-build-flow.md](mvp-build-flow.md).
 
 Spec: FR-06, FR-07, FR-08, FR-09, NFR-08 · Tier: MVP · Task: T-14 (pipeline: T-08, T-09, T-10, T-11) · Prototype: prototype/index.html (step 7) · PNG: screenshots/T3-approve-list-360-light.png
 

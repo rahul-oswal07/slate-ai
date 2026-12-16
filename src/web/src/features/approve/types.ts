@@ -48,3 +48,11 @@ export type CatchUpPackage = {
 }
 
 export type CatchUpWeek = { weekOf: string; packages: CatchUpPackage[] }
+
+/** What happened to each one of "Approve the N you checked" (T-166). */
+export type TickedResult = 'approved' | 'changed' | 'notReady' | 'notFound'
+
+export type ApproveTogether = {
+  results: { packageId: string; result: TickedResult }[]
+  packages: CatchUpPackage[]
+}

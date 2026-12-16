@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { NetworkError } from '../../api/client'
 import { Icon } from '../../components/Icon'
 import { useFocusOnMount } from '../../components/useFocusOnMount'
+import { useAnnounce } from '../../components/useAnnounce'
 import { useOnline } from '../../components/useOnline'
 import { useClassId } from '../auth/useCurrentClass'
 import { useCurriculum } from '../lessons/useLessons'
@@ -11,14 +12,15 @@ import { duration, lessonNames } from './packageText'
 import { StatusTag } from './StatusTag'
 import { TodaysMessageTab } from './TodaysMessageTab'
 import type { CatchUpPackage } from './types'
-import { useGenerate, usePackages, useRegenerate } from './usePackages'
+import { useApproveTogether, useGenerate, usePackages, useRegenerate } from './usePackages'
+import { useTicks } from './useTicks'
 
 const TABS = ['today', 'catchUps'] as const
 type Tab = (typeof TABS)[number]
 
 /**
  * T3 Approve (docs/design/T3-approve.md) with two tabs (T-89): **Today's message** (D-91, the default) and
- * **Catch-ups** (D-70: one catch-up at a time, no bulk approve or Withdraw). The tab is in the URL
+ * **Catch-ups** (approved one at a time, or together once she has checked them, T-166). The tab is in the URL
  * (`?tab=catch-ups`), so coming back from a catch-up keeps it. Online only, with the D-68 states.
  */
 export function ApproveScreen() {
@@ -83,6 +85,7 @@ function CatchUpsTab({ classId }: { classId: string }) {
   const week = usePackages(classId)
   const generate = useGenerate(classId)
   const chapters = useCurriculum().data?.chapters ?? []
+  const { isTicked } = useTicks(classId)
   const packages = week.data?.packages ?? []
   const done = packages.filter((p) => p.status === 'approved' || p.status === 'sent')
   const allDone = packages.length > 0 && done.length === packages.length
@@ -133,11 +136,13 @@ function CatchUpsTab({ classId }: { classId: string }) {
           {/* By action needed (T-100): what she must check, then failed (Try again), then the rest. */}
           {byActionNeeded(packages).map((p) => (
             <li key={p.id}>
-              <PackageCard classId={classId} pkg={p} lessons={lessonNames(chapters, p.targetCompetencyIds, i18n.language)} />
+              <PackageCard classId={classId} pkg={p} checked={isTicked(p)} lessons={lessonNames(chapters, p.targetCompetencyIds, i18n.language)} />
             </li>
           ))}
         </ul>
       )}
+
+      {packages.length > 0 && <ApproveChecked classId={classId} packages={packages} checked={packages.filter(isTicked)} />}
 
       {packages.length > 0 && (
         <GenerateButton pending={generate.isPending} onClick={() => generate.mutate()} />
@@ -171,7 +176,82 @@ function GenerateButton({ primary = false, pending, onClick }: { primary?: boole
   )
 }
 
-function PackageCard({ classId, pkg, lessons }: { classId: string; pkg: CatchUpPackage; lessons: string[] }) {
+/**
+ * "Approve the N you checked" (T-166, D-28, D-57): the catch-ups that are ready and ticked at their current version, with
+ * no extra confirm. They go after 6 pm, so each can still be withdrawn. One that changed meanwhile is named with what to do.
+ */
+function ApproveChecked({ classId, packages, checked }: { classId: string; packages: CatchUpPackage[]; checked: CatchUpPackage[] }) {
+  const { t } = useTranslation()
+  const announce = useAnnounce()
+  const approve = useApproveTogether(classId)
+  const left = packages.filter((p) => p.status === 'ready').length - checked.length
+  const needsReview = packages.some((p) => p.status === 'needsReview')
+  const done = approve.data?.results.filter((r) => r.result === 'approved').length ?? 0
+  const refused = approve.data?.results.filter((r) => r.result !== 'approved') ?? []
+
+  return (
+    <div className="flex flex-col gap-2">
+      {done > 0 && (
+        <output className="rounded-card border-[1.5px] border-edge border-l-4 border-l-primary bg-surface p-3 text-body">
+          {t('approve.bulk.done', { count: done })}
+        </output>
+      )}
+      {refused.length > 0 && (
+        <div role="alert" className="rounded-card border-[1.5px] border-edge border-l-4 border-l-error bg-error-bg p-3 text-body">
+          <p className="font-bold">{t('approve.bulk.refused', { count: refused.length })}</p>
+          <ul className="mt-1 list-disc pl-5">
+            {refused.map(({ packageId, result }) => {
+              const pkg = packages.find((p) => p.id === packageId)
+              return (
+                <li key={packageId}>
+                  {pkg && `${t('approve.card.heading', { language: t(`approve.in.${pkg.language}`), count: pkg.children.length })}: `}
+                  {t(`approve.bulk.${result}`)}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
+      {approve.isError && (
+        <p role="alert" className="flex items-start gap-2 text-caption text-error">
+          <Icon name="alert" size={18} className="mt-0.5 shrink-0" />
+          {approve.error instanceof NetworkError ? t('offline.noNetwork') : t('approve.pkg.error')}
+        </p>
+      )}
+      {(checked.length > 0 || left > 0) && (
+        <>
+          <button
+            type="button"
+            disabled={checked.length === 0 || approve.isPending}
+            onClick={() =>
+              approve.mutate(checked, {
+                onSuccess: ({ results }) => {
+                  const count = results.filter((r) => r.result === 'approved').length
+                  // Those refused are in the alert, which is read out by itself.
+                  if (count > 0) {
+                    announce(t('approve.bulk.done', { count }))
+                  }
+                },
+              })
+            }
+            className="min-h-target-primary w-full rounded-button bg-primary font-extrabold text-label text-on-primary disabled:opacity-50"
+          >
+            {t('approve.bulk.button', { n: checked.length })}
+          </button>
+          <p className="text-caption text-ink-muted">
+            {checked.length === 0
+              ? t('approve.bulk.hintTick')
+              : [t('approve.card.goesAt') + '.', left > 0 && t('approve.bulk.left', { count: left }), needsReview && t('approve.bulk.hintReview')]
+                  .filter(Boolean)
+                  .join(' ')}
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
+function PackageCard({ classId, pkg, checked, lessons }: { classId: string; pkg: CatchUpPackage; checked: boolean; lessons: string[] }) {
   const { t } = useTranslation()
   const heading = t('approve.card.heading', { language: t(`approve.in.${pkg.language}`), count: pkg.children.length })
   const names = pkg.children.map((c) => c.firstName).join(', ')
@@ -192,6 +272,12 @@ function PackageCard({ classId, pkg, lessons }: { classId: string; pkg: CatchUpP
         <span className="text-caption text-ink-muted">{meta}</span>{' '}
         <span className="mt-1 flex flex-wrap items-center gap-2">
           <StatusTag status={pkg.status} />{' '}
+          {checked && (
+            <span className="inline-flex items-center gap-1 text-caption font-bold text-primary-strong">
+              <Icon name="check" size={16} />
+              {t('approve.card.checked')}
+            </span>
+          )}
           {pkg.status === 'approved' && <span className="text-caption text-ink-muted">{t('approve.card.goesAt')}</span>}
         </span>
       </span>

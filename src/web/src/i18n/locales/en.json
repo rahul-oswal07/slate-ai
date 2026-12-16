@@ -399,7 +399,8 @@
     "card": {
       "heading_one": "{{language}} · {{count}} child",
       "heading_other": "{{language}} · {{count}} children",
-      "goesAt": "Goes after 6 pm"
+      "goesAt": "Goes after 6 pm",
+      "checked": "Checked"
     },
     "status": {
       "ready": "Ready",
@@ -488,6 +489,20 @@
       "questionChanged": "New question. Check it again.",
       "noOtherQuestion": "There is no other question for this lesson.",
       "questionFailed": "Could not change the question. Check what it says now and try again."
+    },
+    "bulk": {
+      "button": "Approve the {{n}} you checked",
+      "hintTick": "Open each one and tick the Kannada summary first.",
+      "hintReview": "Open “Needs review” ones one at a time.",
+      "left_one": "{{count}} more to check.",
+      "left_other": "{{count}} more to check.",
+      "done_one": "{{count}} approved. Goes after 6 pm.",
+      "done_other": "{{count}} approved. They go after 6 pm.",
+      "refused_one": "{{count}} not approved",
+      "refused_other": "{{count}} not approved",
+      "changed": "it changed after you checked it. Open it and check again.",
+      "notReady": "it is not ready. Open it to see why.",
+      "notFound": "it is no longer in this class."
     }
   },
   "parent": {

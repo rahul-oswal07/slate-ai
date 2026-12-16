@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '../../api/client'
-import type { CatchUpPackage, CatchUpWeek } from './types'
+import type { ApproveTogether, CatchUpPackage, CatchUpWeek } from './types'
 
 export const packagesKey = (classId: string) => ['packages', classId] as const
 
@@ -49,6 +49,27 @@ export function useApprove(classId: string) {
         body: { clientRequestId: crypto.randomUUID(), scriptVersion, send },
       }),
     onSuccess: (updated) => replace(queryClient, classId, updated),
+    onError: () => void queryClient.invalidateQueries({ queryKey: packagesKey(classId) }),
+  })
+}
+
+/** Approves together the catch-ups she ticked (T-166), each at its ticked version; they go with the 6 pm send. */
+export function useApproveTogether(classId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (ticked: CatchUpPackage[]) =>
+      api<ApproveTogether>(`/api/classes/${classId}/packages/approve`, {
+        method: 'POST',
+        body: {
+          clientRequestId: crypto.randomUUID(),
+          ticked: ticked.map((p) => ({ packageId: p.id, scriptVersion: p.scriptVersion })),
+        },
+      }),
+    onSuccess: ({ packages }) => {
+      for (const updated of packages) {
+        replace(queryClient, classId, updated)
+      }
+    },
     onError: () => void queryClient.invalidateQueries({ queryKey: packagesKey(classId) }),
   })
 }
