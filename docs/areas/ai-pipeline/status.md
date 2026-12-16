@@ -11,14 +11,16 @@ Spec: [`spec.md`](spec.md)
 | Prompt | Job | Latest eval |
 |---|---|---|
 | `a1-lesson-mapping` v3 | voice note / photo → competencies, with each lesson's page | 16/16 (13 Nov) |
-| `a2-compression` v2 | choose 1–2 lessons from the code's candidate set, reasons in English and Kannada | 10/10 |
-| `a3-script` v4 | 90-second home-language script | 14/14 first pass |
-| `a4-check` v3 | content check alongside 6 code checks, one retry | 8/8 (11/11 incl. Hindi) |
-| `a9-todays-message-lesson` v1 | today's message for a lesson without the book's exercises, no picture question (T-139, D-121) | 10/10 first pass (16 Nov) |
-| `a8-lesson-recap` v1 | evening lesson audio | 13/15 first pass |
-| `a9-todays-message` v4 | today's concept and activity, from the book and what she said in class (T-120); other languages from her Kannada; her note, in any language, written in every family language, Kannada included (T-119) | v3: 17/17 first pass (15 Nov); v4 not run yet (T-120) |
-| `a10-textbook-outline` v1, `a10-textbook-lessons` v1, `a10-textbook-prerequisites` v1 | a textbook PDF → a draft curriculum (T-146, D-125): page outline, each chapter's lessons with typed exercises and pictures described, prerequisites; all checked by code | Both parts of the KTBS Grade 3 book (17 Nov): 60/60 lessons found, about 54/60 the same topic by name, 12/12 chapters; exercise accuracy not measured yet; about USD 5 a part |
-| `a9-todays-message-sums` v1 | today's message for add and subtract lessons (D-116, T-128): adding and taking away with bundles; never writes a result; used only with `TodaysMessage:ArithmeticExercises` on (the default) | 15 Nov: 8 sum cases, 7 first try, 8 after one retry (with v4's 20: 28/28) |
+| `a2-compression` v2 | choose 1–2 lessons from the code's candidate set, reasons in English and Kannada | 10/10 (1 Nov) |
+| `a3-script` v4 | 90-second home-language script | 13/14 first pass, 14/14 after one retry (1 Nov); 14/14 first pass (25 Oct) |
+| `a4-check` v3 | content check alongside 6 code checks, one retry | 11/11 incl. Hindi (25 Oct) |
+| `a8-lesson-recap` v1 | evening lesson audio | 14/15 first pass, 15/15 after one retry (1 Nov) |
+| `a9-todays-message` v5 | today's concept and activity for the book's compare exercises, from the lesson's description (T-141), the book and what she said in class (T-120); other languages from her Kannada; her note, in any language, written in every family language, Kannada included (T-119) | 28/28 first pass together with the sums prompt (16 Nov) |
+| `a9-todays-message-sums` v2 | today's message for add and subtract lessons (D-116, T-128): adding and taking away with bundles; never writes a result; used only with `TodaysMessage:ArithmeticExercises` on (the default) | in the 28/28 above (16 Nov) |
+| `a9-todays-message-lesson` v2 | today's message for a lesson without the book's exercises, no picture question (T-139, D-121) | 10/10 first pass (16 Nov) |
+| `a10-textbook-outline` v1 | a textbook PDF → a draft curriculum (T-146, D-125): its chapters and printed pages | One eval for the three A10 prompts, both parts of the KTBS Grade 3 book (17 Nov): 60/60 lessons found, about 54/60 the same topic by name, 12/12 chapters; exercise accuracy not measured yet; about USD 5 a part |
+| `a10-textbook-lessons` v1 | each chapter's lessons with typed exercises and pictures described; checked by code | as above |
+| `a10-textbook-prerequisites` v1 | which lesson needs which; checked by code | as above |
 
 Sarvam is used for STT (`saaras:v4`) and TTS (`bulbul:v3`, re-encoded to Opus 24 kbps, ~55 s / ~150 KB per catch-up). Numbers, candidate sets, buddies, scores and pacing are all computed in code.
 - A brief error from Claude or Sarvam is tried again up to 3 times within 45 seconds (`Ai:Retry`), each try logged; what each step does when AI stays down is the table in `spec.md` (T-196).

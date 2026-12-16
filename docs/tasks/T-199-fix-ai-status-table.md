@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #377 |
 | Owner | R |
 | Screens | ai-pipeline |
@@ -23,3 +23,5 @@
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 17 Dec 2026: the table has every prompt in `prompts/` at its version, each with its newest result from `evals/results/`. Besides the A9 rows, A3 and A8 now show their 1 Nov runs (13/14 and 14/15 first pass, all passing after one retry) instead of October's.
+- 17 Dec 2026: `check-docs.sh` now fails when a prompt is missing from the table or is there at another version, so the table can't fall behind again.
