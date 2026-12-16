@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #345 |
 | Owner | R |
 | Screens | T3-approve |
@@ -30,3 +30,6 @@ After it has gone, Withdraw isn't offered. Decide whether it should also close t
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 17 Dec 2026: built. `POST /api/packages/{id}/withdraw` and **Withdraw (until 6 pm)** on an approved catch-up, with the design card's words (D-37). It is ready again at the same version and she ticks again. Approve, withdraw and send hold the same lock and only a send queues deliveries: 25 sends racing a withdraw on a local Postgres each ended one way, sent with its delivery or ready with none. No new Db test.
+- 17 Dec 2026: withdrawing doesn't close a family's link after the send, so there is no decision file: the family may have opened it already, and closing it would look like a broken message. An edit still can't reach a sent catch-up.
+- Not done: browser check, 360 px screenshots, axe. hi, ta and te are drafts for Monika.

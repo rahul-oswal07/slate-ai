@@ -140,6 +140,13 @@ public interface ICatchUpStore
         Guid packageId, Guid clientRequestId, int scriptVersion, Guid teacherId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Takes her approval back (T-167, D-37): an approved catch-up that hasn't gone waits for her tick again, at the same
+    /// version. Anything else, sent above all, is a conflict. Approve, withdraw and send hold the same lock, and only a
+    /// send queues deliveries, so a send racing this ends one way only.
+    /// </summary>
+    Task<PackageChange> WithdrawAsync(Guid packageId, Guid clientRequestId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Her change to one section (T-103): applies <see cref="CatchUpRevision.Apply"/> only when the catch-up can still
     /// change, is at <paramref name="scriptVersion"/> (null: any, for removing a section) and the change fits. A replayed
     /// <paramref name="clientRequestId"/> is a no-op.
@@ -328,6 +335,32 @@ public sealed class CatchUpStore(AppDbContext db, TimeProvider clock) : ICatchUp
         package.ApprovedScriptVersion = scriptVersion;
         package.UpdatedAt = now;
         Processed(clientRequestId, "package-approve", now);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return PackageChange.Applied;
+    }
+
+    public async Task<PackageChange> WithdrawAsync(Guid packageId, Guid clientRequestId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await LockPackageAsync(packageId, cancellationToken);
+        if (await db.ProcessedRequests.AnyAsync(r => r.ClientRequestId == clientRequestId, cancellationToken))
+        {
+            return PackageChange.Replay;
+        }
+
+        if (await db.CatchUpPackages.SingleOrDefaultAsync(p => p.Id == packageId, cancellationToken) is not { } package)
+        {
+            return PackageChange.NotFound;
+        }
+
+        if (package.Status != PackageStatus.Approved)
+        {
+            return PackageChange.Conflict;
+        }
+
+        var now = clock.GetUtcNow();
+        CatchUpRevision.WithdrawApproval(package, now);
+        Processed(clientRequestId, "package-withdraw", now);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return PackageChange.Applied;

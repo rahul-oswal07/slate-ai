@@ -12,13 +12,13 @@ import { lessonNames } from './packageText'
 import { CatchUpSections } from './CatchUpSections'
 import { StatusTag } from './StatusTag'
 import type { CatchUpPackage, CompressionItem } from './types'
-import { useApprove, usePackages, useRegenerate } from './usePackages'
+import { useApprove, usePackages, useRegenerate, useWithdraw } from './usePackages'
 
 /**
  * T3 Approve, detail: the same sections and editing as today's message (T-103: concept with the player and the Kannada
  * summary, activity, video, picture question, her note), "Why this", tick, Approve (bound to the script version she
  * ticked: a new version, from Simpler / Shorter or her own edit, clears the tick). Needs review blocks Approve and says
- * why in numbers. Withdraw and bulk approve are roadmap (D-70).
+ * why in numbers. Until it is sent she can withdraw her approval (T-167, D-37). Bulk approve is roadmap (D-70).
  */
 export function PackageScreen() {
   const { id = '' } = useParams()
@@ -60,6 +60,7 @@ function PackageDetail({ pkg, classId }: { pkg: CatchUpPackage; classId: string 
   const announce = useAnnounce()
   const approve = useApprove(classId)
   const regenerate = useRegenerate(classId)
+  const withdraw = useWithdraw(classId)
   const chapters = useCurriculum().data?.chapters ?? []
   // The tick belongs to the version she read: a new version (Simpler / Shorter) clears it (T3, D-09).
   const [tickedVersion, setTickedVersion] = useState<number | null>(null)
@@ -91,6 +92,12 @@ function PackageDetail({ pkg, classId }: { pkg: CatchUpPackage; classId: string 
       { id: pkg.id, scriptVersion: pkg.scriptVersion, send },
       { onSuccess: (updated) => announce(t(updated.status === 'sent' ? 'approve.announce.sent' : 'approve.announce.approved')) },
     )
+  }
+
+  // Her tick goes with the approval: the version is the same, but she ticks again before approving (guardrail 3).
+  function withdrawThis() {
+    setTickedVersion(null)
+    withdraw.mutate(pkg.id, { onSuccess: () => announce(t('approve.announce.withdrawn')) })
   }
 
   return (
@@ -150,10 +157,17 @@ function PackageDetail({ pkg, classId }: { pkg: CatchUpPackage; classId: string 
       )}
 
       {pkg.status === 'approved' && (
-        <output className="rounded-card border-[1.5px] border-edge border-l-4 border-l-primary bg-surface p-[14px] text-body">
-          {t('approve.pkg.approved')}
-        </output>
+        <>
+          <output className="rounded-card border-[1.5px] border-edge border-l-4 border-l-primary bg-surface p-[14px] text-body">
+            {t('approve.pkg.approved')}
+          </output>
+          <button type="button" disabled={withdraw.isPending} onClick={withdrawThis} className="btn-secondary">
+            {t('approve.pkg.withdraw')}
+          </button>
+        </>
       )}
+      {/* Also when it was sent meanwhile: the screen then shows it as sent, and this says why. */}
+      {(pkg.status === 'approved' || pkg.status === 'sent') && <ErrorLine error={withdraw.error} />}
 
       {pkg.status === 'sent' && pkg.sentAt && (
         <output className="flex items-start gap-2 rounded-card border-[1.5px] border-edge border-l-4 border-l-primary bg-surface p-[14px] text-body">

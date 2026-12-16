@@ -53,6 +53,17 @@ export function useApprove(classId: string) {
   })
 }
 
+/** Takes back her approval of a catch-up that hasn't gone (T-167); a 409 (it was just sent) shows the latest. */
+export function useWithdraw(classId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<CatchUpPackage>(`/api/packages/${id}/withdraw`, { method: 'POST', body: { clientRequestId: crypto.randomUUID() } }),
+    onSuccess: (updated) => replace(queryClient, classId, updated),
+    onError: (error) => latestOn409(queryClient, classId, error),
+  })
+}
+
 /**
  * Her words for one section (T-103). The API answers with the latest catch-up, also on a 409 (an older version, or it
  * changed meanwhile), so the screen shows what is current; a 400 says what to fix and changes nothing.

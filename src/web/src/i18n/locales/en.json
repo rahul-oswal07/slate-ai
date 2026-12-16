@@ -440,7 +440,8 @@
       "sent_other": "Sent at {{time}} · {{count}} families",
       "failed": "Could not write this catch-up. Nothing was sent. Your other catch-ups are not affected.",
       "offline": "No network. Nothing was changed. Connect and try again.",
-      "error": "Could not save. Nothing was sent. Try again."
+      "error": "Could not save. Nothing was sent. Try again.",
+      "withdraw": "Withdraw (until 6 pm)"
     },
     "why": {
       "kept": "Next week’s lessons build on this.",
@@ -452,7 +453,8 @@
       "approved": "Approved. Goes after 6 pm.",
       "regenStarted": "Writing a new version",
       "regenReady": "New version ready. Check it again.",
-      "sent": "Approved and sent to the family's phone."
+      "sent": "Approved and sent to the family's phone.",
+      "withdrawn": "Withdrawn. Nothing will be sent."
     },
     "tabs": "Approve: what to check",
     "tab": {

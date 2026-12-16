@@ -333,4 +333,45 @@ describe('PackageScreen', () => {
     expect(created).toEqual(['/api/audio/d1'])
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
   })
+
+  it('withdraws an approved catch-up: it waits for her tick again (T-167)', async () => {
+    let current = pkg()
+    const calls = setup(() => current, {
+      'POST /api/packages/pkg-te/approve': () => {
+        current = pkg({ status: 'approved' })
+        return { status: 200, body: current }
+      },
+      'POST /api/packages/pkg-te/withdraw': () => {
+        current = pkg()
+        return { status: 200, body: current }
+      },
+    })
+    renderApp('/approve/pkg-te')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'I’ve checked the Kannada summary' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Approve, send after 6 pm' }))
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Withdraw (until 6 pm)' }))
+
+    expect(await screen.findByRole('checkbox', { name: 'I’ve checked the Kannada summary' })).not.toBeChecked()
+    expect(screen.getByRole('button', { name: 'Approve, send after 6 pm' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Withdraw (until 6 pm)' })).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.key === 'POST /api/packages/pkg-te/withdraw')).toHaveLength(1)
+  })
+
+  it('withdrawing one that was just sent shows it as sent and says it changed (T-167)', async () => {
+    let current = pkg({ status: 'approved' })
+    setup(() => current, {
+      'POST /api/packages/pkg-te/withdraw': () => {
+        current = pkg({ status: 'sent', sentAt: '2026-10-23T12:32:00Z', familiesSent: 2 })
+        return { status: 409, body: current }
+      },
+    })
+    renderApp('/approve/pkg-te')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Withdraw (until 6 pm)' }))
+
+    expect(await screen.findByText(/^Sent at/)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Withdraw (until 6 pm)' })).not.toBeInTheDocument()
+  })
 })
