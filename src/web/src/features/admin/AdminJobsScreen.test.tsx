@@ -33,6 +33,8 @@ const page: AdminJobs = {
     { classId: 'a', tonight: tonight('sent', { sent: 2 }) },
     { classId: 'b', tonight: tonight('held', { reason: 'todaysReady', until: '2026-10-20T13:35:00Z' }) },
   ],
+  alerts: [],
+  alertsByEmail: true,
 }
 
 const roster = {
@@ -76,6 +78,23 @@ describe('AdminJobsScreen (T-162)', () => {
   })
 
   afterEach(() => vi.unstubAllGlobals())
+
+  it('lists the alerts the team got, with whether the email went (T-201)', async () => {
+    const alert = { date: '2026-10-20', raisedAt: '2026-10-20T12:31:00Z', missed: 4, total: 9, error: 'graph-131026', emailedAt: '2026-10-20T12:32:00Z', emailTries: 1 }
+    stubApi({
+      ...page,
+      alertsByEmail: false,
+      alerts: [{ ...alert, kind: 'manyFailed' }, { ...alert, date: '2026-10-19', kind: 'nothingSent', error: null, emailedAt: null, emailTries: 3 }],
+    })
+    renderScreen()
+
+    const failed = within((await screen.findByText('4 of 9 messages failed.')).closest('li') as HTMLElement)
+    expect(failed.getByText(/6:01 pm · graph-131026 · emailed .*6:02 pm/)).toBeInTheDocument()
+    const nothing = within(screen.getByText('Nothing had gone to families by then. Waiting: 4.').closest('li') as HTMLElement)
+    expect(nothing.getByText(/6:01 pm · the email could not be sent/)).toBeInTheDocument()
+    expect(screen.getByText(/This server has no email address for alerts/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the delivery log' })).toHaveAttribute('href', '/admin/deliveries')
+  })
 
   it('says where each class’s messages are tonight and what holds them, in school time', async () => {
     stubApi(page)

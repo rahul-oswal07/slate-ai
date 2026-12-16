@@ -18,6 +18,7 @@ Spec: [`spec.md`](spec.md)
 
 - **Job log (T-162):** the worker's four jobs (`SendJobs`) run one at a time, by the minute timer or by Run now on `/admin/jobs`, through the same `EveningSendWorker.RunJobAsync`. Each run is noted in `JobRuns`; failing to note one never stops a send.
 - **Delivery statuses (T-200):** Meta's webhook marks a sent message delivered (with Meta's time) or failed (with Meta's code), and the delivery log shows it. Delivered wins over failed, and a repeated or late status changes nothing. Read isn't stored (D-20). It works with the chat lesson off.
+- **Alerts (T-201, D-137):** after each minute's run the worker checks the day's sends and tells the team once per evening and kind: the access token was refused, more than 20% (and at least 3) failed, or nothing had gone by 18:30 though something should have. Shown on `/admin/jobs`, and emailed when the server has an address ([`whatsapp-setup.md`](../../whatsapp-setup.md) §6).
 - **Cost (T-202):** each sent WhatsApp message keeps its price from `WhatsApp:Prices` (dated, by country and category), and Meta's delivered status corrects it. The delivery log shows the day's and the month's total, without tax. Not counted: the replies in the chat (T-106), which Meta charges for after the first 1,000 a month.
 - **The webhook answers once `WhatsApp:AppSecret` and `WhatsApp:VerifyToken` are set** (404 until then). With the chat lesson off it takes statuses, STOP and START; other taps do nothing.
 - **START in the chat (T-206):** undoes the family's own STOP for every child of that number and confirms; consent No or No phone stays and gets no confirmation. Needs the webhook, like STOP.
@@ -25,6 +26,7 @@ Spec: [`spec.md`](spec.md)
 
 ## Known gaps and drafts
 
+- No server has an email address for alerts yet, and no real email has been sent. An app that is down can't send one either: only a check from outside would notice that.
 - The prices in `WhatsApp:Prices` (utility ₹0.115, marketing ₹0.8631) come from third-party price lists: Meta's page has no rupee figures in its text. Check them against the rate card in Meta's WhatsApp Manager.
 - The webhook isn't connected at Meta for any server, so every message stays "Sent" in the log and STOP typed in the chat isn't seen. Steps in [`whatsapp-setup.md`](../../whatsapp-setup.md) §5.
 - WhatsApp is simulated unless `Delivery:Channel=whatsapp` (T-40).

@@ -3,8 +3,6 @@ using Microsoft.Extensions.Options;
 using SlateAi.Api.Features.Admin;
 using SlateAi.Api.Features.Attendance;
 using SlateAi.Api.Features.EveningMessages;
-using SlateAi.Api.Features.LessonAudio;
-using SlateAi.Api.Features.TodaysMessage;
 
 namespace SlateAi.Api.Features.Jobs;
 
@@ -15,12 +13,19 @@ namespace SlateAi.Api.Features.Jobs;
 public sealed record AdminJob(
     string Job, DateTimeOffset? RanAt, DateTimeOffset? DidAt, JobOutcome Last, DateTimeOffset? NextAt, bool Due);
 
-public sealed record AdminTonight(Guid ClassId, Tonight Tonight);
+/// <param name="Kind">A <see cref="SendAlertKind"/>.</param>
+/// <param name="EmailedAt">Null: not emailed, or not yet.</param>
+public sealed record AdminAlert(
+    DateOnly Date, string Kind, DateTimeOffset RaisedAt, int Missed, int Total, string? Error, DateTimeOffset? EmailedAt,
+    int EmailTries);
 
 /// <param name="Running">False when the jobs are switched off on this server (<c>EveningMessages:SchedulerEnabled</c>).</param>
 /// <param name="Stuck">They should be running, but nothing has run for five minutes.</param>
+/// <param name="Alerts">The last week's alerts to the team, newest first (T-201).</param>
+/// <param name="AlertsByEmail">Whether this server has an address and a mail server to send them with.</param>
 public sealed record AdminJobs(
-    bool Running, bool Stuck, DateOnly Date, TimeOnly SendsAt, IReadOnlyList<AdminJob> Jobs, IReadOnlyList<AdminTonight> Classes);
+    bool Running, bool Stuck, DateOnly Date, TimeOnly SendsAt, IReadOnlyList<AdminJob> Jobs, IReadOnlyList<AdminTonight> Classes,
+    IReadOnlyList<AdminAlert> Alerts, bool AlertsByEmail);
 
 public sealed record RunJobRequest(Guid ClientRequestId);
 
@@ -34,9 +39,23 @@ public sealed record RunJobResponse(bool Ran, bool Due, JobOutcome Outcome);
 public static class JobEndpoints
 {
     private static readonly TimeSpan StuckAfter = TimeSpan.FromMinutes(5);
+    private const int AlertDays = 7;
 
-    public static IServiceCollection AddJobs(this IServiceCollection services) =>
+    public static IServiceCollection AddJobs(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<AlertOptions>()
+            .Bind(configuration.GetSection(AlertOptions.Section))
+            .Validate(
+                o => o.MaxFailedShare is >= 0 and <= 1 && o.MinFailed > 0,
+                $"{AlertOptions.Section}:MaxFailedShare must be 0 to 1 and {AlertOptions.Section}:MinFailed above 0.")
+            .ValidateOnStart();
         services.AddScoped<IJobRunStore, JobRunStore>();
+        services.AddScoped<ISendAlertStore, SendAlertStore>();
+        services.AddScoped<TonightReader>();
+        services.AddScoped<SendAlertService>();
+        services.AddSingleton<IAlertSender, SmtpAlertSender>();
+        return services;
+    }
 
     /// <summary>Mapped by <see cref="AdminEndpoints.MapAdminEndpoints"/>.</summary>
     public static IEndpointRouteBuilder MapJobEndpoints(this IEndpointRouteBuilder app)
@@ -46,7 +65,8 @@ public static class JobEndpoints
             .WithSummary("The background jobs, and where each class's evening messages are tonight (T-162)")
             .WithDescription(
                 "Per job: last run, the last run that had something to do with its counts, and the next run. Per class: sent, " +
-                "goes at, held or blocked with why, from the same code the 6 pm job uses. Admin only (D-131).");
+                "goes at, held or blocked with why, from the same code the 6 pm job uses. And the last week's alerts to the team " +
+                "about evenings whose sends failed (T-201). Admin only (D-131).");
 
         app.MapPost("/api/admin/jobs/{job}/run", RunAsync)
             .WithTags("Admin")
@@ -61,11 +81,10 @@ public static class JobEndpoints
     private static async Task<Ok<AdminJobs>> GetAsync(
         HttpContext http,
         IJobRunStore runs,
-        IEveningStore evening,
-        EveningSender sender,
-        ILessonAudioStore lessonAudio,
-        ITodaysMessageStore todaysMessages,
+        TonightReader tonight,
+        ISendAlertStore alerts,
         IOptions<EveningOptions> options,
+        IOptions<AlertOptions> alertOptions,
         TimeProvider clock,
         CancellationToken cancellationToken)
     {
@@ -84,26 +103,17 @@ public static class JobEndpoints
             })
             .ToList();
 
-        var classes = new List<AdminTonight>();
-        foreach (var classId in await evening.GetClassIdsAsync(cancellationToken))
-        {
-            if (await sender.PlanAsync(classId, today, cancellationToken) is { } day)
-            {
-                classes.Add(new AdminTonight(classId, Tonight.For(
-                    day,
-                    await lessonAudio.GetDayAsync(classId, today, cancellationToken),
-                    await todaysMessages.GetAsync(classId, today, cancellationToken),
-                    now,
-                    SchoolClock.At(today, settings.SendAt),
-                    settings)));
-            }
-        }
+        var classes = await tonight.GetAsync(today, now, cancellationToken);
+        var sent = (await alerts.GetSinceAsync(today.AddDays(-AlertDays), cancellationToken))
+            .Select(a => new AdminAlert(a.Date, a.Kind, a.RaisedAt, a.Missed, a.Total, a.Error, a.EmailedAt, a.EmailTries))
+            .ToList();
 
         // Deliveries run every minute all day, so their last run says whether the worker is alive.
         var alive = last.GetValueOrDefault(SendJobs.Deliveries) is { } delivery && now - delivery.RanAt < StuckAfter;
         AdminEndpoints.NoStore(http);
         return TypedResults.Ok(new AdminJobs(
-            settings.SchedulerEnabled, settings.SchedulerEnabled && !alive, today, settings.SendAt, jobs, classes));
+            settings.SchedulerEnabled, settings.SchedulerEnabled && !alive, today, settings.SendAt, jobs, classes, sent,
+            alertOptions.Value.CanEmail));
     }
 
     private static async Task<Results<Ok<RunJobResponse>, NotFound, ValidationProblem>> RunAsync(

@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+using SlateAi.Api.Features.Attendance;
 using SlateAi.Api.Features.EveningMessages;
 using SlateAi.Api.Features.LessonAudio;
 using SlateAi.Api.Features.TodaysMessage;
@@ -61,5 +63,37 @@ public sealed record Tonight(string State, string? Reason, DateTimeOffset? Until
         var alone = EveningSchedule.Next([], todays, now, sendAt, options);
         var what = alone.Waiting == waiting && alone.GoesAt == next.GoesAt ? "todays" : "clip";
         return At(TonightState.Held, what + (waiting == EveningWaiting.Writing ? "Writing" : "Ready"), next.GoesAt);
+    }
+}
+
+public sealed record AdminTonight(Guid ClassId, Tonight Tonight);
+
+/// <summary>Every class's evening messages now, for /admin/jobs (T-162) and the send alerts (T-201).</summary>
+public sealed class TonightReader(
+    IEveningStore evening,
+    EveningSender sender,
+    ILessonAudioStore lessonAudio,
+    ITodaysMessageStore todaysMessages,
+    IOptions<EveningOptions> options)
+{
+    public async Task<IReadOnlyList<AdminTonight>> GetAsync(DateOnly today, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var settings = options.Value;
+        var classes = new List<AdminTonight>();
+        foreach (var classId in await evening.GetClassIdsAsync(cancellationToken))
+        {
+            if (await sender.PlanAsync(classId, today, cancellationToken) is { } day)
+            {
+                classes.Add(new AdminTonight(classId, Tonight.For(
+                    day,
+                    await lessonAudio.GetDayAsync(classId, today, cancellationToken),
+                    await todaysMessages.GetAsync(classId, today, cancellationToken),
+                    now,
+                    SchoolClock.At(today, settings.SendAt),
+                    settings)));
+            }
+        }
+
+        return classes;
     }
 }

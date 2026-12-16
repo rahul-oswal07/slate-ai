@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #379 |
 | Owner | R |
 | Screens | delivery, admin |
@@ -31,3 +31,6 @@ The alert goes by email or push (decide which), with counts and the first error,
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 17 Dec 2026: built, by email (D-137). The rules are pure (`SendAlertRules`); the worker checks them after each minute's run; `SendAlerts` (migration of the same name) keeps at most one per evening and kind. The jobs page lists the last week's. Settings in `docs/whatsapp-setup.md` §6.
+- 17 Dec 2026: two things were added to the task's three conditions. At least 3 messages must fail as well as 20%, so that one wrong number in a small class isn't an alert. After "token refused" nothing else is said that evening.
+- 17 Dec 2026: checked with unit tests and on a local Postgres with the real worker. There each kind was raised once and its email tried three times against a local mail server, whose self-signed certificate our sender refused, as it should. **No real email has been sent yet:** that needs a mail provider. An app that is down can't alert. Left: 360 px screenshots and axe; the new translations are drafts for Monika.

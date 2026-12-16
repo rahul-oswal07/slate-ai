@@ -123,9 +123,17 @@ public sealed class FakeEveningStore(Guid classId, Guid teacherId) : IEveningSto
         }
     }
 
+    /// <summary>The messages can't be stored, so none is sent.</summary>
+    public bool FailSends { get; set; }
+
     public Task<int> AddMessagesAsync(
         Guid id, DateOnly date, IReadOnlyList<NewEveningMessage> messages, CancellationToken cancellationToken)
     {
+        if (FailSends)
+        {
+            throw new InvalidOperationException("database down");
+        }
+
         lock (_gate)
         {
             var sent = Messages.Where(m => m.Date == date).Select(m => m.Message.ChildId).ToHashSet();
