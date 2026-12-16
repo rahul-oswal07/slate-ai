@@ -12,7 +12,7 @@ import type { WeekStars } from './types'
  * Collapsed to one line, "N earned a star · See all" (T-99, D-130): the class count is for her only; See all opens the
  * names, the hint and the rule.
  */
-export function StarsCard({ stars }: { stars: WeekStars | null | undefined }) {
+export function StarsCard({ stars, past = false }: { stars: WeekStars | null | undefined; past?: boolean }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const listId = useId()
@@ -27,7 +27,7 @@ export function StarsCard({ stars }: { stars: WeekStars | null | undefined }) {
         {t(stars.finished ? 'week.stars.title' : 'week.stars.titleThisWeek')}
       </h2>
       {count === 0 ? (
-        <p className="text-body">{t('week.stars.none')}</p>
+        <p className="text-body">{t(past ? 'pastWeek.starsNone' : 'week.stars.none')}</p>
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-x-3">
@@ -47,7 +47,7 @@ export function StarsCard({ stars }: { stars: WeekStars | null | undefined }) {
             </button>
           </div>
           <div id={listId} hidden={!open} className="flex flex-col gap-3">
-            <p className="text-body">{t(stars.finished ? 'week.stars.earned' : 'week.stars.soFar')}</p>
+            <p className="text-body">{t(past ? 'pastWeek.starsEarned' : stars.finished ? 'week.stars.earned' : 'week.stars.soFar')}</p>
             <ul className="flex flex-wrap gap-2">
               {stars.children.map((child) => (
                 <li

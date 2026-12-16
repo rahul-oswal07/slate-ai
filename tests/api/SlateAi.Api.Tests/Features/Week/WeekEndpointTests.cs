@@ -64,6 +64,20 @@ public sealed class WeekEndpointTests
     }
 
     [Fact]
+    public async Task A_past_week_can_be_looked_at_but_its_decision_cannot_change()
+    {
+        await using var factory = Create(today: Mon.AddDays(7));
+        using var client = factory.CreateTeacherClient(ClassId);
+
+        var week = (await client.GetFromJsonAsync<WeekResponse>(Url(Mon), Ct))!;
+        var plan = await client.PutAsJsonAsync($"{Url(Mon)}/pacing", new PacingDecisionRequest(Guid.NewGuid(), "recap", Tue.Id), Ct);
+
+        Assert.Equal((Mon, Tue.Id), (week.From, week.Nudge!.LessonId));
+        Assert.Equal(HttpStatusCode.BadRequest, plan.StatusCode);
+        Assert.Empty(_store.Decisions);
+    }
+
+    [Fact]
     public async Task A_decision_for_another_lesson_is_409_and_bad_input_is_400()
     {
         await using var factory = Create();
@@ -122,13 +136,13 @@ public sealed class WeekEndpointTests
         Assert.Equal(4, planned!.Stars!.Children.Count);
     }
 
-    private ApiFactory Create() =>
+    private ApiFactory Create(DateOnly? today = null) =>
         FakeApi.Create(services =>
         {
             services.AddSingleton<ILedgerStore>(new FakeLedger(ClassId, _data));
             services.AddSingleton<IWeekStore>(_store);
             services.AddSingleton(new BuiltInCurriculum(BuddyCardBuilderTests.Book));
-            services.AddSingleton<TimeProvider>(new FixedClock(SchoolClock.At(Mon.AddDays(4), new TimeOnly(15, 0))));
+            services.AddSingleton<TimeProvider>(new FixedClock(SchoolClock.At(today ?? Mon.AddDays(4), new TimeOnly(15, 0))));
         });
 
     private sealed class FakeLedger(Guid classId, LedgerData data) : ILedgerStore

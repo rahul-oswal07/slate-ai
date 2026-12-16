@@ -11,7 +11,8 @@ import { useLedger } from '../missed/useLedger'
 import { LevelTag } from '../today/LevelTag'
 import { useSchoolToday } from '../today/schoolDate'
 import type { BuddyCard } from './types'
-import { useBuddyCards, useSaveTicks } from './useBuddyCards'
+import { useBuddyCards, useBuddyWeek, useSaveTicks } from './useBuddyCards'
+import { usePastWeek } from '../today/usePastWeek'
 import { SchoolWeekNav } from '../../app/SchoolDateNav'
 
 /** "was present both days" fits only 2 days (T5 §5): pick the wording from the numbers. */
@@ -36,6 +37,13 @@ function itemsTitle(t: ReturnType<typeof useTranslation>['t'], kind: string | nu
     : t('back.sumsTitle')
 }
 
+/** "Tue, 10 Nov" in the UI language: the day the child came back, on a past week's card. */
+function cameBack(date: string, language: string) {
+  return new Intl.DateTimeFormat(language, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+    new Date(`${date}T00:00:00Z`),
+  )
+}
+
 /** One item as the children read it. Numbers stay Latin digits, as in the textbook. */
 function itemText(t: ReturnType<typeof useTranslation>['t'], kind: string | null, question: string) {
   switch (kind) {
@@ -53,23 +61,31 @@ function itemText(t: ReturnType<typeof useTranslation>['t'], kind: string | null
 
 /**
  * T5 Back today (FR-12): a buddy card for every child who came back, one at a time with Prev / Next, printable.
- * Everything on the card is made by code (no AI). Never shows the family's channel or a score (B-20).
+ * Everything on the card is made by code (no AI). Never shows the family's channel or a score (B-20). A past week (T-170)
+ * shows every card of that week with the day each child came back and her ticks, to look at only.
  */
 export function BackTodayScreen() {
   const { t } = useTranslation()
   const headingRef = useFocusOnMount<HTMLHeadingElement>()
   const classId = useClassId()
   const today = useSchoolToday()
-  const query = useBuddyCards(classId, today)
-  const [index, setIndex] = useState(0)
-  const cards = query.data?.cards ?? []
+  const { week: past } = usePastWeek()
+  const now = useBuddyCards(classId, today)
+  const then = useBuddyWeek(classId, past)
+  const query = past ? then : now
+  // Each week starts at its first card.
+  const [{ shown, at }, setAt] = useState({ shown: past, at: 0 })
+  const index = shown === past ? at : 0
+  const cards: DatedCard[] = past
+    ? (then.data?.days ?? []).flatMap((day) => day.cards.map((c) => ({ ...c, date: day.date })))
+    : (now.data?.cards ?? []).map((c) => ({ ...c, date: today }))
   const current = Math.min(index, Math.max(cards.length - 1, 0))
   const card = cards[current]
 
   return (
     <section aria-labelledby="back-title" className="flex flex-col gap-4 px-4 py-4">
       <h1 id="back-title" ref={headingRef} tabIndex={-1} className="text-title print:hidden">
-        {t('back.title')}
+        {t(past ? 'pastWeek.backTitle' : 'back.title')}
       </h1>
       <div className="print:hidden">
         <SchoolWeekNav />
@@ -95,39 +111,43 @@ export function BackTodayScreen() {
       ) : query.data && cards.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-8 text-center">
           <Icon name="users" size={56} className="text-ink-muted" />
-          <h2 className="text-title">{t('back.noneTitle')}</h2>
-          <p className="text-body text-ink-muted">{t('back.noneBody')}</p>
+          <h2 className="text-title">{t(past ? 'pastWeek.backNone' : 'back.noneTitle')}</h2>
+          {!past && <p className="text-body text-ink-muted">{t('back.noneBody')}</p>}
         </div>
       ) : card ? (
-        <Cards classId={classId} date={today} cards={cards} index={current} onMove={(next) => setIndex(next)} />
+        <Cards classId={classId} past={past} cards={cards} index={current} onMove={(next) => setAt({ shown: past, at: next })} />
       ) : null}
     </section>
   )
 }
 
+/** A card with the day the child came back: today, or a day of the past week. */
+type DatedCard = BuddyCard & { date: string }
+
 function Cards({
   classId,
-  date,
+  past,
   cards,
   index,
   onMove,
 }: {
   classId: string
-  date: string
-  cards: BuddyCard[]
+  past: string | null
+  cards: DatedCard[]
   index: number
   onMove: (index: number) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const announce = useAnnounce()
-  const save = useSaveTicks(classId, date)
   const nameRef = useRef<HTMLHeadingElement>(null)
   const moved = useRef(false)
-  const card = cards[index] as BuddyCard
+  const card = cards[index] as DatedCard
+  const save = useSaveTicks(classId, card.date)
   const next = cards[index + 1]
-  // The lessons of this absence are the child's latest `missedDays` missed lessons in the ledger.
-  const ledgerChild = useLedger(classId).data?.children.find((c) => c.childId === card.childId)
-  const level = ledgerChild && card.missedDays > 0 ? levelOf(ledgerChild.missedLessons.slice(-card.missedDays)) : null
+  // The lessons of this absence are the child's latest `missedDays` missed lessons before they came back, in the ledger.
+  const ledgerChild = useLedger(classId, past).data?.children.find((c) => c.childId === card.childId)
+  const missed = (ledgerChild?.missedLessons ?? []).filter((l) => l.date < card.date)
+  const level = card.missedDays > 0 ? levelOf(missed.slice(-card.missedDays)) : null
 
   // Moving between cards keeps focus on the card's heading (B-19); not on first open (the page title has it).
   useEffect(() => {
@@ -166,7 +186,10 @@ function Cards({
           <h2 id={`card-${card.childId}`} ref={nameRef} tabIndex={-1} className="text-title">
             {card.firstName}
           </h2>
-          <p className="text-caption text-ink-muted">{t('back.daysAway', { count: card.daysAway })}</p>
+          <p className="text-caption text-ink-muted">
+            {past && `${cameBack(card.date, i18n.language)} · `}
+            {t('back.daysAway', { count: card.daysAway })}
+          </p>
         </div>
 
         <div className="flex items-start gap-3 rounded-card border-2 border-primary bg-panel p-3 print:bg-white">
@@ -243,7 +266,7 @@ function Cards({
                   id={`homework-${card.childId}`}
                   type="checkbox"
                   checked={card.homeworkReturned}
-                  disabled={save.isPending}
+                  disabled={save.isPending || past !== null}
                   aria-describedby={`homework-page-${card.childId}`}
                   onChange={(event) => save.mutate({ childId: card.childId, homeworkReturned: event.target.checked })}
                   className="size-6 shrink-0 accent-primary"
@@ -308,15 +331,19 @@ function Cards({
               <Icon name="checkCircle" size={20} className="text-primary-strong" />
               {t('back.doneBanner')}
             </span>
-            <button
-              type="button"
-              disabled={save.isPending}
-              onClick={() => save.mutate({ childId: card.childId, done: false })}
-              className="min-h-target rounded-md px-3 text-label text-primary-strong underline"
-            >
-              {t('back.undo')}
-            </button>
+            {!past && (
+              <button
+                type="button"
+                disabled={save.isPending}
+                onClick={() => save.mutate({ childId: card.childId, done: false })}
+                className="min-h-target rounded-md px-3 text-label text-primary-strong underline"
+              >
+                {t('back.undo')}
+              </button>
+            )}
           </div>
+        ) : past ? (
+          <p className="text-body text-ink-muted">{t('pastWeek.buddyNotDone')}</p>
         ) : (
           <button
             type="button"

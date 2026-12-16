@@ -31,6 +31,8 @@ export type LedgerChild = {
 export type Ledger = {
   classId: string
   weekOf: string
+  /** The Monday of the first week with a register: how far back she can look (T-170). */
+  firstWeekOf?: string | null
   lessons: { lessonId: string; date: string; competencyIds: string[] }[]
   children: LedgerChild[]
   savedAt?: number

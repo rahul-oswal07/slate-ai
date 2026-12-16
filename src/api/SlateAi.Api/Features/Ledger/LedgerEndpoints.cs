@@ -6,13 +6,15 @@ namespace SlateAi.Api.Features.Ledger;
 
 /// <param name="WeekOf">The Monday of this school week; "this week" runs from it to today (IST).</param>
 /// <param name="Lessons">This week's confirmed lessons, oldest first (T4 "By lesson").</param>
+/// <param name="FirstWeekOf">The Monday of the first week with a register: how far back she can look (T-170); null without one.</param>
 public sealed record LedgerResponse(
     Guid ClassId,
     DateOnly? LatestSchoolDay,
     ReturnSpeed? ReturnSpeed,
     IReadOnlyList<LedgerChild> Children,
     DateOnly WeekOf,
-    IReadOnlyList<LedgerLesson> Lessons);
+    IReadOnlyList<LedgerLesson> Lessons,
+    DateOnly? FirstWeekOf = null);
 
 /// <param name="Channel">How the family can be reached, separate from the learning status (B-08): see <see cref="LedgerChannel"/>; null when messages reach them.</param>
 /// <param name="DaysAwayThisWeek">School days absent this week.</param>
@@ -95,16 +97,25 @@ public static class LedgerEndpoints
                 "picture check is answered (FR-11), else sent, else missed. channel is separate (B-08): stopped " +
                 "(FR-19), noPhone, noConsent or null. weekOf / lessons / daysAwayThisWeek / history cover this " +
                 "school week up to today (IST). returnSpeed covers absence spells that started in the 7 days up to " +
-                "the latest school day.");
+                "the latest school day. week = any date in a past week (T-170): the same ledger as it stood at the end of " +
+                "that week, with each lesson's status as it is now; a future week is 400. firstWeekOf is the Monday of " +
+                "the first week with a register.");
         return app;
     }
 
-    private static async Task<Results<Ok<LedgerResponse>, NotFound>> GetAsync(
-        Guid classId, ILedgerStore store, TimeProvider clock, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<LedgerResponse>, NotFound, ValidationProblem>> GetAsync(
+        Guid classId, DateOnly? week, ILedgerStore store, TimeProvider clock, CancellationToken cancellationToken)
     {
-        var data = await store.LoadAsync(classId, cancellationToken);
-        return data is null
+        var today = SchoolClock.Today(clock);
+        if (week is { } asked && PastWeek.MondayOf(asked) > today)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["week"] = ["Can't use a future week."] });
+        }
+
+        return await store.LoadAsync(classId, cancellationToken) is not { } data
             ? TypedResults.NotFound()
-            : TypedResults.Ok(LedgerBuilder.Build(classId, data, SchoolClock.Today(clock)));
+            : TypedResults.Ok(week is { } date && PastWeek.Is(date, today)
+                ? LedgerBuilder.BuildPastWeek(classId, data, date)
+                : LedgerBuilder.Build(classId, data, today));
     }
 }

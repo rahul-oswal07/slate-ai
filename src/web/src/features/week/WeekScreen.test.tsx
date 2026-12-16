@@ -214,4 +214,25 @@ describe('WeekScreen (T6)', () => {
     expect(await screen.findByText(/No network\. Showing the saved week \(today .+\)\./)).toBeInTheDocument()
     expect(screen.getByText('10 of 12')).toBeInTheDocument()
   })
+
+  it('a past week: that week’s numbers and what she chose, with no buttons to change it (T-170)', async () => {
+    const past = { ...week(), decision: 'recap' as const }
+    const calls = setup(() => week(), {
+      [`GET /api/classes/${teacher.classId}/ledger`]: () => ({ status: 200, body: ledger({ firstWeekOf: '2026-10-12' }) }),
+      [`GET /api/classes/${teacher.classId}/ledger?week=2026-10-19`]: () => ({ status: 200, body: ledger({ firstWeekOf: '2026-10-12' }) }),
+      [`GET /api/classes/${teacher.classId}/week/2026-10-19`]: () => ({ status: 200, body: past }),
+    })
+    renderApp('/week?week=2026-10-19')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Past week' })).toBeInTheDocument()
+    expect(await screen.findByText('absent children were back within 2 school days. The week before: 9 of 13.')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'that week' })).toBeInTheDocument()
+    expect(screen.getByText(/^6 of 36 children missed .*\.$/)).toBeInTheDocument()
+    expect(screen.getByText('You planned a recap.')).toBeInTheDocument()
+    for (const name of ['Plan recap', 'Not this week', 'Change']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+    expect(screen.queryByText(/this week/i, { selector: 'p, h1, h2, th' })).not.toBeInTheDocument()
+    expect(calls.every((c) => c.key.startsWith('GET '))).toBe(true)
+  })
 })

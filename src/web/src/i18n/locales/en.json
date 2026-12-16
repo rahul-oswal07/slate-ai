@@ -1782,5 +1782,30 @@
     "nextWeek": "Next week",
     "backToday": "Back to today",
     "choose": "Choose a day"
+  },
+  "pastWeek": {
+    "readOnly": "A past week: to look at only.",
+    "backToThisWeek": "Back to this week",
+    "filter": "Absent that week · {{n}}",
+    "missedCaption": "Children that week: days away, lessons missed and level",
+    "missedNone": "No missed lessons that week.",
+    "backTitle": "Came back",
+    "backNone": "No one came back that week",
+    "buddyNotDone": "Buddy time was not marked done.",
+    "weekTitle": "Past week",
+    "thatWeek": "that week",
+    "weekBefore": "the week before",
+    "sentence": "absent children were back within 2 school days. The week before: {{lastWithin}} of {{lastTotal}}.",
+    "sentenceNone": "absent children were back within 2 school days. The week before: no absences.",
+    "noAbsences": "No absences that week.",
+    "starsNone": "No stars that week.",
+    "starsEarned": "Came to school every day that week:",
+    "nudgeTitle": "Recap",
+    "nudge": "{{n}} of {{total}} children missed {{lesson}}.",
+    "decision": {
+      "recap": "You planned a recap.",
+      "skip": "You skipped the recap.",
+      "none": "You did not choose."
+    }
   }
 }

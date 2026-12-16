@@ -14,7 +14,8 @@ Spec: [`spec.md`](spec.md)
 - Levels are the same tag everywhere: icon + word in the level's own colour token, AAA in light and dark (T-97).
 - The child view shows the away days on one line ("Away 2 days: Mon, Tue"), one chip per missed lesson with its level ("Missed lesson" before its catch-up goes), then the other events by day (T-98).
 - Delete is under a "More" fold at the bottom of the child view and still asks first (T-98).
-- In the demo class, `◀ Week of … ▶` under the Missed title steps a week back or forward, and tapping it opens the calendar. The ledger is then as of that day (T-134, D-120).
+- Every class can look back a week at a time with `◀ Week of … ▶` under the title, to the first week with a register. A past week is read-only: that week's children and lessons with each lesson's status as it is now, and the child's page without Delete (T-170).
+- In the demo class with the past-day switch on, `◀ Week of … ▶` under the Missed title steps a week back or forward, and tapping it opens the calendar. The ledger is then as of that day (T-134, D-120).
 
 ## Known gaps and drafts
 

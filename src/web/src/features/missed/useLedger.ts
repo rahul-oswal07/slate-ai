@@ -4,16 +4,20 @@ import { api, NetworkError } from '../../api/client'
 import { db, saveSnapshot } from '../../offline/db'
 import type { Ledger } from './types'
 
-export const ledgerKey = (classId: string) => ['ledger', classId] as const
+export const ledgerKey = (classId: string, week: string | null = null) =>
+  week ? (['ledger', classId, week] as const) : (['ledger', classId] as const)
 
-/** The ledger (FR-05). Offline it shows the last snapshot with its time; never a blank screen (T4). */
-export function useLedger(classId: string) {
+/**
+ * The ledger (FR-05), or as it stood in a past `week` (its Monday, T-170). Offline it shows the last snapshot with its
+ * time; never a blank screen (T4).
+ */
+export function useLedger(classId: string, week: string | null = null) {
   return useQuery({
-    queryKey: ledgerKey(classId),
+    queryKey: ledgerKey(classId, week),
     queryFn: async () => {
-      const key = ledgerKey(classId).join(':')
+      const key = ledgerKey(classId, week).join(':')
       try {
-        const ledger = await api<Ledger>(`/api/classes/${classId}/ledger`)
+        const ledger = await api<Ledger>(`/api/classes/${classId}/ledger${week ? `?week=${week}` : ''}`)
         await saveSnapshot(key, ledger)
         return ledger
       } catch (error) {

@@ -222,4 +222,37 @@ describe('BackTodayScreen (T5)', () => {
     await screen.findByRole('article', { name: 'Asha' })
     await waitFor(() => expect(screen.queryByText('Catch-up at home:')).toBeNull())
   })
+
+  it('a past week: every card of that week with the day and her ticks, and nothing to change (T-170)', async () => {
+    const calls = setup(() => ({ date: today, cards: [] }), {
+      [`GET /api/classes/${teacher.classId}/ledger`]: () => ({ status: 200, body: ledger({ firstWeekOf: '2026-10-12' }) }),
+      [`GET /api/classes/${teacher.classId}/ledger?week=2026-10-19`]: () => ({ status: 200, body: ledger({ firstWeekOf: '2026-10-12' }) }),
+      [`GET /api/classes/${teacher.classId}/buddy-cards/week/2026-10-19`]: () => ({
+        status: 200,
+        body: {
+          weekOf: '2026-10-19',
+          days: [
+            { date: '2026-10-21', cards: [{ ...ravi, homeworkReturned: true, done: true }] },
+            { date: '2026-10-22', cards: [manju] },
+          ],
+        },
+      }),
+    })
+    renderApp('/back?week=2026-10-19')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Came back' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Ravi' })).toBeInTheDocument()
+    expect(screen.getByText(/Wed.* 21 Oct|Wed.* Oct 21/)).toHaveTextContent('Back after 2 days')
+    const homework = screen.getByRole('checkbox', { name: 'Brought homework' })
+    expect(homework).toBeChecked()
+    expect(homework).toBeDisabled()
+    expect(screen.getByText('Buddy time done')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Next card' }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Manju' })).toBeInTheDocument()
+    expect(screen.getByText('Buddy time was not marked done.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mark buddy time done' })).not.toBeInTheDocument()
+    expect(calls.every((c) => c.key.startsWith('GET '))).toBe(true)
+  })
 })

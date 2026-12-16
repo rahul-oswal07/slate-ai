@@ -78,6 +78,26 @@ public sealed class BuddyEndpointTests
     }
 
     [Fact]
+    public async Task A_past_week_shows_its_cards_by_day_with_her_ticks_and_cannot_be_changed()
+    {
+        _store.Ticks[(Ravi.Id, Thu)] = new BuddyTicks(Ravi.Id, true, true);
+        await using var factory = Create(today: Thu.AddDays(7));
+        using var client = factory.CreateTeacherClient(ClassId);
+
+        var week = (await client.GetFromJsonAsync<BuddyWeekResponse>($"/api/classes/{ClassId}/buddy-cards/week/{Wed:yyyy-MM-dd}", Ct))!;
+        var tick = await client.PutAsJsonAsync($"{Url}/{Ravi.Id}", new SaveBuddyTicksRequest(Guid.NewGuid(), false, false), Ct);
+        var future = await client.GetAsync($"/api/classes/{ClassId}/buddy-cards/week/{Thu.AddDays(14):yyyy-MM-dd}", Ct);
+
+        Assert.Equal(new DateOnly(2026, 10, 19), week.WeekOf);
+        var day = Assert.Single(week.Days); // only the day he came back
+        Assert.Equal(Thu, day.Date);
+        Assert.Equal(("Ravi", true, true), (day.Cards[0].FirstName, day.Cards[0].HomeworkReturned, day.Cards[0].Done));
+        Assert.Equal(HttpStatusCode.BadRequest, tick.StatusCode);
+        Assert.True(_store.Ticks[(Ravi.Id, Thu)].Done);
+        Assert.Equal(HttpStatusCode.BadRequest, future.StatusCode);
+    }
+
+    [Fact]
     public async Task Another_teacher_or_signed_out_gets_nothing()
     {
         await using var factory = Create();
@@ -88,13 +108,13 @@ public sealed class BuddyEndpointTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(Url, Ct)).StatusCode);
     }
 
-    private ApiFactory Create() =>
+    private ApiFactory Create(DateOnly? today = null) =>
         FakeApi.Create(services =>
         {
             services.AddSingleton<ILedgerStore>(new FakeLedger(ClassId, _data));
             services.AddSingleton<IBuddyStore>(_store);
             services.AddSingleton(new BuiltInCurriculum(BuddyCardBuilderTests.Book));
-            services.AddSingleton<TimeProvider>(new FixedClock(SchoolClock.At(Thu, new TimeOnly(11, 0))));
+            services.AddSingleton<TimeProvider>(new FixedClock(SchoolClock.At(today ?? Thu, new TimeOnly(11, 0))));
         });
 
     private sealed class FakeLedger(Guid classId, LedgerData data) : ILedgerStore
