@@ -58,7 +58,7 @@ The button URL is fixed when the template is created, so a local run's button op
 Meta's `hello_world` template is approved on every test number. The admin test send uses it to check the token, the Phone number ID and one recipient straight away.
 
 How the endpoint works:
-- It needs no key (D-112), runs wherever the API runs, and works whatever `Delivery:Channel` is set to. It only reaches numbers saved on `/admin/children` (D-114), and goes to each of the child's saved numbers: `numbers` in the response has one result per number (T-140).
+- It needs an admin's sign-in (D-131), runs wherever the API runs, and works whatever `Delivery:Channel` is set to. It only reaches numbers saved on `/admin/children` (D-114), and goes to each of the child's saved numbers: `numbers` in the response has one result per number (T-140).
 - A repeated `clientRequestId` returns the first result without sending again.
 - The response never contains the number. The message ID is a SHA-256 hash, because WhatsApp's raw `wamid` encodes the number.
 

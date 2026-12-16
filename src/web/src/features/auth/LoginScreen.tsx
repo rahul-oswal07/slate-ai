@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, useNavigate } from 'react-router'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { api, ApiError, NetworkError } from '../../api/client'
 import { Icon } from '../../components/Icon'
 import { useFocusOnMount } from '../../components/useFocusOnMount'
 import { useOnline } from '../../components/useOnline'
-import { isPin, loadRemembered, normalisePhone, saveCachedMe, saveRemembered, type Me } from './session'
+import { adminNext, isPin, loadRemembered, normalisePhone, saveCachedMe, saveRemembered, type Me } from './session'
 import { meQueryKey, useMe } from './useMe'
 
 type LockedBody = { lockedUntil: string }
@@ -27,6 +27,8 @@ export function LoginScreen() {
   const queryClient = useQueryClient()
   const online = useOnline()
   const me = useMe()
+  // Opened from an admin page (D-131): go back there afterwards.
+  const next = adminNext(useSearchParams()[0].get('next'))
   const headingRef = useFocusOnMount<HTMLHeadingElement>()
   const pinRef = useRef<HTMLInputElement>(null)
 
@@ -42,7 +44,7 @@ export function LoginScreen() {
       saveRemembered({ phone: body.phone, displayName: signedIn.displayName })
       saveCachedMe(signedIn)
       queryClient.setQueryData(meQueryKey, signedIn)
-      void navigate(signedIn.setupComplete ? '/' : '/welcome', { replace: true })
+      void navigate(next ?? (signedIn.setupComplete ? '/' : '/welcome'), { replace: true })
     },
     onError: (failure) => {
       setPin('')
@@ -91,7 +93,7 @@ export function LoginScreen() {
   }
 
   if (me.data && !signIn.isPending && !signIn.isSuccess) {
-    return <Navigate to={me.data.setupComplete ? '/' : '/welcome'} replace />
+    return <Navigate to={next ?? (me.data.setupComplete ? '/' : '/welcome')} replace />
   }
 
   const inputClass =

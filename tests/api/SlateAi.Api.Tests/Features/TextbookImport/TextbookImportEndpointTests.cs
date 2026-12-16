@@ -24,7 +24,7 @@ public sealed class TextbookImportEndpointTests
     public async Task An_upload_is_split_into_pages_queued_and_a_replay_returns_the_same_import()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
         var requestId = Guid.NewGuid();
 
         var first = await client.PostAsync(Url, Form(requestId, PdfPagesTests.Book(4)), Ct);
@@ -44,7 +44,7 @@ public sealed class TextbookImportEndpointTests
     public async Task Missing_fields_a_file_that_is_not_a_pdf_and_a_pdf_that_can_t_be_read_are_refused_with_nothing_stored()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var missing = await client.PostAsync(Url, Form(Guid.NewGuid(), PdfPagesTests.Book(1), grade: "7", subject: "Maths 2", book: "novel"), Ct);
         var notPdf = await client.PostAsync(Url, Form(Guid.NewGuid(), Encoding.UTF8.GetBytes("hello"), contentType: "text/plain"), Ct);
@@ -70,7 +70,7 @@ public sealed class TextbookImportEndpointTests
         var ready = _store.Add(TextbookStepsTests.Book with { Title = "Part 2" }, PdfPagesTests.Book(1), Now);
         _store.Imports[ready.Id].Status = CurriculumImportStatuses.Ready;
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var list = (await client.GetFromJsonAsync<List<TextbookImportView>>(Url, Ct))!;
         var retried = await client.PostAsJsonAsync($"{Url}/{stuck.Id}/retry", new RetryImportRequest(Guid.NewGuid()), Ct);
@@ -91,7 +91,7 @@ public sealed class TextbookImportEndpointTests
         var import = _store.Add(TextbookStepsTests.Book, PdfPagesTests.Book(1), Now);
         await _store.SaveDraftAsync(import.Id, new DraftCurriculum([], []), ["Chapter numbers were renumbered."], Now, Ct);
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var view = (await client.GetFromJsonAsync<TextbookImportView>($"{Url}/{import.Id}", Ct))!;
         var discard = await client.DeleteAsync($"{Url}/{import.Id}", Ct);

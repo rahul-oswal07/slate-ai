@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { App } from '../../app/App'
 import { createQueryClient } from '../../app/queryClient'
 import { initI18n } from '../../i18n'
+import { teacher } from '../../test/renderApp'
 
 const i18n = initI18n()
 
@@ -20,8 +21,15 @@ function renderAt(url: string) {
 describe('/admin: every admin page', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en')
-    // The index asks the API nothing; anything that does gets a 404.
-    vi.stubGlobal('fetch', vi.fn<typeof globalThis.fetch>(async () => new Response(null, { status: 404 })))
+    // The index asks the API nothing but who is signed in (an admin, D-131); anything else gets a 404.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof globalThis.fetch>(async (input) =>
+        String(input) === '/api/me'
+          ? new Response(JSON.stringify({ ...teacher, isAdmin: true }), { headers: { 'Content-Type': 'application/json' } })
+          : new Response(null, { status: 404 }),
+      ),
+    )
   })
 
   afterEach(() => vi.unstubAllGlobals())
@@ -37,7 +45,7 @@ describe('/admin: every admin page', () => {
     expect(within(list).getByText(/Set the video link for each lesson/)).toBeInTheDocument()
   })
 
-  it('links to each page by its plain address, with no key (D-112)', async () => {
+  it('links to each page by its plain address, with no key (an admin signs in, D-131)', async () => {
     renderAt('/admin')
 
     const links = within(await screen.findByRole('list')).getAllByRole('link')

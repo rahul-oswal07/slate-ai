@@ -29,7 +29,7 @@ public sealed record LessonFeedbackCase(
 
 public sealed record LessonFeedbackCases(IReadOnlyList<LessonFeedbackCase> Cases);
 
-/// <summary>Her lesson corrections as A1 eval cases (T-102), on the admin pages (no key, D-112).</summary>
+/// <summary>Her lesson corrections as A1 eval cases (T-102), on the admin pages (admin only, D-131).</summary>
 public static class LessonFeedbackEndpoints
 {
     public const int MaxCases = 500;
@@ -43,7 +43,7 @@ public static class LessonFeedbackEndpoints
                 "Newest first, at most 500; from=YYYY-MM-DD keeps the lesson days from then on. Each case is what A1 " +
                 "matched for a note and what the teacher confirmed (accepted, edited or replaced). `transcript` is A1's " +
                 "own summary of the note: the transcript and audio are never stored, and no names are kept. Admin page; " +
-                "no key (D-112).");
+                "admin only (D-131).");
         return app;
     }
 

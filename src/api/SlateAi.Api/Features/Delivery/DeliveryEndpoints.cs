@@ -21,8 +21,8 @@ public sealed record WhatsAppTestNumber(int Slot, string Outcome, string? Error,
 
 /// <summary>
 /// The admin "send a test message" (T-40): Meta's pre-approved <c>hello_world</c> template to each number of one child's family (T-140), so the
-/// token, phone number ID and number can be checked before our own templates are approved. Open to anyone with the
-/// address, like the admin pages (D-112); it only reaches numbers saved on <c>/admin/children</c> (D-114).
+/// token, phone number ID and number can be checked before our own templates are approved. Admin only,
+/// like the admin pages (D-131); it only reaches numbers saved on <c>/admin/children</c> (D-114).
 /// Carries no names or school data.
 /// </summary>
 public static class DeliveryEndpoints
@@ -39,7 +39,7 @@ public static class DeliveryEndpoints
             .WithTags("Admin")
             .WithSummary("Send Meta's hello_world template to each number saved for one child")
             .WithDescription(
-                "No key (D-112). childId must have a number saved on /admin/children (D-114) " +
+                "Admin only (D-131). childId must have a number saved on /admin/children (D-114) " +
                 "(otherwise outcome skipped, error no-recipient). With two saved numbers both get it (D-122): numbers " +
                 "has one result per number, and outcome, error and providerMessageId are number 1's. Works whatever Delivery:Channel is, so the Meta setup " +
                 "can be checked before switching it on. A repeated clientRequestId returns the first result without " +

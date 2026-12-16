@@ -36,8 +36,8 @@ public sealed record TextbookImportView(
 public sealed record RetryImportRequest(Guid ClientRequestId);
 
 /// <summary>
-/// Upload a textbook and follow its import on <c>/admin/curriculum</c> (T-146, D-125). Open to anyone with the address,
-/// like the other admin pages (D-112). Reviewing and publishing the draft is T-147.
+/// Upload a textbook and follow its import on <c>/admin/curriculum</c> (T-146, D-125). Admin only,
+/// like the other admin pages (D-131). Reviewing and publishing the draft is T-147.
 /// </summary>
 public static partial class TextbookImportEndpoints
 {
@@ -70,29 +70,29 @@ public static partial class TextbookImportEndpoints
                 "medium (kn, en, te, ta, hi), book (textbook, workbook, nalikali), part (optional). Returns 202 with the " +
                 "import, queued: Claude reads the book in the background (A10) and code checks everything into a draft. " +
                 "The same clientRequestId returns the same import. 400 for a field or a PDF that can't be read, 413 too " +
-                "big, 415 not a PDF. The book is kept only until the draft is written. Admin page; no key (D-112).");
+                "big, 415 not a PDF. The book is kept only until the draft is written. Admin only (D-131).");
 
         app.MapGet("/api/admin/curriculum-imports", ListAsync)
             .WithTags("Admin")
             .WithSummary("Every textbook import, newest first, with its progress (T-146)")
-            .WithDescription("A running import that hasn't moved for 10 minutes reads as failed (error:stale). Admin page; no key (D-112).");
+            .WithDescription("A running import that hasn't moved for 10 minutes reads as failed (error:stale). Admin only (D-131).");
 
         app.MapGet("/api/admin/curriculum-imports/{id:guid}", GetAsync)
             .WithTags("Admin")
             .WithSummary("One textbook import (T-146)")
-            .WithDescription("Its progress, notes about the book, and once ready its draft's lesson and flag counts. Admin page; no key (D-112).");
+            .WithDescription("Its progress, notes about the book, and once ready its draft's lesson and flag counts. Admin only (D-131).");
 
         app.MapPost("/api/admin/curriculum-imports/{id:guid}/retry", RetryAsync)
             .WithTags("Admin")
             .WithSummary("Try a failed or stopped import again (T-146)")
             .WithDescription(
                 "Carries on where it stopped: finished steps aren't read again. Nothing happens to an import that is " +
-                "queued, running or ready. 404 unknown. Admin page; no key (D-112).");
+                "queued, running or ready. 404 unknown. Admin only (D-131).");
 
         app.MapDelete("/api/admin/curriculum-imports/{id:guid}", DiscardAsync)
             .WithTags("Admin")
             .WithSummary("Discard an import, its pages and its draft (T-146)")
-            .WithDescription("204, also when it is already gone. A published curriculum is never deleted. Admin page; no key (D-112).");
+            .WithDescription("204, also when it is already gone. A published curriculum is never deleted. Admin only (D-131).");
         return app;
     }
 

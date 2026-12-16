@@ -33,7 +33,7 @@ public sealed class AdminTeacherEndpointTests
     public async Task Lists_each_teacher_with_her_class_consent_and_greeting()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.GetAsync(Url, Ct);
 
@@ -51,10 +51,10 @@ public sealed class AdminTeacherEndpointTests
     [InlineData("Production")]
     [InlineData("Staging")]
     [InlineData("Development")]
-    public async Task Opens_without_a_key_in_every_environment_and_is_not_indexed_D112(string environment)
+    public async Task Opens_for_an_admin_in_every_environment_and_is_not_indexed_D131(string environment)
     {
         await using var factory = Create(environment);
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.GetAsync(Url, Ct);
 
@@ -67,7 +67,7 @@ public sealed class AdminTeacherEndpointTests
     {
         _store.Rows.Add(new AdminTeacherRow(Guid.NewGuid(), "Asha", null, null, null, null));
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var teachers = (await client.GetFromJsonAsync<List<AdminTeacher>>(Url, Ct))!;
 
@@ -78,7 +78,7 @@ public sealed class AdminTeacherEndpointTests
     public async Task Clearing_consent_returns_her_without_consent_or_greeting()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PostAsJsonAsync($"{Url}/{Shobha}/clear-consent", new ClearConsentRequest(Guid.NewGuid()), Ct);
 
@@ -94,7 +94,7 @@ public sealed class AdminTeacherEndpointTests
     public async Task A_replayed_request_clears_once()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
         var request = new ClearConsentRequest(Guid.NewGuid());
 
         await client.PostAsJsonAsync($"{Url}/{Shobha}/clear-consent", request, Ct);
@@ -108,7 +108,7 @@ public sealed class AdminTeacherEndpointTests
     public async Task An_unknown_teacher_is_404()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PostAsJsonAsync($"{Url}/{Guid.NewGuid()}/clear-consent", new ClearConsentRequest(Guid.NewGuid()), Ct);
 
@@ -120,7 +120,7 @@ public sealed class AdminTeacherEndpointTests
     public async Task Clearing_without_a_client_request_id_is_400()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PostAsJsonAsync($"{Url}/{Shobha}/clear-consent", new ClearConsentRequest(Guid.Empty), Ct);
 

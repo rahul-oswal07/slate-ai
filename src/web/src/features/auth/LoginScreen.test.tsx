@@ -53,6 +53,27 @@ describe('LoginScreen', () => {
     expect(calls.find((c) => c.key === 'POST /api/auth/pin')?.body).toEqual({ phone: '9000000000', pin: '2468' })
   })
 
+  it('ignores a next that is not an admin page and goes to Today as usual (D-131)', async () => {
+    localStorage.setItem('slate.teacher', JSON.stringify({ phone: '9000000000', displayName: 'Shobha' }))
+    fakeApi({
+      'GET /api/me': () => ({ status: 401 }),
+      'POST /api/auth/pin': () => ({ status: 200, body: teacher }),
+    })
+    renderApp(`/login?next=${encodeURIComponent('https://evil.example/admin')}`)
+
+    await userEvent.type(await screen.findByLabelText('PIN'), '2468')
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: /^Today, / })).toBeInTheDocument()
+  })
+
+  it('already signed in with next=/admin: goes straight to the admin page (D-131)', async () => {
+    fakeApi({ 'GET /api/me': () => ({ status: 200, body: { ...teacher, isAdmin: true } }) })
+    renderApp('/login?next=%2Fadmin')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Admin pages' })).toBeInTheDocument()
+  })
+
   it('"Change phone" forgets the remembered teacher', async () => {
     localStorage.setItem('slate.teacher', JSON.stringify({ phone: '9000000000', displayName: 'Shobha' }))
     fakeApi({ 'GET /api/me': () => ({ status: 401 }) })

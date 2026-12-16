@@ -21,7 +21,7 @@ function shown(audio: AdminLessonAudio): Shown {
 }
 
 /**
- * /admin/lesson-audio (T-67, D-83, open without a key since D-112): one day's optional lesson audio (T-62): how many families got it, and for
+ * /admin/lesson-audio (T-67, D-83, admin only since D-131): one day's optional lesson audio (T-62): how many families got it, and for
  * each class and language the lesson, who approved it, the clip and its words, and the families it went to. Audio
  * that never went out is listed too, with where it stopped.
  */

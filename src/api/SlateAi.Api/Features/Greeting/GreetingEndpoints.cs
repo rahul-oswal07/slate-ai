@@ -45,6 +45,7 @@ public static class GreetingEndpoints
         HttpContext http,
         IGreetingStore store,
         IAuthStore auth,
+        IAdminAccess admin,
         TimeProvider clock,
         CancellationToken cancellationToken)
     {
@@ -108,6 +109,8 @@ public static class GreetingEndpoints
 
         await store.SaveAsync(teacherId, clientRequestId, ogg, seconds, clock.GetUtcNow(), cancellationToken);
         var me = await auth.GetMeAsync(teacherId, cancellationToken);
-        return me is null ? TypedResults.Unauthorized() : TypedResults.Ok(me);
+        return me is null
+            ? TypedResults.Unauthorized()
+            : TypedResults.Ok(me with { IsAdmin = await admin.IsAdminAsync(http.User, cancellationToken) });
     }
 }

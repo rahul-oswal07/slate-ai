@@ -90,6 +90,7 @@ await app.InitialiseDatabaseAsync(app.Lifetime.ApplicationStopping);
 app.UseAuthentication();
 app.UseSchoolDate();
 app.UseAuthorization();
+app.UseAdminGuard();
 
 app.MapHealthEndpoints();
 app.MapAuthEndpoints();

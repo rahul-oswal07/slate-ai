@@ -31,8 +31,8 @@ public sealed record AdminLessonAudioDay(DateOnly Date, int SentCount, IReadOnly
 
 /// <summary>
 /// The admin pages (D-83): every teacher's greeting (T-66), the lesson audio of a day (T-67) and the lesson links
-/// (T-94), and the children's WhatsApp numbers (T-118). Linked from nowhere and open to anyone with the address, in
-/// every environment: no key (D-112, which replaced the key of D-83 and D-102).
+/// (T-94), and the children's WhatsApp numbers (T-118). Linked from nowhere and open only to a
+/// signed-in admin (D-131, which replaced the open pages of D-112).
 /// </summary>
 public static class AdminEndpoints
 {
@@ -44,14 +44,14 @@ public static class AdminEndpoints
         app.MapGet("/api/admin/greetings", ListGreetingsAsync)
             .WithTags("Admin")
             .WithSummary("Every teacher's recorded greeting, newest first")
-            .WithDescription("Admin page; no key (D-112).");
+            .WithDescription("Admin only (D-131).");
 
         app.MapGet("/api/admin/greetings/{clipId:guid}/audio", (Guid clipId, HttpContext http, IAdminStore store,
                 CancellationToken cancellationToken) =>
                 GetClipAsync(clipId, AudioKind.Greeting, http, store, cancellationToken))
             .WithTags("Admin")
             .WithSummary("One greeting's audio (Ogg Opus)")
-            .WithDescription("404 for a clip that isn't a greeting. Admin page; no key (D-112).");
+            .WithDescription("404 for a clip that isn't a greeting. Admin only (D-131).");
 
         app.MapGet("/api/admin/lesson-audio", GetLessonAudioDayAsync)
             .WithTags("Admin")
@@ -59,14 +59,14 @@ public static class AdminEndpoints
             .WithDescription(
                 "date=YYYY-MM-DD (400 if missing or invalid). sentCount " +
                 "counts that day's evening messages that carried a lesson audio; each audio lists the families it went " +
-                "to, or none with its status and verdict when it wasn't sent. Admin page; no key (D-112).");
+                "to, or none with its status and verdict when it wasn't sent. Admin only (D-131).");
 
         app.MapGet("/api/admin/lesson-audio/{clipId:guid}/audio", (Guid clipId, HttpContext http, IAdminStore store,
                 CancellationToken cancellationToken) =>
                 GetClipAsync(clipId, AudioKind.Lesson, http, store, cancellationToken))
             .WithTags("Admin")
             .WithSummary("One lesson audio clip (Ogg Opus)")
-            .WithDescription("404 for a clip that isn't lesson audio. Admin page; no key (D-112).");
+            .WithDescription("404 for a clip that isn't lesson audio. Admin only (D-131).");
 
         app.MapLessonLinkEndpoints();
         app.MapLessonFeedbackEndpoints();

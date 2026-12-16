@@ -18,8 +18,8 @@ public sealed record SetLessonLinkRequest(Guid ClientRequestId, string? Url);
 
 /// <summary>
 /// The admin page for lesson links (T-94, D-106): every chapter and lesson of the curriculum with its video link. Whoever
-/// sets a link here has checked it; code then copies it into a new today's message for that lesson. Open to anyone with
-/// the address, like the other admin pages (D-112).
+/// sets a link here has checked it; code then copies it into a new today's message for that lesson. Admin only,
+/// like the other admin pages (D-131).
 /// </summary>
 public static class LessonLinkEndpoints
 {
@@ -32,7 +32,7 @@ public static class LessonLinkEndpoints
         app.MapGet("/api/admin/lesson-links", GetAsync)
             .WithTags("Admin")
             .WithSummary("Every chapter and lesson with its video link (T-94) and its description and examples (T-141)")
-            .WithDescription("Admin page; no key (D-112).");
+            .WithDescription("Admin only (D-131).");
 
         app.MapPut("/api/admin/lesson-links/{competencyId}", SetAsync)
             .WithTags("Admin")
@@ -40,7 +40,7 @@ public static class LessonLinkEndpoints
             .WithDescription(
                 $"Body {{ clientRequestId, url }}: any absolute https URL, or blank to remove it; idempotent per clientRequestId. " +
                 "400 for another kind of URL, 404 for a lesson not in the curriculum. A new today's message for the lesson " +
-                "copies the link. Admin page; no key (D-112).");
+                "copies the link. Admin only (D-131).");
         return app;
     }
 

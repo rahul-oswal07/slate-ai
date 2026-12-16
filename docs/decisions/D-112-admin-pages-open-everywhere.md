@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Accepted |
+| Status | Superseded by [D-131](D-131-admin-sign-in.md) (8 Dec 2026: admin pages open only to a signed-in admin) |
 | Owner | Rahul, 15 Nov 2026 |
 | Gate | T-121 |
 | Screens | admin, delivery |

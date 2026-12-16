@@ -16,7 +16,7 @@ const lessons: AdminLessonLink[] = [
   { id: 'M3.SUB.BORROW', nameKn: 'ಎರವಲು', nameEn: 'Subtraction with borrowing', textbookPage: { book: 'textbook', part: 2, page: 15 }, url: null },
 ]
 
-/** The admin API (no key, D-112): GET lists the stored links; PUT stores one (blank removes it) or refuses non-https (400). */
+/** The admin API (admin only, D-131): GET lists the stored links; PUT stores one (blank removes it) or refuses non-https (400). */
 function stubApi(initial: Record<string, string> = {}) {
   const stored = new Map(Object.entries(initial))
   const calls: { method: string; url: string; body: { url?: string } | null }[] = []

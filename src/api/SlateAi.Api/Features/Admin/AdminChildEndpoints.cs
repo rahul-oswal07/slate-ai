@@ -31,7 +31,7 @@ public sealed record SetHomeLanguageRequest(Guid ClientRequestId, string? Langua
 /// <summary>
 /// The admin children page (T-118): every class's children with the number their family's WhatsApp goes to, which can
 /// be saved or cleared here and is the only number WhatsApp uses (D-114), and their home language, which can be changed
-/// here (T-122, D-113). Open to anyone with the address, like the other admin pages (D-112). The numbers only ever go to
+/// here (T-122, D-113). Admin only, like the other admin pages (D-131). The numbers only ever go to
 /// WhatsApp's send (guardrail 1); they are never logged.
 /// </summary>
 public static class AdminChildEndpoints
@@ -49,7 +49,7 @@ public static class AdminChildEndpoints
                 "phone and phone2 are the family's number 1 and 2 saved on this page, the only ones WhatsApp uses (D-114); " +
                 "every message goes to each saved number (D-122), and with neither WhatsApp skips the family. Seeded numbers are fictional and never shown. Consent and stopped still decide whether " +
                 "anything is sent. demo is true for the demo class when the demo is on: each of its children has a " +
-                "simulated family phone at /demo/family/{id} (T-130). Admin page; no key (D-112).");
+                "simulated family phone at /demo/family/{id} (T-130). Admin only (D-131).");
 
         app.MapPut("/api/admin/children/{childId:guid}/phone", SetPhoneAsync)
             .WithTags("Admin")
@@ -58,7 +58,7 @@ public static class AdminChildEndpoints
                 "Body { clientRequestId, phone, slot }: slot 1 (the default) or 2 says which of the family's two numbers; " +
                 "the other is left as it is. phone is a 10-digit Indian mobile (+91 is added) or a full number with its " +
                 "country code, stored as E.164; blank clears it, and WhatsApp then skips that number. Idempotent per " +
-                "clientRequestId. 400 for anything else, 404 for an unknown child. Admin page; no key (D-112).");
+                "clientRequestId. 400 for anything else, 404 for an unknown child. Admin only (D-131).");
 
         app.MapPut("/api/admin/children/{childId:guid}/language", SetLanguageAsync)
             .WithTags("Admin")
@@ -67,7 +67,7 @@ public static class AdminChildEndpoints
                 "Body { clientRequestId, language }: kn, en, te, ta or hi. Everything made or sent after the change uses " +
                 "it (evening message, today's message, lesson audio, catch-ups); what was already made keeps its language. " +
                 "Kept across the demo Reset. Sends nothing. Idempotent per clientRequestId. 400 for another language, 404 " +
-                "for an unknown child. Admin page; no key (D-112).");
+                "for an unknown child. Admin only (D-131).");
         return app;
     }
 

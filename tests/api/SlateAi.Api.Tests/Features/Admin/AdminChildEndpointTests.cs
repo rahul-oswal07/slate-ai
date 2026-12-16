@@ -36,7 +36,7 @@ public sealed class AdminChildEndpointTests
     public async Task Lists_each_class_with_its_children_and_their_saved_numbers()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.GetAsync(Url, Ct);
 
@@ -59,7 +59,7 @@ public sealed class AdminChildEndpointTests
         // T-130: /demo/family/{id} only knows the demo class's children, so only that class gets the links.
         _store.Classes.Add(new AdminChildClass(DemoClassId, "Shobha", 3, []));
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var classes = (await client.GetFromJsonAsync<AdminChildrenResponse>(Url, Ct))!.Classes;
 
@@ -73,7 +73,7 @@ public sealed class AdminChildEndpointTests
         await using var factory = FakeApi.Create(
             services => services.AddSingleton<IAdminChildStore>(_store),
             settings: new Dictionary<string, string?> { ["Demo:Enabled"] = "false" });
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var classes = (await client.GetFromJsonAsync<AdminChildrenResponse>(Url, Ct))!.Classes;
 
@@ -85,7 +85,7 @@ public sealed class AdminChildEndpointTests
     public async Task Saving_stores_the_number_as_E164_and_returns_the_child()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PutAsJsonAsync($"{Url}/{Ananya}/phone", new SetParentPhoneRequest(Guid.NewGuid(), "98450 12345"), Ct);
 
@@ -100,7 +100,7 @@ public sealed class AdminChildEndpointTests
     {
         // T-140: two optional numbers per family (e.g. mother and father); WhatsApp goes to both.
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var saved = await client.PutAsJsonAsync($"{Url}/{Manjunath}/phone", new SetParentPhoneRequest(Guid.NewGuid(), "98450 12345", Slot: 2), Ct);
         var both = (await saved.Content.ReadFromJsonAsync<AdminChild>(Ct))!;
@@ -119,7 +119,7 @@ public sealed class AdminChildEndpointTests
     public async Task A_slot_other_than_1_or_2_is_refused(int slot)
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PutAsJsonAsync($"{Url}/{Ananya}/phone", new SetParentPhoneRequest(Guid.NewGuid(), "98450 12345", slot), Ct);
 
@@ -131,7 +131,7 @@ public sealed class AdminChildEndpointTests
     public async Task Clearing_leaves_no_number_so_WhatsApp_skips_the_family_D114()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PutAsJsonAsync($"{Url}/{Manjunath}/phone", new SetParentPhoneRequest(Guid.NewGuid(), " "), Ct);
 
@@ -144,7 +144,7 @@ public sealed class AdminChildEndpointTests
     public async Task A_replayed_save_changes_nothing()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
         var requestId = Guid.NewGuid();
 
         await client.PutAsJsonAsync($"{Url}/{Ananya}/phone", new SetParentPhoneRequest(requestId, "9845012345"), Ct);
@@ -159,7 +159,7 @@ public sealed class AdminChildEndpointTests
     public async Task An_invalid_number_is_400_and_nothing_is_saved(string phone, string field)
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PutAsJsonAsync($"{Url}/{Ananya}/phone", new SetParentPhoneRequest(Guid.NewGuid(), phone), Ct);
 
@@ -172,7 +172,7 @@ public sealed class AdminChildEndpointTests
     public async Task A_missing_client_request_id_is_400()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PutAsJsonAsync($"{Url}/{Ananya}/phone", new SetParentPhoneRequest(Guid.Empty, "9845012345"), Ct);
 
@@ -183,7 +183,7 @@ public sealed class AdminChildEndpointTests
     public async Task An_unknown_child_is_404()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PutAsJsonAsync($"{Url}/{Guid.NewGuid()}/phone", new SetParentPhoneRequest(Guid.NewGuid(), "9845012345"), Ct);
 
@@ -193,10 +193,10 @@ public sealed class AdminChildEndpointTests
     [Theory]
     [InlineData("Production")]
     [InlineData("Staging")]
-    public async Task The_page_opens_and_saves_without_a_key_D112(string environment)
+    public async Task The_page_opens_and_saves_for_an_admin_D131(string environment)
     {
         await using var factory = Create(environment: environment);
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var list = await client.GetAsync(Url, Ct);
         var save = await client.PutAsJsonAsync($"{Url}/{Ananya}/phone", new SetParentPhoneRequest(Guid.NewGuid(), "9845012345"), Ct);
@@ -209,7 +209,7 @@ public sealed class AdminChildEndpointTests
     public async Task Changing_the_home_language_stores_it_and_returns_the_child_T122()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PutAsJsonAsync($"{Url}/{Ananya}/language", new SetHomeLanguageRequest(Guid.NewGuid(), " HI "), Ct);
 
@@ -228,7 +228,7 @@ public sealed class AdminChildEndpointTests
     public async Task Another_language_is_400_and_nothing_changes(string? language)
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PutAsJsonAsync($"{Url}/{Ananya}/language", new SetHomeLanguageRequest(Guid.NewGuid(), language), Ct);
 
@@ -241,7 +241,7 @@ public sealed class AdminChildEndpointTests
     public async Task A_language_change_without_a_client_request_id_is_400()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PutAsJsonAsync($"{Url}/{Ananya}/language", new SetHomeLanguageRequest(Guid.Empty, "te"), Ct);
 
@@ -253,7 +253,7 @@ public sealed class AdminChildEndpointTests
     public async Task A_language_change_for_an_unknown_child_is_404()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PutAsJsonAsync($"{Url}/{Guid.NewGuid()}/language", new SetHomeLanguageRequest(Guid.NewGuid(), "te"), Ct);
 
@@ -264,7 +264,7 @@ public sealed class AdminChildEndpointTests
     public async Task A_repeated_language_change_is_applied_once()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
         var requestId = Guid.NewGuid();
 
         var first = await client.PutAsJsonAsync($"{Url}/{Ananya}/language", new SetHomeLanguageRequest(requestId, "ta"), Ct);

@@ -32,6 +32,7 @@ public sealed record GreetingInfo(string Url, double Seconds);
 /// Every class she belongs to (T-115), the one she is main teacher of first; the app shows the one she picks on Today.
 /// <c>ClassId</c>, <c>Grade</c>, <c>Medium</c>, <c>ClassTeacherName</c> and <c>Demo</c> describe the first, her default.
 /// </param>
+/// <param name="IsAdmin">Whether she may open the admin pages (D-131): her phone is in <c>Admin:Phones</c>.</param>
 public sealed record MeResponse(
     Guid TeacherId,
     string DisplayName,
@@ -43,7 +44,8 @@ public sealed record MeResponse(
     int? Grade = null,
     string? Medium = null,
     string? ClassTeacherName = null,
-    IReadOnlyList<MeClass>? Classes = null)
+    IReadOnlyList<MeClass>? Classes = null,
+    bool IsAdmin = false)
 {
     /// <summary>The classes her session cookie lists (T-115).</summary>
     [JsonIgnore]
@@ -78,6 +80,8 @@ public static class AuthEndpoints
     public static IServiceCollection AddAuth(this IServiceCollection services)
     {
         services.AddScoped<IAuthStore, AuthStore>();
+        services.AddOptions<AdminOptions>().BindConfiguration(AdminOptions.Section);
+        services.AddScoped<IAdminAccess, AdminAccess>();
         services.AddSingleton<IPasswordHasher<Teacher>, PasswordHasher<Teacher>>();
 
         // Keys in Postgres so sessions survive restarts and deploys.
@@ -130,7 +134,8 @@ public static class AuthEndpoints
             .WithDescription(
                 "setupComplete is false until the first-run welcome is done (Teacher.ConsentAt). greeting is her " +
                 "recorded greeting, or null. classes lists every class she belongs to (T-115), her default first; the " +
-                "session is refreshed when they changed since sign-in.");
+                "session is refreshed when they changed since sign-in. isAdmin says whether she may open the admin pages " +
+                "(D-131: her phone is in Admin:Phones).");
 
         app.MapPost("/api/me/welcome", WelcomeAsync)
             .RequireAuthorization()
@@ -148,6 +153,7 @@ public static class AuthEndpoints
             HttpContext http,
             IAuthStore store,
             IPasswordHasher<Teacher> hasher,
+            IAdminAccess admin,
             TimeProvider clock,
             CancellationToken cancellationToken)
     {
@@ -208,11 +214,13 @@ public static class AuthEndpoints
             return WrongPin();
         }
 
+        var principal = AuthClaims.Teacher(
+            me.TeacherId, me.ClassIds, CookieAuthenticationDefaults.AuthenticationScheme, pinSession: true);
         await http.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
-            AuthClaims.Teacher(me.TeacherId, me.ClassIds, CookieAuthenticationDefaults.AuthenticationScheme),
+            principal,
             new AuthenticationProperties { IsPersistent = true });
-        return TypedResults.Ok(me);
+        return TypedResults.Ok(me with { IsAdmin = await admin.IsAdminAsync(principal, cancellationToken) });
     }
 
     private static async Task<NoContent> SignOutAsync(HttpContext http, CancellationToken cancellationToken)
@@ -224,6 +232,7 @@ public static class AuthEndpoints
     private static async Task<Results<Ok<MeResponse>, UnauthorizedHttpResult>> GetMeAsync(
         HttpContext http,
         IAuthStore store,
+        IAdminAccess admin,
         IOptions<DemoOptions> demo,
         IOptions<DatabaseOptions> database,
         SchoolDateSwitch schoolDate,
@@ -246,7 +255,11 @@ public static class AuthEndpoints
         {
             await http.SignInAsync(
                 CookieAuthenticationDefaults.AuthenticationScheme,
-                AuthClaims.Teacher(me.TeacherId, me.ClassIds, CookieAuthenticationDefaults.AuthenticationScheme),
+                AuthClaims.Teacher(
+                    me.TeacherId,
+                    me.ClassIds,
+                    CookieAuthenticationDefaults.AuthenticationScheme,
+                    pinSession: http.User.IsPinSession()),
                 new AuthenticationProperties { IsPersistent = true });
         }
 
@@ -262,13 +275,19 @@ public static class AuthEndpoints
             }
         }
 
-        return TypedResults.Ok(me with { Demo = await FlagsAsync(me.ClassId), Classes = classes });
+        return TypedResults.Ok(me with
+        {
+            Demo = await FlagsAsync(me.ClassId),
+            Classes = classes,
+            IsAdmin = await admin.IsAdminAsync(http.User, cancellationToken),
+        });
     }
 
     private static async Task<Results<Ok<MeResponse>, ValidationProblem, UnauthorizedHttpResult>> WelcomeAsync(
         WelcomeRequest request,
         HttpContext http,
         IAuthStore store,
+        IAdminAccess admin,
         TimeProvider clock,
         CancellationToken cancellationToken)
     {
@@ -283,7 +302,9 @@ public static class AuthEndpoints
         var me = http.User.GetTeacherId() is { } teacherId
             ? await store.MarkWelcomedAsync(teacherId, clock.GetUtcNow(), cancellationToken)
             : null;
-        return me is null ? TypedResults.Unauthorized() : TypedResults.Ok(me);
+        return me is null
+            ? TypedResults.Unauthorized()
+            : TypedResults.Ok(me with { IsAdmin = await admin.IsAdminAsync(http.User, cancellationToken) });
     }
 
     private static ProblemHttpResult WrongPin() =>

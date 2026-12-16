@@ -4,7 +4,7 @@ import { AdminPage } from './AdminPage'
 import { ADMIN_PAGES as PAGES } from './adminPages'
 
 /**
- * /admin: every admin page with its address and what it is for. It asks the API nothing. No key (D-112).
+ * /admin: every admin page with its address and what it is for. It asks the API nothing. Admin only (D-131).
  */
 export function AdminIndexScreen() {
   const { t } = useTranslation()

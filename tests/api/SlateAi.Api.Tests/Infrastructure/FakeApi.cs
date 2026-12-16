@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using SlateAi.Api.Curriculum;
+using SlateAi.Api.Features.Auth;
 using SlateAi.Api.Features.Delivery;
 using SlateAi.Api.Features.Demo;
 using SlateAi.Api.Features.LessonContents;
@@ -41,6 +42,8 @@ public static class FakeApi
             all.AddSingleton<ISchoolDateSwitchStore>(new FakeSchoolDateSwitchStore());
             // Every class follows the built-in curriculum (T-145) unless a test gives one a stored curriculum.
             all.AddSingleton<ICurriculumStore>(new FakeCurriculumStore());
+            // Admin routes (D-131) open for a client from CreateAdminClient(); a test of the real check registers AdminAccess.
+            all.AddSingleton<IAdminAccess, TestAuth.TestAdminAccess>();
             services?.Invoke(all);
             // Nothing reads an app-wide graph any more, so one registered here would be silently ignored.
             if (all.Any(d => d.ServiceType == typeof(CurriculumGraph)))

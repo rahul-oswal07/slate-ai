@@ -17,7 +17,7 @@ public sealed class AdminEndpointTests
     public async Task Lists_every_greeting_and_plays_one()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var list = await client.GetAsync("/api/admin/greetings", Ct);
         var greetings = (await list.Content.ReadFromJsonAsync<List<AdminGreeting>>(Ct))!;
@@ -36,10 +36,10 @@ public sealed class AdminEndpointTests
     [InlineData("Production")]
     [InlineData("Staging")]
     [InlineData("Development")]
-    public async Task Every_admin_route_opens_without_a_key_in_every_environment_D112(string environment)
+    public async Task Every_admin_route_opens_for_an_admin_in_every_environment_D131(string environment)
     {
         await using var factory = Create(environment);
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         string[] urls =
         [
@@ -60,7 +60,7 @@ public sealed class AdminEndpointTests
     public async Task Each_audio_route_serves_only_its_own_kind_of_clip()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var lessonAsGreeting = await client.GetAsync($"/api/admin/greetings/{FakeAdminStore.LessonClipId}/audio", Ct);
         var greetingAsLesson = await client.GetAsync($"/api/admin/lesson-audio/{_store.Greeting.ClipId}/audio", Ct);
@@ -77,7 +77,7 @@ public sealed class AdminEndpointTests
     public async Task The_day_view_counts_sends_and_names_lessons_families_and_unsent_audio()
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.GetAsync($"/api/admin/lesson-audio?date={Day}", Ct);
         var day = (await response.Content.ReadFromJsonAsync<AdminLessonAudioDay>(Ct))!;
@@ -109,7 +109,7 @@ public sealed class AdminEndpointTests
     public async Task A_missing_or_invalid_date_is_400(string date)
     {
         await using var factory = Create();
-        using var client = factory.CreateHttpsClient();
+        using var client = factory.CreateAdminClient();
 
         var missing = await client.GetAsync("/api/admin/lesson-audio", Ct);
         var invalid = await client.GetAsync($"/api/admin/lesson-audio?date={date}", Ct);

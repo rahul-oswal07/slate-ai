@@ -14,7 +14,7 @@ public sealed record SetSchoolDateSwitchRequest(Guid ClientRequestId, bool On);
 
 /// <summary>
 /// The admin demo page (T-134): the switch that lets the demo teacher act as a past school day, to make test data
-/// (D-120). One per server, stored in the database, off until switched on. Open to anyone with the address (D-112).
+/// (D-120). One per server, stored in the database, off until switched on. Admin only (D-131).
 /// </summary>
 public static class AdminDemoEndpoints
 {
@@ -25,14 +25,14 @@ public static class AdminDemoEndpoints
             .WithTags("Admin")
             .WithSummary("Whether the demo teacher can act as a past school day (T-134, D-120)")
             .WithDescription("schoolDate is off until switched on. demoEnabled false: the demo is off on this server. " +
-                "Admin page; no key (D-112).");
+                "Admin only (D-131).");
 
         app.MapPut("/api/admin/demo/school-date", SetAsync)
             .WithTags("Admin")
             .WithSummary("Switch acting as a past school day on or off for the demo class (T-134, D-120)")
             .WithDescription("Body { clientRequestId, on }. While on, the demo teacher's app shows the school-day bar and " +
                 "the server applies X-School-Date for the demo class; off, it is ignored and the bar goes. Idempotent " +
-                "per clientRequestId. 400 without it; 409 when the demo is off on this server. Admin page; no key (D-112).");
+                "per clientRequestId. 400 without it; 409 when the demo is off on this server. Admin only (D-131).");
         return app;
     }
 

@@ -42,6 +42,22 @@ public sealed class DemoShellEndpointTests
     }
 
     [Fact]
+    public async Task A_demo_session_never_opens_the_admin_pages_even_with_her_phone_listed_D131()
+    {
+        // The demo's sign-in needs no PIN, so its session isn't marked as a PIN one and the admin check refuses it.
+        await using var factory = Create(adminPhones: ["9000000000"]);
+        using var client = factory.CreateHttpsClient();
+
+        await client.PostAsync("/api/demo/login", null, Ct);
+        var me = await client.GetFromJsonAsync<MeResponse>("/api/me", Ct);
+        var admin = await client.GetAsync("/api/admin/lesson-links", Ct);
+
+        Assert.Equal(TeacherId, me!.TeacherId);
+        Assert.False(me.IsAdmin);
+        Assert.Equal(HttpStatusCode.NotFound, admin.StatusCode);
+    }
+
+    [Fact]
     public async Task Me_gives_the_demo_teacher_the_demo_flags()
     {
         await using var factory = Create();
@@ -435,10 +451,16 @@ public sealed class DemoShellEndpointTests
         bool enabled = true,
         string snapshotFile = "no-such-snapshot.json",
         string voiceNoteFile = "no-such-voice-note.webm",
-        bool schoolDate = false) =>
+        bool schoolDate = false,
+        string[]? adminPhones = null) =>
         FakeApi.Create(
             services =>
             {
+                if (adminPhones is not null)
+                {
+                    services.AddScoped<IAdminAccess, AdminAccess>();
+                }
+
                 services.AddSingleton<ISchoolDateSwitchStore>(new FakeSchoolDateSwitchStore(schoolDate));
                 services.AddSingleton<IDemoStore>(_store);
                 services.AddSingleton<IAuthStore>(_auth);
@@ -451,6 +473,7 @@ public sealed class DemoShellEndpointTests
                 ["Demo:Enabled"] = enabled.ToString(),
                 ["Demo:SnapshotFile"] = snapshotFile,
                 ["Demo:VoiceNoteFile"] = voiceNoteFile,
+                ["Admin:Phones:0"] = adminPhones?.FirstOrDefault(),
             });
 
     private sealed class FakeDemoStore : IDemoStore
@@ -510,6 +533,10 @@ public sealed class DemoShellEndpointTests
 
         public Task<TeacherLogin?> FindByPhoneAsync(string phone, CancellationToken cancellationToken) =>
             Task.FromResult<TeacherLogin?>(null);
+
+        /// <summary>The demo teacher's seeded phone.</summary>
+        public Task<string?> GetPhoneAsync(Guid teacherId, CancellationToken cancellationToken) =>
+            Task.FromResult(Seeded && teacherId == TeacherId ? "9000000000" : null);
 
         public Task SetPinFailuresAsync(
             Guid teacherId, int failedAttempts, DateTimeOffset? lockedUntil, CancellationToken cancellationToken) =>

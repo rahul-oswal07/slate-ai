@@ -22,7 +22,7 @@ public sealed class WhatsAppTestEndpointTests
     public async Task Sends_hello_world_to_the_saved_number_without_echoing_it()
     {
         await using var factory = Create();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PostAsJsonAsync(Url, new WhatsAppTestRequest(Guid.NewGuid(), Ravi), Ct);
 
@@ -46,7 +46,7 @@ public sealed class WhatsAppTestEndpointTests
     public async Task A_repeated_client_request_id_does_not_send_again()
     {
         await using var factory = Create();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAdminClient();
         var request = new WhatsAppTestRequest(Guid.NewGuid(), Ravi);
 
         await client.PostAsJsonAsync(Url, request, Ct);
@@ -61,7 +61,7 @@ public sealed class WhatsAppTestEndpointTests
     public async Task A_child_without_a_saved_number_is_skipped_D114()
     {
         await using var factory = Create();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAdminClient();
 
         var result = await (await client.PostAsJsonAsync(Url, new WhatsAppTestRequest(Guid.NewGuid(), Guid.NewGuid()), Ct))
             .Content.ReadFromJsonAsync<WhatsAppTestResponse>(Ct);
@@ -74,7 +74,7 @@ public sealed class WhatsAppTestEndpointTests
     public async Task Needs_a_client_request_id()
     {
         await using var factory = Create();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PostAsJsonAsync(Url, new WhatsAppTestRequest(Guid.Empty, Ravi), Ct);
 
@@ -103,10 +103,10 @@ public sealed class WhatsAppTestEndpointTests
     [Theory]
     [InlineData("Production")]
     [InlineData("Development")]
-    public async Task It_sends_without_a_key_D112(string environment)
+    public async Task It_sends_for_an_admin_D131(string environment)
     {
         await using var factory = Create(environment: environment);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PostAsJsonAsync(Url, new WhatsAppTestRequest(Guid.NewGuid(), Ravi), Ct);
 
@@ -118,7 +118,7 @@ public sealed class WhatsAppTestEndpointTests
     public async Task With_two_saved_numbers_it_sends_to_both_and_says_how_each_went_T140()
     {
         await using var factory = Create(second: "+919845012345");
-        using var client = factory.CreateClient();
+        using var client = factory.CreateAdminClient();
 
         var response = await client.PostAsJsonAsync(Url, new WhatsAppTestRequest(Guid.NewGuid(), Ravi), Ct);
 

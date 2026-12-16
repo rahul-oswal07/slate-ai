@@ -193,6 +193,9 @@ public sealed class GreetingEndpointTests
         public Task<TeacherLogin?> FindByPhoneAsync(string phone, CancellationToken cancellationToken) =>
             Task.FromResult<TeacherLogin?>(null);
 
+        public Task<string?> GetPhoneAsync(Guid teacherId, CancellationToken cancellationToken) =>
+            Task.FromResult<string?>(null);
+
         public Task SetPinFailuresAsync(Guid teacherId, int failedAttempts, DateTimeOffset? lockedUntil, CancellationToken cancellationToken) =>
             Task.CompletedTask;
 

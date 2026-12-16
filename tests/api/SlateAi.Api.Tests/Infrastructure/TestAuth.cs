@@ -19,6 +19,11 @@ public static class TestAuth
     public const string TeacherHeader = "X-Test-Teacher";
     public const string ClassHeader = "X-Test-Class";
 
+    /// <summary>Marks the test teacher as an admin (D-131); <see cref="TestAdminAccess"/> reads it.</summary>
+    public const string AdminHeader = "X-Test-Admin";
+
+    private const string AdminClaim = "test_admin";
+
     private const string HeaderScheme = "TestHeaders";
     private const string SelectorScheme = "TestHeadersOrCookie";
 
@@ -48,6 +53,24 @@ public static class TestAuth
         return client;
     }
 
+    /// <summary>A client signed in as an admin (D-131), who can open every <c>/api/admin</c> route.</summary>
+    public static HttpClient CreateAdminClient(this ApiFactory factory)
+    {
+        var client = factory.CreateTeacherClient([]);
+        client.DefaultRequestHeaders.Add(AdminHeader, "true");
+        return client;
+    }
+
+    /// <summary>
+    /// The admin check in endpoint tests: a teacher is an admin when the test said so with <see cref="AdminHeader"/>.
+    /// The real <c>AdminAccess</c> (phone in <c>Admin:Phones</c>) has its own tests.
+    /// </summary>
+    public sealed class TestAdminAccess : IAdminAccess
+    {
+        public Task<bool> IsAdminAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
+            Task.FromResult(user.HasClaim(AdminClaim, "true"));
+    }
+
     private sealed class HeaderHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
@@ -64,7 +87,12 @@ public static class TestAuth
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(value => Guid.TryParse(value, out var id) ? id : Guid.Empty)
                 .Where(id => id != Guid.Empty);
-            ClaimsPrincipal user = AuthClaims.Teacher(teacherId, classIds, HeaderScheme);
+            // Stands in for a teacher who signed in with her PIN.
+            ClaimsPrincipal user = AuthClaims.Teacher(teacherId, classIds, HeaderScheme, pinSession: true);
+            if (Request.Headers[AdminHeader] == "true")
+            {
+                ((ClaimsIdentity)user.Identity!).AddClaim(new Claim(AdminClaim, "true"));
+            }
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(user, HeaderScheme)));
         }
     }

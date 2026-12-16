@@ -11,8 +11,8 @@ public sealed record ClearConsentRequest(Guid ClientRequestId);
 
 /// <summary>
 /// The admin teachers page (T-133): each teacher's voice consent and greeting, and Clear consent. Clearing deletes her
-/// greeting (D-44) and sends her back to the first-run Welcome (T0) to record it with her consent again. Open to anyone
-/// with the address, like the other admin pages (D-112).
+/// greeting (D-44) and sends her back to the first-run Welcome (T0) to record it with her consent again. Admin only,
+/// like the other admin pages (D-131).
 /// </summary>
 public static class AdminTeacherEndpoints
 {
@@ -27,7 +27,7 @@ public static class AdminTeacherEndpoints
             .WithSummary("Every teacher with her voice consent and greeting (T-133)")
             .WithDescription(
                 "consentAt is Teacher.ConsentAt, the first-run gate: null means she sees the Welcome at her next visit. " +
-                "greetingSeconds is her recorded greeting's length, null when she has none. Admin page; no key (D-112).");
+                "greetingSeconds is her recorded greeting's length, null when she has none. Admin only (D-131).");
 
         app.MapPost("/api/admin/teachers/{teacherId:guid}/clear-consent", ClearConsentAsync)
             .WithTags("Admin")
@@ -36,7 +36,7 @@ public static class AdminTeacherEndpoints
                 "Body { clientRequestId }. Sets Teacher.ConsentAt to null and deletes her greeting clips (D-44): at her " +
                 "next visit she sees the first-run Welcome and records her greeting with her consent again. The " +
                 "evening message's approval is untouched. Idempotent per clientRequestId. 400 without it, 404 for an " +
-                "unknown teacher. Admin page; no key (D-112).");
+                "unknown teacher. Admin only (D-131).");
         return app;
     }
 

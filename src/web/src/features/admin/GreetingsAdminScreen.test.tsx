@@ -20,7 +20,7 @@ function renderAt(url: string) {
   )
 }
 
-/** The admin API: the list and one clip, no key needed (D-112). */
+/** The admin API: the list and one clip, admin only (D-131). */
 function stubApi(greetings: unknown[]) {
   const fetch = vi.fn<typeof globalThis.fetch>(async (input) => {
     return String(input).endsWith('/audio')

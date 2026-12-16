@@ -14,7 +14,7 @@ const teachers: AdminTeacher[] = [
   { id: 't-shobha', name: 'Shobha', classLabel: 'Shobha · Grade 3', consentAt: '2026-11-15T04:30:00Z', greetingSeconds: 9.6 },
 ]
 
-/** The admin API (no key, D-112): GET lists the teachers; POST …/clear-consent clears one, or fails with 500. */
+/** The admin API (admin only, D-131): GET lists the teachers; POST …/clear-consent clears one, or fails with 500. */
 function stubApi({ clearFails = false }: { clearFails?: boolean } = {}) {
   const rows = new Map(teachers.map((t) => [t.id, t]))
   const calls: { method: string; url: string; body: { clientRequestId?: string } | null }[] = []

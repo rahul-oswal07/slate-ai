@@ -39,7 +39,12 @@ Spec: [`spec.md`](spec.md)
   - Publish is enabled once every lesson is checked and the curriculum passes the file rules; until then it lists what stops it. A published curriculum is read only.
 - The kn, te, ta and hi strings of the curriculum pages are drafts for Monika (T-147).
 - `GET /api/admin/lesson-feedback` (API only, no page) lists teachers' confirmations over A1's match as A1 eval cases, newest 500, `?from=YYYY-MM-DD` optional (T-102).
-- Every admin page and the WhatsApp test send open without a key, on staging, prod and locally: anyone with the address can read and change what they show (T-121, D-112).
+- Every admin page and every `/api/admin` route open only to a signed-in admin: a teacher whose phone is in the server's `Admin__Phones` (T-148, D-131). With none listed, nobody can open them.
+- Signed out, an admin page shows **Sign in**, and after sign-in she is back on that page; a teacher who isn't an admin sees *This account can't open the admin pages* and **Log out** (T-148).
+- Every admin page's nav ends with **Log out** (T-148).
+- The demo's one-tap sign-in (`/demo`) is never an admin, even if the demo teacher's phone is listed (T-148, D-131).
+- Locally the demo class teacher (`9000000000`) is an admin; on staging and prod only the phones in that server's setting are (T-148).
+- The kn, te, ta and hi strings of the sign-in and "can't open" messages are drafts for Monika (T-148).
 
 ## Known gaps and drafts
 
