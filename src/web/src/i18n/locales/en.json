@@ -285,6 +285,16 @@
       "title": "Record your greeting",
       "body": "Parents hear your own voice first in every message. It takes 10 seconds.",
       "action": "Record"
+    },
+    "updates": {
+      "title": "Since yesterday",
+      "count_one": "{{count}} update",
+      "count_other": "{{count}} updates",
+      "seeAll": "See all {{n}} updates",
+      "picture": "answered {{day}}’s picture question",
+      "catchUp": "answered the catch-up",
+      "reason": "away {{day}}, {{reason}}",
+      "stopped": "the family stopped messages"
     }
   },
   "sync": {

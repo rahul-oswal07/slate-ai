@@ -22,6 +22,7 @@ import { LessonCard } from './LessonCard'
 import { NextStepButton } from './NextStepButton'
 import { useSchoolToday } from './schoolDate'
 import { formatSchoolDate, formatSchoolTime } from './schoolTime'
+import { SinceYesterdayCard } from './SinceYesterdayCard'
 import { SyncBadge } from './SyncBadge'
 import { TonightCard } from './TonightCard'
 import { RecapCard } from '../week/RecapCard'
@@ -123,6 +124,8 @@ export function TodayScreen() {
       {!editing && !holiday && lesson.data && (
         <NextStepButton classId={classId} date={date} lessonStatus={lesson.data.lesson?.status ?? null} todays={todays} />
       )}
+
+      <SinceYesterdayCard classId={classId} date={date} />
 
       {!holiday && <RecapCard classId={classId} date={date} chapters={chapters} />}
 
