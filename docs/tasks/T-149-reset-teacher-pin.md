@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #327 |
 | Owner | R |
 | Screens | admin, T9-sign-in |
@@ -30,4 +30,5 @@ Only after T-148: on an open page this would let anyone take over a teacher's lo
 
 ## Notes
 
+- 16 Dec 2026: built. `POST /api/admin/teachers/{id}/pin` (hash only, idempotent), `Teachers.SessionVersion` checked on every request with a session (D-132, migration `TeacherSessionVersion`), `PinRules` shared with sign-in and the seeder; `ResetPin` on the teacher's card. Not done: a run in the browser, screenshots and axe (Rahul tests later).
 - 27 Nov 2026: proposed.

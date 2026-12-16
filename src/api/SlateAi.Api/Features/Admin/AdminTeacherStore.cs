@@ -25,11 +25,19 @@ public interface IAdminTeacherStore
     /// </summary>
     Task<AdminTeacherRow?> ClearConsentAsync(
         Guid clientRequestId, Guid teacherId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Saves her new PIN's hash, lifts a lockout and ends every open session of hers (D-132), unless
+    /// <paramref name="clientRequestId"/> was already applied. Returns her afterwards, or null for an unknown teacher.
+    /// </summary>
+    Task<AdminTeacherRow?> ResetPinAsync(
+        Guid clientRequestId, Guid teacherId, string pinHash, DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 public sealed class AdminTeacherStore(AppDbContext db) : IAdminTeacherStore
 {
     private const string Endpoint = "admin-clear-consent";
+    private const string ResetPinEndpoint = "admin-reset-pin";
 
     public Task<IReadOnlyList<AdminTeacherRow>> ListAsync(CancellationToken cancellationToken) =>
         RowsAsync(null, cancellationToken);
@@ -54,6 +62,32 @@ public sealed class AdminTeacherStore(AppDbContext db) : IAdminTeacherStore
             teacher.ConsentAt = null;
             teacher.GreetingAudioUrl = null;
             db.ProcessedRequests.Add(new ProcessedRequest { ClientRequestId = clientRequestId, Endpoint = Endpoint, CreatedAt = now });
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return (await RowsAsync(teacherId, cancellationToken)).Single();
+    }
+
+    public async Task<AdminTeacherRow?> ResetPinAsync(
+        Guid clientRequestId, Guid teacherId, string pinHash, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({$"teacher-pin:{teacherId}"}, 0))", cancellationToken);
+        if (await db.Teachers.SingleOrDefaultAsync(t => t.Id == teacherId, cancellationToken) is not { } teacher)
+        {
+            return null;
+        }
+
+        if (!await db.ProcessedRequests.AnyAsync(r => r.ClientRequestId == clientRequestId, cancellationToken))
+        {
+            teacher.PinHash = pinHash;
+            teacher.FailedPinAttempts = 0;
+            teacher.PinLockedUntil = null;
+            teacher.SessionVersion++;
+            db.ProcessedRequests.Add(
+                new ProcessedRequest { ClientRequestId = clientRequestId, Endpoint = ResetPinEndpoint, CreatedAt = now });
             await db.SaveChangesAsync(cancellationToken);
         }
 

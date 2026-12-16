@@ -1053,7 +1053,16 @@
       "yes": "Yes, clear it",
       "cancel": "Cancel",
       "cleared": "Cleared",
-      "failed": "Could not clear it. Try again."
+      "failed": "Could not clear it. Try again.",
+      "reset": "Reset PIN",
+      "resetFor": "Reset PIN for {{name}}",
+      "resetLead": "{{name}}'s old PIN stops working and she is signed out on every phone. Tell her the new PIN yourself: it isn't shown again.",
+      "newPin": "New PIN",
+      "repeatPin": "New PIN again",
+      "savePin": "Set the new PIN",
+      "pinSaved": "New PIN set",
+      "pinDiffers": "The two PINs are different. Type the same PIN in both boxes.",
+      "pinFailed": "Could not set the PIN. Try again."
     },
     "demo": {
       "title": "Demo",

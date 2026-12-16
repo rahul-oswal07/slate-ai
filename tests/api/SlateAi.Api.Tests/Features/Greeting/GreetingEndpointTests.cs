@@ -193,6 +193,9 @@ public sealed class GreetingEndpointTests
         public Task<TeacherLogin?> FindByPhoneAsync(string phone, CancellationToken cancellationToken) =>
             Task.FromResult<TeacherLogin?>(null);
 
+        public Task<int?> GetSessionVersionAsync(Guid teacherId, CancellationToken cancellationToken) =>
+            Task.FromResult<int?>(0);
+
         public Task<string?> GetPhoneAsync(Guid teacherId, CancellationToken cancellationToken) =>
             Task.FromResult<string?>(null);
 

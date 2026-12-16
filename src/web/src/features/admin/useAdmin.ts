@@ -265,6 +265,19 @@ export function useClearConsent() {
   })
 }
 
+/** Gives a teacher a new PIN and signs her out everywhere (T-149, D-132). */
+export function useResetPin() {
+  return useMutation({
+    mutationFn: ({ id, pin }: { id: string; pin: string }) =>
+      api<AdminTeacher>(`/api/admin/teachers/${encodeURIComponent(id)}/pin`, {
+        method: 'POST',
+        body: { clientRequestId: crypto.randomUUID(), pin },
+      }),
+    // React Query keeps a mutation's variables; don't keep her PIN in memory once the form has gone.
+    gcTime: 0,
+  })
+}
+
 /** `GET /api/admin/demo` (T-134): whether the demo teacher can act as a past school day on this server. */
 export interface AdminDemo {
   /** The demo is on on this server; without it there is nothing to switch. */
