@@ -190,4 +190,4 @@ The full list is in T-106 (`tasks/T-106-whatsapp-step-2-in-chat.md`): after "Sen
 - The "Send it here" quick-reply, which opens the 24-hour window.
 - The webhook (`GET` verify + `POST` with an `X-Hub-Signature-256` check).
 - The greeting as a voice note in the chat. The clip is already Ogg Opus, so no ffmpeg is needed.
-- A `STOP` reply sets `ParentStoppedAt`.
+- A `STOP` reply sets `ParentStoppedAt`; `START` clears it, unless a newer STOP came in (T-206).

@@ -16,6 +16,10 @@ public static class ChatOutcome
     public const string PictureSaved = "picture";
     public const string ReasonSaved = "reason";
     public const string StopSaved = "stop";
+    public const string StartSaved = "start";
+
+    /// <summary>START from a family that isn't sent anything: no consent, or it stopped again after that START.</summary>
+    public const string StartRefused = "start-refused";
     public const string UnknownToken = "unknown-token";
     public const string UnknownSender = "unknown-sender";
     public const string NotApproved = "not-approved";
@@ -45,7 +49,7 @@ public sealed class WhatsAppMediaCache
 /// Handles one family message from the webhook (T-106). Each event is handled once (by its wamid). "Send it here" sends
 /// today's message into the chat, only when it is approved at its current version (guardrail 3), consent is yes, the
 /// family hasn't stopped and the link hasn't expired; a picture tap or reason is saved as on the family page; STOP stops
-/// the family's messages. Only a tap from one of the family's saved numbers counts. Nothing is sent once the 24-hour
+/// the family's messages and START undoes it. Only a tap from one of the family's saved numbers counts. Nothing is sent once the 24-hour
 /// window has closed. Logs IDs and codes only: never a name, number or text.
 /// </summary>
 public sealed class ChatHandler(
@@ -76,7 +80,9 @@ public sealed class ChatHandler(
         }
         else
         {
-            outcome = wording.IsStop(inbound.Text) ? await StopAsync(inbound, eventId, cancellationToken) : ChatOutcome.Ignored;
+            outcome = wording.IsStop(inbound.Text) ? await StopAsync(inbound, eventId, cancellationToken)
+                : wording.IsStart(inbound.Text) ? await StartAsync(inbound, eventId, cancellationToken)
+                : ChatOutcome.Ignored;
         }
 
         logger.LogInformation("WhatsApp event {EventId}: {Outcome}", eventId, outcome);
@@ -198,19 +204,56 @@ public sealed class ChatHandler(
             return ChatOutcome.UnknownSender;
         }
 
-        var now = clock.GetUtcNow();
         foreach (var child in children)
         {
-            await store.SetStoppedAsync(child.Id, now, cancellationToken);
+            // The time they sent it, so a START that arrives late can't undo a newer STOP (T-206).
+            await store.SetStoppedAsync(child.Id, inbound.Timestamp, cancellationToken);
         }
 
-        var lines = children.Select(c => c.Language).Distinct().Select(l => wording.For(l)?.Stopped).OfType<string>().ToList();
+        await ReplyAsync(inbound, children, w => $"{w.Stopped}\n{w.StartHint}", eventId, cancellationToken);
+        return ChatOutcome.StopSaved;
+    }
+
+    /// <summary>
+    /// START (T-206, D-30): undoes the family's own stop for every child this number is saved for. Consent stays as the
+    /// school recorded it, so only children whose messages really come again are confirmed.
+    /// </summary>
+    private async Task<string> StartAsync(InboundMessage inbound, string eventId, CancellationToken cancellationToken)
+    {
+        var children = await store.FindByPhoneAsync("+" + inbound.From, cancellationToken);
+        if (children.Count == 0)
+        {
+            return ChatOutcome.UnknownSender;
+        }
+
+        List<ChatChild> started = [];
+        foreach (var child in children)
+        {
+            if (await store.RestartAsync(child.Id, inbound.Timestamp, cancellationToken) && child.Consent == "yes")
+            {
+                started.Add(child);
+            }
+        }
+
+        if (started.Count == 0)
+        {
+            return ChatOutcome.StartRefused;
+        }
+
+        await ReplyAsync(inbound, started, w => w.Started, eventId, cancellationToken);
+        return ChatOutcome.StartSaved;
+    }
+
+    /// <summary>One text with the line in each of the children's languages.</summary>
+    private async Task ReplyAsync(
+        InboundMessage inbound, IReadOnlyList<ChatChild> children, Func<ChatWords, string> line, string eventId,
+        CancellationToken cancellationToken)
+    {
+        var lines = children.Select(c => c.Language).Distinct().Select(wording.For).OfType<ChatWords>().Select(line).ToList();
         if (lines.Count > 0)
         {
             await SendAsync(inbound, [new ChatText(string.Join('\n', lines))], eventId, cancellationToken);
         }
-
-        return ChatOutcome.StopSaved;
     }
 
     /// <summary>The lesson behind the token, if the message came from one of the family's saved numbers.</summary>

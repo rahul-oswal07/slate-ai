@@ -46,7 +46,7 @@ public static class WhatsAppChatEndpoints
                 "message is handled once by its ID. \"Send it here\" on todays_lesson_chat_v1 sends the greeting and " +
                 "lesson voice notes, one text, the picture question with reply buttons and the reason list, only from an " +
                 "approved today's message and within 24 hours of the tap; a reply button or list tap is saved as on the " +
-                "family page; STOP stops the family's messages. Unknown tokens and numbers are ignored with 200. 404 while " +
+                "family page; STOP stops the family's messages and START undoes that stop (T-206). Unknown tokens and numbers are ignored with 200. 404 while " +
                 "WhatsApp:ChatLesson:Enabled is false.")
             .DisableAntiforgery();
         return app;

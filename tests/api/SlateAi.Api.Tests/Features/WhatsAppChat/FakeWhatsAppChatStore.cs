@@ -13,14 +13,15 @@ public sealed class FakeWhatsAppChatStore : IWhatsAppChatStore
 
     public Dictionary<Guid, (byte[] Bytes, string ContentType)> Clips { get; } = [];
 
-    /// <summary>Saved number → children, for STOP.</summary>
+    /// <summary>Saved number → children, for STOP and START.</summary>
     public Dictionary<string, List<ChatChild>> ByPhone { get; } = [];
 
     public Dictionary<string, (string? First, string? Second)> Pictures { get; } = [];
 
     public List<(Guid ChildId, string Category, Guid RequestId)> Reasons { get; } = [];
 
-    public List<Guid> Stopped { get; } = [];
+    /// <summary>Stopped children and when their family stopped.</summary>
+    public Dictionary<Guid, DateTimeOffset> StoppedAt { get; } = [];
 
     public Task<bool> TryRecordEventAsync(Guid eventId, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -71,13 +72,26 @@ public sealed class FakeWhatsAppChatStore : IWhatsAppChatStore
         return Task.CompletedTask;
     }
 
-    public Task SetStoppedAsync(Guid childId, DateTimeOffset now, CancellationToken cancellationToken)
+    public Task SetStoppedAsync(Guid childId, DateTimeOffset sentAt, CancellationToken cancellationToken)
     {
         lock (_gate)
         {
-            Stopped.Add(childId);
+            StoppedAt.TryAdd(childId, sentAt); // the first stop time is kept
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task<bool> RestartAsync(Guid childId, DateTimeOffset sentAt, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            if (StoppedAt.TryGetValue(childId, out var at) && at <= sentAt)
+            {
+                StoppedAt.Remove(childId);
+            }
+
+            return Task.FromResult(!StoppedAt.ContainsKey(childId));
+        }
     }
 }
