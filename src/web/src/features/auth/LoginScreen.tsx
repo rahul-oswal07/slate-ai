@@ -36,6 +36,7 @@ export function LoginScreen() {
   const [phone, setPhone] = useState('')
   const [pin, setPin] = useState('')
   const [error, setError] = useState<LoginError | null>(null)
+  const [forgot, setForgot] = useState(false)
 
   const signIn = useMutation({
     mutationFn: (body: { phone: string; pin: string }) =>
@@ -49,6 +50,9 @@ export function LoginScreen() {
     onError: (failure) => {
       setPin('')
       setError({ field: 'pin', message: messageFor(failure) })
+      if (failure instanceof ApiError && failure.status === 429) {
+        setForgot(true)
+      }
       pinRef.current?.focus()
     },
   })
@@ -175,6 +179,22 @@ export function LoginScreen() {
         >
           {signIn.isPending ? t('auth.submitting') : t('auth.submit')}
         </button>
+
+        {/* No SMS: only the school's admin can give her a new PIN (T-149, T-175). Says nothing about this phone. */}
+        <div className="text-center">
+          <button
+            type="button"
+            aria-expanded={forgot}
+            aria-controls="forgot-pin"
+            onClick={() => setForgot(!forgot)}
+            className="min-h-target w-full text-label text-primary-strong"
+          >
+            {t('auth.forgot.ask')}
+          </button>
+          <p id="forgot-pin" hidden={!forgot} className="rounded-card bg-panel p-3 text-left text-body">
+            {t('auth.forgot.answer')}
+          </p>
+        </div>
 
         {remembered && (
           <button

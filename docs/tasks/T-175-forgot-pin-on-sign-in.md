@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #353 |
 | Owner | R |
 | Screens | T9-sign-in |
@@ -25,3 +25,4 @@ A teacher who forgets her PIN has no way forward on the sign-in screen. Add **Fo
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 17 Dec 2026: built. "Forgot PIN?" under Sign in opens a line that says the school's admin gives a new PIN (`/admin/teachers`, T-149); it opens by itself after a lockout. The lockout already showed its time (T-47). Found on the way: only a phone with an account ever locked, so five wrong PINs told whether a number has one. A phone without one now locks the same way (`UnknownPhoneLocks`, in memory, so a restart forgets it). Not done: browser check, 360 px screenshots, axe. Translations are drafts for Monika.

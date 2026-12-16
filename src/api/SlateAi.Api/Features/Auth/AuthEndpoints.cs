@@ -81,6 +81,7 @@ public static class AuthEndpoints
     {
         services.AddScoped<IAuthStore, AuthStore>();
         services.AddScoped<IOwnPinStore, OwnPinStore>();
+        services.AddSingleton<UnknownPhoneLocks>();
         services.AddOptions<AdminOptions>().BindConfiguration(AdminOptions.Section);
         services.AddScoped<IAdminAccess, AdminAccess>();
         services.AddSingleton<IPasswordHasher<Teacher>, PasswordHasher<Teacher>>();
@@ -123,7 +124,8 @@ public static class AuthEndpoints
             .WithSummary("Sign in with phone and PIN")
             .WithDescription(
                 $"Sets the session cookie. Wrong phone and wrong PIN give the same 401. After {MaxPinAttempts} " +
-                $"wrong PINs the teacher is locked out for {PinLockout.TotalMinutes} minutes (429).");
+                $"wrong PINs the phone is locked out for {PinLockout.TotalMinutes} minutes (429 with lockedUntil), also one " +
+                "without an account, so the answer never says which phones have one (T-175).");
 
         app.MapPost("/api/auth/logout", SignOutAsync)
             .WithTags("Auth")
@@ -158,6 +160,7 @@ public static class AuthEndpoints
             IAuthStore store,
             IPasswordHasher<Teacher> hasher,
             IAdminAccess admin,
+            UnknownPhoneLocks unknownPhones,
             TimeProvider clock,
             CancellationToken cancellationToken)
     {
@@ -189,12 +192,12 @@ public static class AuthEndpoints
             != PasswordVerificationResult.Failed;
         if (teacher is null)
         {
-            return WrongPin();
+            return unknownPhones.CountTry(phone!, now) is { } until ? Locked(until) : WrongPin();
         }
 
         if (teacher.PinHash is null || !verified)
         {
-            return await CountWrongPinAsync(store, teacher, now, cancellationToken) is { } until ? Locked(until) : WrongPin();
+            return await CountWrongPinAsync(store, teacher, now, cancellationToken) is { } lockEnd ? Locked(lockEnd) : WrongPin();
         }
 
         if (teacher.FailedPinAttempts > 0 || teacher.PinLockedUntil is not null)

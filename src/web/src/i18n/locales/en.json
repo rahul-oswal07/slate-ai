@@ -59,7 +59,11 @@
       "offline": "No network. Connect to sign in.",
       "generic": "Something went wrong. Try again."
     },
-    "logout": "Log out"
+    "logout": "Log out",
+    "forgot": {
+      "ask": "Forgot PIN?",
+      "answer": "Ask your school’s admin for this app. They can give you a new PIN on the Teachers page. The app doesn’t send one by SMS."
+    }
   },
   "setup": {
     "welcome": {
