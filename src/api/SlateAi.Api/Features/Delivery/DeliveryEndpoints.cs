@@ -44,6 +44,7 @@ public static class DeliveryEndpoints
                 "has one result per number, and outcome, error and providerMessageId are number 1's. Works whatever Delivery:Channel is, so the Meta setup " +
                 "can be checked before switching it on. A repeated clientRequestId returns the first result without " +
                 "sending again. The response never contains the phone number, and the message ID is hashed. Admin only.");
+        app.MapDeliveryLogEndpoints();
         return app;
     }
 

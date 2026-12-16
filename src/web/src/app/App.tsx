@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useSearchParams } from 'react-router'
 import { AdminChildrenScreen } from '../features/admin/AdminChildrenScreen'
 import { CurriculumAdminScreen } from '../features/admin/CurriculumAdminScreen'
 import { CurriculumReviewScreen } from '../features/admin/CurriculumReviewScreen'
+import { AdminDeliveriesScreen } from '../features/admin/AdminDeliveriesScreen'
 import { AdminTeachersScreen } from '../features/admin/AdminTeachersScreen'
 import { AdminClassesScreen } from '../features/admin/AdminClassesScreen'
 import { AdminDemoScreen } from '../features/admin/AdminDemoScreen'
@@ -55,6 +56,7 @@ export function App() {
         <Route path="admin/classes" element={<AdminClassesScreen />} />
         <Route path="admin/children" element={<AdminChildrenScreen />} />
         <Route path="admin/teachers" element={<AdminTeachersScreen />} />
+        <Route path="admin/deliveries" element={<AdminDeliveriesScreen />} />
         <Route path="admin/demo" element={<AdminDemoScreen />} />
       </Route>
       <Route element={<AppShell />}>

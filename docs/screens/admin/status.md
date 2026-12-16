@@ -35,6 +35,8 @@ Spec: [`spec.md`](spec.md)
 - **Add teacher** (name, phone, first PIN, classes), **Edit** (name, phone) and **Switch off / on** on the teachers page. One switched off can't sign in and her sessions end; what she approved and recorded stays. The main teacher of a class can't be switched off until the class has another one, and an admin can't lock herself out (T-151).
 - The kn, te, ta and hi strings of the teachers page are drafts for Monika (T-133, T-149, T-151).
 - The kn, te, ta and hi strings of the Under the hood entry are drafts for Monika (T-142).
+- **Delivery log** (`/admin/deliveries`): the messages queued for families on a day, for one class or all, one row per family number: kind, masked number, sent / waiting / skipped / failed with the reason, tries and times, and counts at the top. **Retry** on a failed one sends the same message again, with consent, stop and expiry checked again. Below it, a WhatsApp test message (Meta's `hello_world`) to a family with a saved number (T-154).
+- The kn, te, ta and hi strings of the delivery log are drafts for Monika (T-154).
 - **Demo** (`/admin/demo`): one switch per server, off until switched on, that lets the demo teacher act as a past school day (T-134, D-120). It saves on change, shows when it last changed, and is disabled when the demo is off on this server. Its kn, te, ta and hi strings are drafts for Monika.
 - **Curriculum** (`/admin/curriculum`, T-146, T-147, D-125):
   - Upload a textbook PDF (≤ 100 MB, ≤ 600 pages) with its name, grade, subject, medium, book and part. Claude (A10) reads it in the background into a draft curriculum.

@@ -18,4 +18,12 @@ public sealed class PhoneMaskTests
     [InlineData("no phone")]
     public void Shows_nothing_when_there_are_fewer_than_4_digits(string? phone) =>
         Assert.Null(PhoneMask.Last4(phone));
+
+    [Theory]
+    [InlineData("+919876543644", "98•••••644")]
+    [InlineData("+447700900123", "44•••••••123")]
+    [InlineData("12345", null)]
+    [InlineData(null, null)]
+    public void The_middle_is_hidden_for_the_delivery_log_T154(string? phone, string? expected) =>
+        Assert.Equal(expected, PhoneMask.Middle(phone));
 }

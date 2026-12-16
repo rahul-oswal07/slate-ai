@@ -1,0 +1,127 @@
+import { QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { createQueryClient } from '../../app/queryClient'
+import { initI18n } from '../../i18n'
+import { AdminDeliveriesScreen } from './AdminDeliveriesScreen'
+import type { Delivery } from './useDeliveries'
+
+const i18n = initI18n()
+
+const delivery = (id: string, over: Partial<Delivery>): Delivery => ({
+  id, classId: 'k1', kind: 'evening', childId: id, rollNo: 4, firstName: 'Ravi', slot: 1, phone: '98•••••644', status: 'sent',
+  channel: 'whatsapp', error: null, attempts: 1, queuedAt: '2026-12-16T12:30:00Z', lastTriedAt: '2026-12-16T12:31:00Z',
+  sentAt: '2026-12-16T12:31:00Z', ...over,
+})
+
+const child = (id: string, firstName: string, phone: string | null) => ({
+  id, rollNo: 1, firstName, homeLanguage: 'kn', consent: 'yes', stopped: false, phone, phone2: null, languageChanged: false,
+})
+
+function stubApi(deliveries: Delivery[], { retryStatus = 204 } = {}) {
+  let rows = deliveries
+  const calls: { method: string; url: string; body: unknown }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof globalThis.fetch>(async (input, init) => {
+      const url = String(input)
+      calls.push({ method: init?.method ?? 'GET', url, body: init?.body ? JSON.parse(String(init.body)) : null })
+      if (url.endsWith('/retry')) {
+        if (retryStatus === 204) {
+          rows = rows.map((d) => (url.includes(d.id) ? { ...d, status: 'sent', error: null } : d))
+        }
+        return new Response(null, { status: retryStatus })
+      }
+      if (url === '/api/admin/whatsapp/test') {
+        return Response.json({ outcome: 'failed', error: 'graph-190', numbers: [{ slot: 1, outcome: 'failed', error: 'graph-190' }] })
+      }
+      if (url === '/api/admin/children') {
+        return Response.json({
+          classes: [{ id: 'k1', label: 'Shobha · Grade 3', name: '3A', demo: false, children: [child('c1', 'Meena', null), child('c4', 'Ravi', '+919876543644')] }],
+        })
+      }
+      return Response.json({ date: '2026-12-16', deliveries: rows })
+    }),
+  )
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <MemoryRouter>
+        <AdminDeliveriesScreen />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return { calls }
+}
+
+describe('AdminDeliveriesScreen (T-154)', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('en')
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows what became of each message, with the reason in words or the code of Meta', async () => {
+    stubApi([
+      delivery('d1', {}),
+      delivery('d2', { slot: 2, phone: null, status: 'skipped', error: 'no-recipient' }),
+      delivery('d3', { firstName: 'Meena', kind: 'catchUp', status: 'failed', error: 'graph-131026', attempts: 3 }),
+    ])
+
+    expect(await screen.findByText('1 sent · 0 waiting · 1 skipped · 1 failed')).toBeInTheDocument()
+    expect(screen.getByLabelText('Day')).toHaveValue('2026-12-16')
+    expect(screen.getByText('Skipped: no number saved')).toBeInTheDocument()
+    const failed = screen.getByText('4 · Meena · Catch-up').closest('li') as HTMLElement
+    expect(within(failed).getByText('Failed: graph-131026')).toBeInTheDocument()
+    expect(within(failed).getByText(/Queued 6:00.PM · tried 3 times, last 6:01.PM · by WhatsApp/)).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /^Retry/ })).toHaveLength(1)
+  })
+
+  it('Retry sends the failed message again and shows what became of it', async () => {
+    const user = userEvent.setup()
+    const { calls } = stubApi([delivery('d3', { status: 'failed', error: 'timeout' })])
+
+    await user.click(await screen.findByRole('button', { name: "Retry the message to Ravi's number 1" }))
+
+    expect(await screen.findByText('1 sent · 0 waiting · 0 skipped · 0 failed')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST')).toMatchObject({
+      url: '/api/admin/deliveries/d3/retry',
+      body: { clientRequestId: expect.any(String) },
+    })
+  })
+
+  it('a refused Retry says so', async () => {
+    const user = userEvent.setup()
+    stubApi([delivery('d3', { status: 'failed', error: 'timeout' })], { retryStatus: 409 })
+
+    await user.click(await screen.findByRole('button', { name: /^Retry/ }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not retry. It may have been sent already. Check the list.')
+  })
+
+  it('asks for the chosen day and class', async () => {
+    const user = userEvent.setup()
+    const { calls } = stubApi([])
+
+    expect(await screen.findByText('No messages were queued on this day.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-12-14' } })
+    await user.selectOptions(screen.getByLabelText('Class'), '3A · Shobha · Grade 3')
+
+    await waitFor(() => expect(calls.at(-1)?.url).toBe('/api/admin/deliveries?date=2026-12-14&classId=k1'))
+  })
+
+  it('sends a test message only to a family with a saved number and shows what WhatsApp said', async () => {
+    const user = userEvent.setup()
+    const { calls } = stubApi([])
+
+    const select = await screen.findByLabelText("Child's family")
+    await screen.findByRole('option', { name: 'Ravi · 3A · Shobha · Grade 3' })
+    expect(within(select).queryByRole('option', { name: /Meena/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send test message' })).toBeDisabled()
+    await user.selectOptions(select, 'c4')
+    await user.click(screen.getByRole('button', { name: 'Send test message' }))
+
+    expect(await screen.findByText('Number 1: Failed: graph-190')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST')).toMatchObject({ url: '/api/admin/whatsapp/test', body: { childId: 'c4' } })
+  })
+})

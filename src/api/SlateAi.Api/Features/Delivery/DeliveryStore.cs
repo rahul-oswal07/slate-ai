@@ -141,7 +141,9 @@ public sealed class DeliveryStore(AppDbContext db, ICurriculumProvider curricula
     public async Task<bool> TryClaimAsync(Guid id, int attempts, CancellationToken cancellationToken) =>
         await db.ParentDeliveries
             .Where(d => d.Id == id && d.Status == DeliveryStatus.Pending && d.Attempts == attempts)
-            .ExecuteUpdateAsync(s => s.SetProperty(d => d.Attempts, attempts + 1), cancellationToken) == 1;
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(d => d.Attempts, attempts + 1)
+                .SetProperty(d => d.LastTriedAt, DateTimeOffset.UtcNow), cancellationToken) == 1;
 
     public Task MarkAsync(DeliveryUpdate update, CancellationToken cancellationToken) =>
         db.ParentDeliveries

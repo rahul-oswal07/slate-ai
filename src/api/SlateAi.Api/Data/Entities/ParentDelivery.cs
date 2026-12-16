@@ -37,6 +37,9 @@ public sealed class ParentDelivery
     /// <summary>A short error code from the last failed attempt (e.g. "http-500", "graph-131026"); never message text.</summary>
     public string? LastError { get; set; }
 
+    /// <summary>When it was last tried (T-154): sent, refused, skipped or failed. Null until the first try.</summary>
+    public DateTimeOffset? LastTriedAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? SentAt { get; set; }
 }

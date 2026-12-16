@@ -926,7 +926,8 @@
       "demo": "Demo",
       "underTheHood": "Under the hood",
       "curriculum": "Curriculum",
-      "classes": "Classes"
+      "classes": "Classes",
+      "deliveries": "Delivery log"
     },
     "greetings": {
       "title": "Teacher greetings",
@@ -1010,7 +1011,8 @@
       "demo": "Switch on going back to a past day in the demo class, to make test data.",
       "underTheHood": "Every AI call in the demo since the last reset, on its own page.",
       "curriculum": "Turn a class's textbook into a curriculum with Claude, check it, and choose the classes that follow it.",
-      "classes": "Create a class, rename it and choose the teachers who can open it."
+      "classes": "Create a class, rename it and choose the teachers who can open it.",
+      "deliveries": "Every message to families on a day: sent, skipped or failed, and why."
     },
     "children": {
       "title": "Children and phone numbers",
@@ -1275,6 +1277,63 @@
         "nameTaken": "Another class of this grade and medium has that name. Use a different one.",
         "failed": "Could not save the class. Try again.",
         "delete": "Could not delete it. A class with children or past lessons can't be deleted."
+      }
+    },
+    "deliveries": {
+      "title": "Delivery log",
+      "intro": "One row for each message and family number queued on this day. Retry sends the same message again; nothing can be changed here.",
+      "day": "Day",
+      "allClasses": "All classes",
+      "none": "No messages were queued on this day.",
+      "count": {
+        "sent": "{{n}} sent",
+        "pending": "{{n}} waiting",
+        "skipped": "{{n}} skipped",
+        "failed": "{{n}} failed"
+      },
+      "status": {
+        "sent": "Sent",
+        "pending": "Waiting",
+        "skipped": "Skipped",
+        "failed": "Failed"
+      },
+      "kind": {
+        "evening": "Evening message",
+        "todays": "Today's message",
+        "catchUp": "Catch-up",
+        "weeklyStar": "Weekly star"
+      },
+      "channel": {
+        "demo": "Demo (no phone)",
+        "whatsapp": "by WhatsApp"
+      },
+      "reason": {
+        "no-recipient": "no number saved",
+        "no-values": "the lesson can't be named in this language",
+        "no-template": "no approved WhatsApp template for this language",
+        "wording-version": "the WhatsApp template has older wording",
+        "no-consent": "no consent",
+        "stopped": "the family stopped messages",
+        "expired": "the link had expired",
+        "demo": "demo mode sends nothing to phones",
+        "not-configured": "WhatsApp is not set up on this server",
+        "timeout": "WhatsApp did not answer in time",
+        "network": "WhatsApp could not be reached"
+      },
+      "queued": "Queued {{time}}",
+      "tried_one": "tried once, {{time}}",
+      "tried_other": "tried {{count}} times, last {{time}}",
+      "retry": "Retry",
+      "retryFor": "Retry the message to {{name}}'s number {{slot}}",
+      "retryFailed": "Could not retry. It may have been sent already. Check the list.",
+      "test": {
+        "title": "WhatsApp test message",
+        "hint": "Sends WhatsApp's own \"Hello World\" message to a family's saved numbers, to check the setup. It carries no school information.",
+        "child": "Child's family",
+        "choose": "Choose a child",
+        "send": "Send test message",
+        "noNumbers": "No family has a saved number yet.",
+        "failed": "Could not send the test message. Try again."
       }
     }
   },
