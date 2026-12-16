@@ -342,6 +342,88 @@ public sealed class WhatsAppWebhookEndpointTests
         Assert.Single(_http.Requests);
     }
 
+    // T-207: a family writes something nobody reads.
+
+    [Fact]
+    public async Task A_question_gets_one_fixed_reply_a_day_in_their_language_and_is_not_kept()
+    {
+        const string question = "Will Ravikumar's exam be on Monday?";
+        await using var factory = Create(enabled: false);
+        using var client = factory.CreateClient();
+
+        await PostAsync(client, Event(Text("wamid.1", question)));
+        await PostAsync(client, Event(Text("wamid.2", "Hello?")));
+
+        var sent = Assert.Single(_http.Requests);
+        var body = JsonDocument.Parse(sent.Body).RootElement.GetProperty("text").GetProperty("body").GetString()!;
+        Assert.StartsWith("ఈ నంబర్‌లో సందేశాలను చదవడం", body);
+        Assert.Contains("STOP", body);
+        Assert.DoesNotContain(_logs.Lines, l => l.Contains("exam") || l.Contains(ChildName) || l.Contains("9812345678"));
+
+        // STOP still stops, with its own reply.
+        await PostAsync(client, Event(Text("wamid.3", "STOP")));
+        Assert.Equal([Child], _store.StoppedAt.Keys);
+        Assert.Equal(2, _http.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData("audio", true)]
+    [InlineData("image", true)]
+    [InlineData("reaction", false)]
+    [InlineData("unsupported", false)]
+    public async Task A_voice_note_or_photo_gets_it_too_but_not_a_reaction(string type, bool replied)
+    {
+        await using var factory = Create(enabled: false);
+        using var client = factory.CreateClient();
+
+        await PostAsync(client, Event(new { from = From, id = "wamid.1", timestamp = Seconds(null), type }));
+
+        Assert.Equal(replied ? 1 : 0, _http.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData("stopped")]
+    [InlineData("no-consent")]
+    [InlineData("unknown")]
+    [InlineData("late")]
+    public async Task Nobody_who_should_get_nothing_gets_the_reply(string rule)
+    {
+        if (rule == "stopped")
+        {
+            _store.StoppedAt[Child] = Now.AddDays(-1);
+        }
+        else if (rule == "no-consent")
+        {
+            _store.ByPhone[Phone] = [new ChatChild(Child, "te", "no")];
+        }
+        else if (rule == "unknown")
+        {
+            _store.ByPhone.Clear();
+        }
+
+        await using var factory = Create(enabled: false);
+        using var client = factory.CreateClient();
+
+        await PostAsync(client, Event(Text("wamid.1", "Hello?", at: rule == "late" ? Now.AddDays(-2) : null)));
+
+        Assert.Empty(_http.Requests);
+    }
+
+    [Fact]
+    public async Task Both_parents_and_siblings_count_as_one_family()
+    {
+        var sister = Guid.NewGuid();
+        _store.ByPhone[Phone] = [new ChatChild(Child, "te", "yes"), new ChatChild(sister, "te", "yes")];
+        _store.ByPhone["+919812345679"] = [new ChatChild(sister, "te", "yes"), new ChatChild(Child, "te", "yes")];
+        await using var factory = Create(enabled: false);
+        using var client = factory.CreateClient();
+
+        await PostAsync(client, Event(Text("wamid.1", "Hello?")));
+        await PostAsync(client, Event(new { from = "919812345679", id = "wamid.2", timestamp = Seconds(null), type = "text", text = new { body = "Hello?" } }));
+
+        Assert.Single(_http.Requests);
+    }
+
     // T-200: what became of the messages we sent. The chat lesson is off in these, as it is everywhere today.
 
     [Fact]
