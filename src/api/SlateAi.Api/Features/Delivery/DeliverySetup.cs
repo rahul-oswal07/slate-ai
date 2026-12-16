@@ -15,6 +15,7 @@ public static class DeliverySetup
             .ValidateOnStart();
         services.Configure<WhatsAppOptions>(configuration.GetSection(WhatsAppOptions.Section));
         services.AddHttpClient<WhatsAppClient>(http => http.Timeout = TimeSpan.FromSeconds(20));
+        services.AddSingleton<TemplateStatusCache>();
         services.AddScoped<WhatsAppChannel>();
         services.AddSingleton<DemoChannel>();
         services.AddScoped<IParentChannel>(sp =>

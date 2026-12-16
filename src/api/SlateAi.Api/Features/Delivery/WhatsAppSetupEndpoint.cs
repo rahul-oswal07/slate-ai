@@ -30,7 +30,8 @@ public static class WhatsAppSetupEndpoint
             .WithDescription(
                 "The channel, which secrets are set (never their values), whether the lesson goes into the chat, each " +
                 "template with the languages it is sent in, and when the webhook last brought something. It asks Meta " +
-                "nothing, so a token that is set can still be refused: the test send shows that. Admin only (D-131).");
+                "nothing, so a token that is set can still be refused: the test send and /api/admin/whatsapp/templates show that. " +
+                "Admin only (D-131).");
         return app;
     }
 

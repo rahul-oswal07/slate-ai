@@ -37,7 +37,7 @@ public sealed class WhatsAppTests
             ? responses
             : [() => StubHttpHandler.Json("""{"messaging_product":"whatsapp","messages":[{"id":"wamid.ABC"}]}""")]);
         var options = Options.Create(settings ?? Settings());
-        var client = new WhatsAppClient(new HttpClient(http), options, NullLogger<WhatsAppClient>.Instance);
+        var client = new WhatsAppClient(new HttpClient(http), options, NullLogger<WhatsAppClient>.Instance, TimeProvider.System);
         return (new WhatsAppChannel(client, options, new FixedClock(new(2026, 12, 17, 13, 0, 0, TimeSpan.Zero))), http);
     }
 

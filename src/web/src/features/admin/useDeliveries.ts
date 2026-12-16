@@ -97,3 +97,31 @@ export function useWhatsAppSetup() {
     retry: false,
   })
 }
+
+/** Whether Meta has approved a template in one language, and whether the app sends it (T-205). */
+export interface TemplateLanguage {
+  language: string
+  /** Meta's word in lower case; "missing" when Meta has no such template in this language. */
+  status: string
+  sent: boolean
+  /** Sent but not approved, or approved but not sent. */
+  problem: 'notApproved' | 'unused' | null
+}
+
+export interface TemplateStatuses {
+  /** Anything but "ok" says why there is no list. */
+  state: 'ok' | 'notSet' | 'refused' | 'unreachable'
+  checkedAt: string
+  templates: { kind: WhatsAppSetup['templates'][number]['kind']; name: string; languages: TemplateLanguage[] }[]
+  /** Approved templates the app never uses. */
+  others: string[]
+}
+
+/** Asks Meta through the server, which keeps the answer for five minutes. */
+export function useTemplateStatuses() {
+  return useQuery({
+    queryKey: ['admin', 'whatsapp-templates'],
+    queryFn: () => api<TemplateStatuses>('/api/admin/whatsapp/templates'),
+    retry: false,
+  })
+}

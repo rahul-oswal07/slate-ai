@@ -1432,7 +1432,27 @@
         "noReply": "No tap or reply from a family has come in yet.",
         "templates": "Languages each message is sent in",
         "chatTemplate": "Today's lesson inside the chat",
-        "notSent": "Not sent by WhatsApp yet"
+        "notSent": "Not sent by WhatsApp yet",
+        "others": "Approved at WhatsApp but unknown to the app: {{names}}",
+        "meta": {
+          "asking": "Asking WhatsApp which are approved…",
+          "ok": "Approval checked with WhatsApp at {{time}}.",
+          "notSet": "To see which WhatsApp has approved, this server needs the access token and the business account ID.",
+          "refused": "WhatsApp refused to show the templates. The access token may have expired, or may not read this account.",
+          "unreachable": "Can't reach WhatsApp to check which are approved. Try again in a minute."
+        },
+        "status": {
+          "approved": "approved",
+          "pending": "in review",
+          "rejected": "rejected",
+          "paused": "paused",
+          "disabled": "switched off by WhatsApp",
+          "missing": "not at WhatsApp"
+        },
+        "problem": {
+          "notApproved": "The app sends it, so these messages fail.",
+          "unused": "The app doesn't send it."
+        }
       },
       "delivered": "Delivered {{time}}",
       "cost": {
