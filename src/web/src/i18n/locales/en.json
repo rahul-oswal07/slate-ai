@@ -531,7 +531,12 @@
       },
       "readWords": "Read the words",
       "greetingLine": "Teacher (own voice): “Namaskara, I am {{teacher}} teacher.”",
-      "keyWords": "Kannada words"
+      "keyWords": "Kannada words",
+      "position": "How far it has played",
+      "positionOf": "{{elapsed}} of {{total}}",
+      "back10": "Back 10 s",
+      "restart": "From the start",
+      "dropped": "Network dropped. The part you heard is saved. It will continue from there when the network is back."
     },
     "sticks": {
       "hundreds_one": "{{count}} bundle of a hundred",

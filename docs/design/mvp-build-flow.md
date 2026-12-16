@@ -57,7 +57,7 @@ Status: ✅ built · 🔨 in progress · ⬜ to build. "Card" links give the det
 | States | D-68 pattern: saved data or placeholders while loading; "No network. Showing what was saved at {time}…"; error = what happened, what's safe, what to do; 409 = show the latest | Bespoke states per screen |
 | Accessibility | 48 px targets, existing contrast tokens, labelled buttons, Esc closes dialogs, axe with no serious or critical issues (already in Playwright) | Full review checklist (focus management everywhere, live regions on every change): T-30 if time permits |
 | Strings | Keys in all four locale files; **English filled**; kn/te/ta from the cards or a placeholder until the native review | Blocking a build on translations |
-| Audio | Catch-up = whole script through TTS with **no names** (D-50), greeting + disclosure in front. Evening message = greeting audio + written text | Stitched evening audio from clips, auto-play prompts, resume after a drop, back 10 s |
+| Audio | Catch-up = whole script through TTS with **no names** (D-50), greeting + disclosure in front. Evening message = greeting audio + written text | Stitched evening audio from clips, auto-play prompts (resume after a drop and back 10 s were built later, T-177) |
 | Data model | One greeting per teacher; `Child` consent (Yes / No / No phone) **from the seed**, with the send filter (409 unless Yes, not stopped) | `TeacherGreeting` per language, consent version and audit fields, editing screens |
 | Picture check | Shuffled positions + stored correct index; distractors from seed data | Generated distractor rules |
 
