@@ -204,6 +204,92 @@ public sealed class AdminTeacherEndpointTests
     public void The_request_never_prints_its_pin() =>
         Assert.DoesNotContain("4815", new ResetPinRequest(Guid.Empty, "4815").ToString());
 
+    [Fact]
+    public async Task Adding_a_teacher_saves_her_normalised_phone_and_a_hash_of_her_pin_once()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+        var request = new { clientRequestId = Guid.NewGuid(), name = " Asha ", phone = "+91 98450 12345", pin = "4815", classIds = Array.Empty<Guid>() };
+
+        var first = await client.PostAsJsonAsync(Url, request, Ct);
+        await client.PostAsJsonAsync(Url, request, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.DoesNotContain("4815", await first.Content.ReadAsStringAsync(Ct));
+        var asha = Assert.Single(_store.Rows, r => r.Name == "Asha");
+        Assert.Equal((request.clientRequestId, "9845012345"), (asha.Id, asha.Phone));
+        Assert.Equal(
+            PasswordVerificationResult.Success,
+            new PasswordHasher<Teacher>().VerifyHashedPassword(null!, _store.PinHash!, "4815"));
+    }
+
+    [Theory]
+    [InlineData("", "9845012345", "4815", "name")]
+    [InlineData("Asha", "98450", "4815", "phone")]
+    [InlineData("Asha", "9845012345", "48", "pin")]
+    public async Task A_new_teacher_with_a_bad_value_is_400_with_the_field(string name, string phone, string pin, string field)
+    {
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+
+        var response = await client.PostAsJsonAsync(
+            Url, new { clientRequestId = Guid.NewGuid(), name, phone, pin, classIds = Array.Empty<Guid>() }, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains($"\"{field}\"", await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(2, _store.Rows.Count);
+    }
+
+    [Fact]
+    public async Task A_phone_another_teacher_signs_in_with_is_refused_when_adding_and_when_editing()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+        await client.PutAsJsonAsync($"{Url}/{Shobha}", new EditTeacherRequest(Guid.NewGuid(), "Shobha K", "9000000000"), Ct);
+
+        var added = await client.PostAsJsonAsync(Url, new NewTeacherRequest(Guid.NewGuid(), "Asha", "90000 00000", "4815", []), Ct);
+        var edited = await client.PutAsJsonAsync($"{Url}/{Monika}", new EditTeacherRequest(Guid.NewGuid(), "Monika", "9000000000"), Ct);
+
+        Assert.Equal("Shobha K", _store.Rows.Single(r => r.Id == Shobha).Name);
+        Assert.Equal(HttpStatusCode.Conflict, added.StatusCode);
+        Assert.Equal("phone-taken", (await added.Content.ReadFromJsonAsync<TeacherRefused>(Ct))!.Reason);
+        Assert.Equal(HttpStatusCode.Conflict, edited.StatusCode);
+    }
+
+    [Fact]
+    public async Task Switching_off_a_classs_main_teacher_is_refused_with_the_class_and_another_teacher_can_be_switched_off_and_on()
+    {
+        _store.MainOf[Shobha] = ["3A"];
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+
+        var main = await client.PostAsJsonAsync($"{Url}/{Shobha}/switch", new SwitchTeacherRequest(Guid.NewGuid(), true), Ct);
+        var off = await client.PostAsJsonAsync($"{Url}/{Monika}/switch", new SwitchTeacherRequest(Guid.NewGuid(), true), Ct);
+        var on = await client.PostAsJsonAsync($"{Url}/{Monika}/switch", new SwitchTeacherRequest(Guid.NewGuid(), false), Ct);
+
+        var refused = (await main.Content.ReadFromJsonAsync<TeacherRefused>(Ct))!;
+        Assert.Equal(HttpStatusCode.Conflict, main.StatusCode);
+        Assert.Equal("main-teacher", refused.Reason);
+        Assert.Equal(["3A"], refused.Classes);
+        Assert.NotNull((await off.Content.ReadFromJsonAsync<AdminTeacher>(Ct))!.SwitchedOffAt);
+        Assert.Null((await on.Content.ReadFromJsonAsync<AdminTeacher>(Ct))!.SwitchedOffAt);
+    }
+
+    [Fact]
+    public async Task An_admin_cannot_lock_herself_out_of_the_page()
+    {
+        await using var factory = Create();
+        using var admin = factory.CreateTeacherClient([], Monika);
+        admin.DefaultRequestHeaders.Add(TestAuth.AdminHeader, "true");
+
+        var off = await admin.PostAsJsonAsync($"{Url}/{Monika}/switch", new SwitchTeacherRequest(Guid.NewGuid(), true), Ct);
+        var phone = await admin.PutAsJsonAsync($"{Url}/{Monika}", new EditTeacherRequest(Guid.NewGuid(), "Monika", "9845012345"), Ct);
+
+        Assert.Equal("self", (await off.Content.ReadFromJsonAsync<TeacherRefused>(Ct))!.Reason);
+        Assert.Equal("self", (await phone.Content.ReadFromJsonAsync<TeacherRefused>(Ct))!.Reason);
+        Assert.Null(_store.Rows.Single(r => r.Id == Monika).SwitchedOffAt);
+    }
+
     private ApiFactory Create(string environment = "Testing") =>
         FakeApi.Create(
             services =>
@@ -221,6 +307,50 @@ public sealed class AdminTeacherEndpointTests
 
         /// <summary>How many times a clear was applied (not replayed).</summary>
         public int Clears { get; private set; }
+
+        /// <summary>The classes each teacher is main teacher of.</summary>
+        public Dictionary<Guid, string[]> MainOf { get; } = [];
+
+        public Task<TeacherSaveResult> CreateAsync(
+            Guid id, string name, string phone, string pinHash, IReadOnlyList<Guid> classIds, CancellationToken cancellationToken)
+        {
+            if (Rows.All(r => r.Id != id))
+            {
+                if (Rows.Any(r => r.Phone == phone))
+                {
+                    return Task.FromResult(new TeacherSaveResult(TeacherSave.PhoneTaken));
+                }
+
+                PinHash = pinHash;
+                Rows.Add(new AdminTeacherRow(id, name, null, null, null, null, phone));
+            }
+
+            return Task.FromResult(new TeacherSaveResult(TeacherSave.Saved, Rows.Single(r => r.Id == id)));
+        }
+
+        public Task<TeacherSaveResult> EditAsync(
+            Guid clientRequestId, Guid teacherId, string name, string phone, DateTimeOffset now, CancellationToken cancellationToken) =>
+            Task.FromResult(Rows.Any(r => r.Phone == phone && r.Id != teacherId)
+                ? new TeacherSaveResult(TeacherSave.PhoneTaken)
+                : Change(teacherId, row => row with { Name = name, Phone = phone }));
+
+        public Task<TeacherSaveResult> SwitchAsync(
+            Guid clientRequestId, Guid teacherId, bool off, DateTimeOffset now, CancellationToken cancellationToken) =>
+            Task.FromResult(off && MainOf.TryGetValue(teacherId, out var classes)
+                ? new TeacherSaveResult(TeacherSave.MainTeacher, MainOf: classes)
+                : Change(teacherId, row => row with { SwitchedOffAt = off ? now : null }));
+
+        private TeacherSaveResult Change(Guid teacherId, Func<AdminTeacherRow, AdminTeacherRow> change)
+        {
+            var index = Rows.FindIndex(r => r.Id == teacherId);
+            if (index < 0)
+            {
+                return new TeacherSaveResult(TeacherSave.NotFound);
+            }
+
+            Rows[index] = change(Rows[index]);
+            return new TeacherSaveResult(TeacherSave.Saved, Rows[index]);
+        }
 
         /// <summary>How many PIN resets were applied (not replayed), and the last hash saved.</summary>
         public int Resets { get; private set; }

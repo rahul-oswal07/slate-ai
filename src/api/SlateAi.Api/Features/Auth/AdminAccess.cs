@@ -18,6 +18,9 @@ public sealed class AdminOptions
 public interface IAdminAccess
 {
     Task<bool> IsAdminAsync(ClaimsPrincipal user, CancellationToken cancellationToken);
+
+    /// <summary>Whether a normalised phone is listed in <c>Admin:Phones</c>.</summary>
+    bool IsListed(string phone);
 }
 
 public sealed class AdminAccess(IAuthStore store, IOptions<AdminOptions> options) : IAdminAccess
@@ -26,6 +29,8 @@ public sealed class AdminAccess(IAuthStore store, IOptions<AdminOptions> options
         .Select(PhoneNumber.Normalise)
         .OfType<string>()
         .ToHashSet(StringComparer.Ordinal);
+
+    public bool IsListed(string phone) => phones.Contains(phone);
 
     public async Task<bool> IsAdminAsync(ClaimsPrincipal user, CancellationToken cancellationToken)
     {

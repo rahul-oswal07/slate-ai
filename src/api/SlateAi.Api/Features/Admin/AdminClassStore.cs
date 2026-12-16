@@ -43,7 +43,7 @@ public interface IAdminClassStore
     /// <summary>Every class, by grade and name, its main teacher first.</summary>
     Task<IReadOnlyList<AdminClass>> ListAsync(CancellationToken cancellationToken);
 
-    /// <summary>Every teacher who can be given a class, by name.</summary>
+    /// <summary>Every teacher who can be given a class, by name: not one switched off (T-151).</summary>
     Task<IReadOnlyList<AdminTeacherChoice>> ListTeachersAsync(CancellationToken cancellationToken);
 
     /// <summary>Creates the class with <paramref name="id"/>; a class that already has it is a replay and is left as it is.</summary>
@@ -80,6 +80,7 @@ public sealed class AdminClassStore(AppDbContext db) : IAdminClassStore
         var teachers = (await (
                     from m in db.ClassTeachers.AsNoTracking()
                     join t in db.Teachers on m.TeacherId equals t.Id
+                    where t.SwitchedOffAt == null
                     select new { m.ClassId, t.Id, t.DisplayName })
                 .ToListAsync(cancellationToken))
             .ToLookup(t => t.ClassId);
@@ -101,6 +102,7 @@ public sealed class AdminClassStore(AppDbContext db) : IAdminClassStore
 
     public async Task<IReadOnlyList<AdminTeacherChoice>> ListTeachersAsync(CancellationToken cancellationToken) =>
         await db.Teachers.AsNoTracking()
+            .Where(t => t.SwitchedOffAt == null)
             .OrderBy(t => t.DisplayName)
             .Select(t => new AdminTeacherChoice(t.Id, t.DisplayName))
             .ToListAsync(cancellationToken);
@@ -150,7 +152,10 @@ public sealed class AdminClassStore(AppDbContext db) : IAdminClassStore
         cls.Name = edit.Name;
         cls.Medium = edit.Medium;
         cls.TeacherId = edit.MainTeacherId;
-        var current = await db.ClassTeachers.Where(m => m.ClassId == id).ToListAsync(cancellationToken);
+        // One switched off (T-151) isn't on the page, so leaving her out of the list doesn't take her off the class.
+        var current = await db.ClassTeachers
+            .Where(m => m.ClassId == id && db.Teachers.Any(t => t.Id == m.TeacherId && t.SwitchedOffAt == null))
+            .ToListAsync(cancellationToken);
         db.ClassTeachers.RemoveRange(current.Where(m => !edit.TeacherIds.Contains(m.TeacherId)));
         db.ClassTeachers.AddRange(edit.TeacherIds.Distinct().Except(current.Select(m => m.TeacherId))
             .Select(t => new ClassTeacher { ClassId = id, TeacherId = t }));
@@ -202,7 +207,7 @@ public sealed class AdminClassStore(AppDbContext db) : IAdminClassStore
         }
 
         var ids = edit.TeacherIds.Distinct().ToList();
-        return await db.Teachers.CountAsync(t => ids.Contains(t.Id), cancellationToken) == ids.Count
+        return await db.Teachers.CountAsync(t => ids.Contains(t.Id) && t.SwitchedOffAt == null, cancellationToken) == ids.Count
             ? null
             : ClassSave.UnknownTeacher;
     }

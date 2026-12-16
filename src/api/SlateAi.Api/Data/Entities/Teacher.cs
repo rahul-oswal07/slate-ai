@@ -25,4 +25,12 @@ public sealed class Teacher
     /// version it was signed in with; another one is refused.
     /// </summary>
     public int SessionVersion { get; set; }
+
+    /// <summary>
+    /// When an admin switched her off (T-151), or null: she can't sign in, and what she approved and recorded stays.
+    /// </summary>
+    public DateTimeOffset? SwitchedOffAt { get; set; }
+
+    /// <summary>When an admin last changed her name or phone (T-151); from then on the demo seed leaves her name alone.</summary>
+    public DateTimeOffset? EditedAt { get; set; }
 }

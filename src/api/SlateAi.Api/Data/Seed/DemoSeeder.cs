@@ -43,7 +43,10 @@ public sealed class DemoSeeder(
             added++;
         }
 
-        teacher.DisplayName = seed.Teacher.DisplayName;
+        if (teacher.EditedAt is null)
+        {
+            teacher.DisplayName = seed.Teacher.DisplayName;
+        }
 
         SetLogin(teacher, seed.Teacher.Phone, demo.Value.TeacherPin, "Demo:TeacherPin");
 
@@ -59,7 +62,10 @@ public sealed class DemoSeeder(
                 added++;
             }
 
-            coTeacher.DisplayName = co.DisplayName;
+            if (coTeacher.EditedAt is null)
+            {
+                coTeacher.DisplayName = co.DisplayName;
+            }
 
             SetLogin(coTeacher, co.Phone, demo.Value.CoTeacherPin, "Demo:CoTeacherPin");
             coTeacherIds.Add(co.Id);

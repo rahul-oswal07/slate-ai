@@ -13,20 +13,20 @@ public sealed record TeacherSession(int Version, IReadOnlyList<Guid> ClassIds);
 /// <summary>Database side of sign-in, kept behind an interface so endpoint tests can use a fake.</summary>
 public interface IAuthStore
 {
-    /// <summary>The teacher with this normalised phone number, or null.</summary>
+    /// <summary>The teacher with this normalised phone number, or null; null too for one switched off (T-151).</summary>
     Task<TeacherLogin?> FindByPhoneAsync(string phone, CancellationToken cancellationToken);
 
     /// <summary>The teacher's phone as stored, or null if they no longer exist; for the admin check (D-131).</summary>
     Task<string?> GetPhoneAsync(Guid teacherId, CancellationToken cancellationToken);
 
-    /// <summary>What her sessions must match now (D-132), or null if they no longer exist. Read on every request.</summary>
+    /// <summary>What her sessions must match now (D-132), or null if she no longer exists or is switched off (T-151). Read on every request.</summary>
     Task<TeacherSession?> GetSessionAsync(Guid teacherId, CancellationToken cancellationToken);
 
     /// <summary>Stores the failed-attempt count and, once the limit is reached, the lock end.</summary>
     Task SetPinFailuresAsync(
         Guid teacherId, int failedAttempts, DateTimeOffset? lockedUntil, CancellationToken cancellationToken);
 
-    /// <summary>The signed-in teacher, or null if they no longer exist.</summary>
+    /// <summary>The signed-in teacher, or null if she no longer exists or is switched off (T-151).</summary>
     Task<MeResponse?> GetMeAsync(Guid teacherId, CancellationToken cancellationToken);
 
     /// <summary>Records the first-run welcome as done (sets <c>ConsentAt</c> if it is still empty).</summary>
@@ -37,7 +37,7 @@ public sealed class AuthStore(AppDbContext db) : IAuthStore
 {
     public Task<TeacherLogin?> FindByPhoneAsync(string phone, CancellationToken cancellationToken) =>
         db.Teachers
-            .Where(t => t.Phone == phone)
+            .Where(t => t.Phone == phone && t.SwitchedOffAt == null)
             .Select(t => new TeacherLogin(t.Id, t.PinHash, t.FailedPinAttempts, t.PinLockedUntil, t.SessionVersion))
             .SingleOrDefaultAsync(cancellationToken);
 
@@ -50,7 +50,7 @@ public sealed class AuthStore(AppDbContext db) : IAuthStore
     public async Task<TeacherSession?> GetSessionAsync(Guid teacherId, CancellationToken cancellationToken)
     {
         var row = await db.Teachers.AsNoTracking()
-            .Where(t => t.Id == teacherId)
+            .Where(t => t.Id == teacherId && t.SwitchedOffAt == null)
             .Select(t => new
             {
                 t.SessionVersion,
@@ -72,7 +72,7 @@ public sealed class AuthStore(AppDbContext db) : IAuthStore
     public async Task<MeResponse?> GetMeAsync(Guid teacherId, CancellationToken cancellationToken)
     {
         var teacher = await db.Teachers
-            .Where(t => t.Id == teacherId)
+            .Where(t => t.Id == teacherId && t.SwitchedOffAt == null)
             .Select(t => new { t.Id, t.DisplayName, t.ConsentAt, t.Phone })
             .SingleOrDefaultAsync(cancellationToken);
         if (teacher is null)

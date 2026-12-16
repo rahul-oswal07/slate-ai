@@ -238,6 +238,17 @@ export interface AdminTeacher {
   /** Her voice consent, the first-run gate; null: at her next visit she sees the Welcome and records her greeting. */
   consentAt: string | null
   greetingSeconds: number | null
+  /** The 10-digit number she signs in with. */
+  phone?: string | null
+  /** When an admin switched her off (T-151); null: she can sign in. */
+  switchedOffAt?: string | null
+}
+
+/** Why the server refused a change to a teacher (409, T-151). */
+export interface TeacherRefused {
+  reason: 'phone-taken' | 'main-teacher' | 'self'
+  /** With `main-teacher`: the classes that need another main teacher first. */
+  classes?: string[] | null
 }
 
 /** Every teacher with her voice consent and greeting (T-133). */
@@ -262,6 +273,62 @@ export function useClearConsent() {
       queryClient.setQueryData<AdminTeacher[]>(['admin', 'teachers'], (data) =>
         data?.map((existing) => (existing.id === teacher.id ? teacher : existing)),
       ),
+  })
+}
+
+/** Adds a teacher (`id` null) or saves her name and phone (T-151). A retry of the same form keeps its `requestId`. */
+export function useSaveTeacher() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      id,
+      requestId,
+      name,
+      phone,
+      pin,
+      classIds,
+    }: {
+      id: string | null
+      requestId: string
+      name: string
+      phone: string
+      pin: string
+      classIds: string[]
+    }) =>
+      id === null
+        ? api<AdminTeacher>('/api/admin/teachers', {
+            method: 'POST',
+            body: { clientRequestId: requestId, name, phone, pin, classIds },
+          })
+        : api<AdminTeacher>(`/api/admin/teachers/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            body: { clientRequestId: requestId, name, phone },
+          }),
+    // Its variables can hold her first PIN.
+    gcTime: 0,
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin', 'teachers'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'classes'] }),
+      ]),
+  })
+}
+
+/** Switches a teacher off, or on again (T-151); the card updates in place. */
+export function useSwitchTeacher() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, off }: { id: string; off: boolean }) =>
+      api<AdminTeacher>(`/api/admin/teachers/${encodeURIComponent(id)}/switch`, {
+        method: 'POST',
+        body: { clientRequestId: crypto.randomUUID(), off },
+      }),
+    onSuccess: (teacher) => {
+      queryClient.setQueryData<AdminTeacher[]>(['admin', 'teachers'], (data) =>
+        data?.map((existing) => (existing.id === teacher.id ? teacher : existing)),
+      )
+      return queryClient.invalidateQueries({ queryKey: ['admin', 'classes'] })
+    },
   })
 }
 
