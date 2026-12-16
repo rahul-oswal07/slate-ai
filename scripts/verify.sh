@@ -7,6 +7,9 @@ cd "$(dirname "$0")/.."
 echo "==> docs: task and decision numbers, links"
 ./scripts/check-docs.sh
 
+echo "==> scripts: node tests"
+node --test scripts/lib/*.test.mjs
+
 if [ -f SlateAi.sln ]; then
   echo "==> dotnet build"
   dotnet build SlateAi.sln --nologo -warnaserror

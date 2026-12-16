@@ -1,8 +1,8 @@
 namespace SlateAi.Api.Data.Entities;
 
 /// <summary>
-/// An eval case for A1 (T-102): what A1 matched for her note and what she confirmed, saved once per confirmation of a
-/// matched note. Only curriculum IDs, A1's confidence and A1's name-scrubbed summary and examples (copied from the
+/// An eval case for A1 (T-102): what A1 matched for her note and what she confirmed, one per matched note. A "Change"
+/// after confirming updates her choice in it (T-190). Only curriculum IDs, A1's confidence and A1's name-scrubbed summary and examples (copied from the
 /// day's <see cref="Lesson"/>); never a name, the transcript or the audio. Not linked to the lesson row, so it outlives
 /// a "Change", a new note and the demo reset.
 /// </summary>

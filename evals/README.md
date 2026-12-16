@@ -14,4 +14,15 @@ Results: `results/<date>-<call>.json` with model, prompt version and score. Targ
 
 Each time a teacher confirms a lesson over A1's match (T2), the app saves what A1 matched and what she chose (`LessonFeedback` table). `GET /api/admin/lesson-feedback` (optional `?from=YYYY-MM-DD`, newest 500) lists them as `{ cases: [...] }` in the shape of `cases/a1-lesson-mapping.json`, plus `outcome` (`accepted`, `edited`, `replaced`), `matched`, `confidence`, `matchStatus`, `promptVersion`, `classId` and `date`. `expected` is the first lesson she confirmed and `alsoAcceptable` the others.
 
-`transcript` there is **A1's own Kannada summary of her note, not the transcript**: neither the transcript nor the audio is ever stored, and no names are kept. So a case is a weaker input than a real note. **Download** on `/admin/lesson-feedback` (T-158) saves the cases the eval can run as a file it reads unchanged: it leaves out one without a summary and one with a lesson that isn't in the built-in curriculum (`inEval` false). To grow the A1 set, copy its `edited` and `replaced` cases (A1 was wrong) into `cases/a1-lesson-mapping.json`; the extra fields are ignored.
+`transcript` there is **A1's own Kannada summary of her note, not the transcript**: neither the transcript nor the audio is ever stored, and no names are kept. So a case is a weaker input than a real note. **Download** on `/admin/lesson-feedback` (T-158) saves the cases the eval can run as a file it reads unchanged: it leaves out one without a summary and one with a lesson that isn't in the built-in curriculum (`inEval` false). A **Change** after confirming corrects the same note's case, so there is one case per note (T-190).
+
+To grow the A1 set, merge the cases where A1 was wrong (`edited` and `replaced`) into `cases/a1-lesson-mapping.json` by script. It is a dry run unless `--apply`, and running it again adds nothing:
+
+```bash
+# from a server, as an admin there (SLATE_ADMIN_PHONE and SLATE_ADMIN_PIN in the environment)
+node scripts/merge-lesson-feedback.mjs --base https://<server> [--from YYYY-MM-DD] [--apply]
+# or from the file that Download on /admin/lesson-feedback saves
+node scripts/merge-lesson-feedback.mjs --file ~/Downloads/a1-lesson-feedback.json [--apply]
+```
+
+A merged case keeps only its ID, A1's summary and the lessons she confirmed. `--accepted` also adds the cases where A1 was right; `--update` replaces a case that is in the file with another answer, because she used Change since. Read the new cases before committing them.

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #368 |
 | Owner | R |
 | Screens | ai-pipeline, T2-lesson-confirm |
@@ -28,3 +28,7 @@ Also close the known gap: a **Change** after confirming saves no case, because A
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 17 Dec 2026: built. `scripts/merge-lesson-feedback.mjs` reads a server's cases (or the page's Download) and adds A1's mistakes (`edited`, `replaced`) to the A1 case file; dry run unless `--apply`. The merge itself is pure, in `scripts/lib/a1-cases.mjs`, with `node --test` tests that `verify.sh` now runs.
+- 17 Dec 2026: a Change after confirming **updates** the note's case instead of adding a second one: two cases with the same words and different answers would contradict each other in the eval. A1's match is already kept in `LessonFeedback`, so there is no new column and no migration.
+- 17 Dec 2026: tried on a local Postgres with the fake AI: note, confirm, Change, then the script against that server (dry run, apply, apply again).
+- Left: run it against the real server once teachers have corrected something, then the A1 eval with the new cases (credits). A lesson confirmed before T-102 has no case to correct. The Db suite has no test for the update (the suite is kept small; ask before adding).

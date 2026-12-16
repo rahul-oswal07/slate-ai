@@ -296,6 +296,13 @@ public static class LessonEndpoints
         var source = request.Source ?? LessonValues.Picked;
         var feedback = LessonFeedbackBuilder.From(
             date, current, ordered, source, prompts.Get(LessonMapper.PromptId).Version);
+        // T-190: a "Change" after confirming a matched note corrects that note's case.
+        if (current is { Status: LessonValues.Confirmed, MappingStartedAt: { } note }
+            && await store.FindFeedbackAsync(classId, date, note, cancellationToken) is { } before)
+        {
+            feedback = LessonFeedbackBuilder.Changed(before, ordered, source);
+        }
+
         var saved = await store.SaveConfirmedAsync(
             classId, request.ClientRequestId, date, ordered, source, feedback, cancellationToken);
         // D-91: confirming the lesson starts today's message for absent families (a replay of the same lesson doesn't).

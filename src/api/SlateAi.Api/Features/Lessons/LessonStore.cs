@@ -57,7 +57,7 @@ public interface ILessonStore
     /// Creates or replaces the day's lesson as confirmed (D-55: one per day; "Change" overwrites), unless
     /// <paramref name="clientRequestId"/> was already applied. Returns the stored lesson. With
     /// <paramref name="feedback"/>, also saves it as an eval case (T-102) in the same write, but only while the day's
-    /// lesson is still the A1 match it was built from (the same note, still mapped or low).
+    /// lesson is still from the note it was built from. One case per note: a "Change" updates it (T-190).
     /// </summary>
     Task<LessonRecord> SaveConfirmedAsync(
         Guid classId,
@@ -67,6 +67,10 @@ public interface ILessonStore
         string source,
         LessonFeedbackRecord? feedback,
         CancellationToken cancellationToken);
+
+    /// <summary>The eval case saved for a note (<c>MappingStartedAt</c>), or null: none was matched or confirmed (T-190).</summary>
+    Task<LessonFeedbackRecord?> FindFeedbackAsync(
+        Guid classId, DateOnly date, DateTimeOffset mappingStartedAt, CancellationToken cancellationToken);
 
     /// <summary>Saved eval cases (T-102), newest first; from <paramref name="from"/> on when given.</summary>
     Task<IReadOnlyList<SavedLessonFeedback>> ListFeedbackAsync(DateOnly? from, int limit, CancellationToken cancellationToken);
@@ -124,11 +128,18 @@ public sealed class LessonStore(AppDbContext db, TimeProvider clock) : ILessonSt
             if (!await IsProcessedAsync(clientRequestId, cancellationToken))
             {
                 var lesson = await FindOrAddAsync(classId, date, source, cancellationToken);
-                if (feedback is not null
-                    && lesson.Status is LessonValues.Mapped or LessonValues.Low
-                    && lesson.MappingStartedAt == feedback.MappingStartedAt.ToUniversalTime())
+                if (feedback is not null && lesson.MappingStartedAt == feedback.MappingStartedAt.ToUniversalTime())
                 {
-                    db.LessonFeedback.Add(Entity(classId, feedback));
+                    if (await OfNote(classId, date, feedback.MappingStartedAt).AsTracking().FirstOrDefaultAsync(cancellationToken) is { } saved)
+                    {
+                        saved.ChosenCompetencyIds = [.. feedback.ChosenCompetencyIds];
+                        saved.ConfirmedVia = feedback.ConfirmedVia;
+                        saved.Outcome = feedback.Outcome;
+                    }
+                    else if (lesson.Status is LessonValues.Mapped or LessonValues.Low)
+                    {
+                        db.LessonFeedback.Add(Entity(classId, feedback));
+                    }
                 }
 
                 lesson.CompetencyIds = [.. competencyIds];
@@ -191,6 +202,20 @@ public sealed class LessonStore(AppDbContext db, TimeProvider clock) : ILessonSt
                 cancellationToken);
     }
 
+    public async Task<LessonFeedbackRecord?> FindFeedbackAsync(
+        Guid classId, DateOnly date, DateTimeOffset mappingStartedAt, CancellationToken cancellationToken) =>
+        await OfNote(classId, date, mappingStartedAt).AsNoTracking().FirstOrDefaultAsync(cancellationToken) is { } saved
+            ? Record(saved)
+            : null;
+
+    private IQueryable<LessonFeedback> OfNote(Guid classId, DateOnly date, DateTimeOffset mappingStartedAt)
+    {
+        var started = mappingStartedAt.ToUniversalTime();
+        return db.LessonFeedback
+            .Where(f => f.ClassId == classId && f.Date == date && f.MappingStartedAt == started)
+            .OrderByDescending(f => f.CreatedAt);
+    }
+
     public async Task<IReadOnlyList<SavedLessonFeedback>> ListFeedbackAsync(
         DateOnly? from, int limit, CancellationToken cancellationToken)
     {
@@ -199,14 +224,12 @@ public sealed class LessonStore(AppDbContext db, TimeProvider clock) : ILessonSt
             .OrderByDescending(f => f.CreatedAt)
             .Take(limit)
             .ToListAsync(cancellationToken);
-        return rows.Select(f => new SavedLessonFeedback(
-            f.Id,
-            f.ClassId,
-            f.CreatedAt,
-            new LessonFeedbackRecord(
-                f.Date, f.MappingStartedAt, f.PromptVersion, f.MatchStatus, f.MatchedCompetencyIds, f.Confidence,
-                f.ChosenCompetencyIds, f.ConfirmedVia, f.Outcome, f.SummaryKn, f.SummaryEn, f.ExamplesUsed))).ToList();
+        return rows.Select(f => new SavedLessonFeedback(f.Id, f.ClassId, f.CreatedAt, Record(f))).ToList();
     }
+
+    private static LessonFeedbackRecord Record(LessonFeedback f) => new(
+        f.Date, f.MappingStartedAt, f.PromptVersion, f.MatchStatus, f.MatchedCompetencyIds, f.Confidence,
+        f.ChosenCompetencyIds, f.ConfirmedVia, f.Outcome, f.SummaryKn, f.SummaryEn, f.ExamplesUsed);
 
     private LessonFeedback Entity(Guid classId, LessonFeedbackRecord feedback) => new()
     {

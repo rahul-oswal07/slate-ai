@@ -72,6 +72,18 @@ public static class LessonFeedbackBuilder
     }
 
     /// <summary>
+    /// The same note's case after a "Change" (T-190): what A1 offered stays, her choice is the latest one. One case per
+    /// note, so the eval never holds two answers for the same words.
+    /// </summary>
+    public static LessonFeedbackRecord Changed(LessonFeedbackRecord saved, IReadOnlyList<string> chosen, string confirmedVia) =>
+        saved with
+        {
+            ChosenCompetencyIds = chosen,
+            ConfirmedVia = confirmedVia,
+            Outcome = Outcome(saved.MatchStatus, saved.MatchedCompetencyIds, chosen),
+        };
+
+    /// <summary>
     /// Compared with what T2 offered her (every matched lesson ticked; for a low match, the first two to choose from):
     /// accepted when she confirmed exactly that (for a low match, one of the two), edited when she kept some of it and
     /// unticked or added others, replaced when she kept none of it.
