@@ -74,6 +74,7 @@ public static class AdminEndpoints
         app.MapTextbookImportEndpoints();
         app.MapCurriculumAdminEndpoints();
         app.MapAdminChildEndpoints();
+        app.MapApprovalsEndpoints();
         app.MapAdminTeacherEndpoints();
         app.MapAdminClassEndpoints();
         app.MapAdminDemoEndpoints();

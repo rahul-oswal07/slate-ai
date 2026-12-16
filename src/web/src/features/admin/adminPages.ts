@@ -7,6 +7,7 @@ export const ADMIN_PAGES = [
   { path: '/admin/classes', label: 'admin.nav.classes', description: 'admin.index.classes' },
   { path: '/admin/children', label: 'admin.nav.children', description: 'admin.index.children' },
   { path: '/admin/teachers', label: 'admin.nav.teachers', description: 'admin.index.teachers' },
+  { path: '/admin/approvals', label: 'admin.nav.approvals', description: 'admin.index.approvals' },
   { path: '/admin/deliveries', label: 'admin.nav.deliveries', description: 'admin.index.deliveries' },
   { path: '/admin/demo', label: 'admin.nav.demo', description: 'admin.index.demo' },
   // Not an admin page: the demo's Under the hood on its own (T-126), listed here so it is easy to find (T-142).

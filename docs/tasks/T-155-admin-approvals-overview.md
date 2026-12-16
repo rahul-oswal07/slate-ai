@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #333 |
 | Owner | R |
 | Screens | admin, P0-evening-message, P5-todays-message, P6-weekly-star, T3-approve |
@@ -31,4 +31,5 @@ Read-only: approving stays the teacher's (guardrail 3). Each row says what she h
 
 ## Notes
 
+- 16 Dec 2026: built. `GET /api/admin/approvals`, no migration. It reads the tables itself instead of the teacher's evening message code, which makes missing drafts as it reads. Not done: a run in the browser, screenshots and axe (Rahul tests later).
 - 27 Nov 2026: proposed.

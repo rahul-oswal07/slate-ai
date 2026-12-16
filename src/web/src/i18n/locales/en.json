@@ -927,7 +927,8 @@
       "underTheHood": "Under the hood",
       "curriculum": "Curriculum",
       "classes": "Classes",
-      "deliveries": "Delivery log"
+      "deliveries": "Delivery log",
+      "approvals": "Approvals"
     },
     "greetings": {
       "title": "Teacher greetings",
@@ -1012,7 +1013,8 @@
       "underTheHood": "Every AI call in the demo since the last reset, on its own page.",
       "curriculum": "Turn a class's textbook into a curriculum with Claude, check it, and choose the classes that follow it.",
       "classes": "Create a class, rename it and choose the teachers who can open it.",
-      "deliveries": "Every message to families on a day: sent, skipped or failed, and why."
+      "deliveries": "Every message to families on a day: sent, skipped or failed, and why.",
+      "approvals": "What each teacher has approved, and what waits for her. Read only."
     },
     "children": {
       "title": "Children and phone numbers",
@@ -1334,6 +1336,33 @@
         "send": "Send test message",
         "noNumbers": "No family has a saved number yet.",
         "failed": "Could not send the test message. Try again."
+      }
+    },
+    "approvals": {
+      "title": "Approvals",
+      "intro": "Nothing reaches a family until the teacher approves it. This page only shows where each class stands; she approves in her own app.",
+      "approved": "Approved {{date}} by {{name}}",
+      "notApproved": "Not approved",
+      "outdated": "Wording changed since {{name}} approved it on {{date}}, so it needs approval again",
+      "missingLanguages": "Not approved in: {{languages}}",
+      "todays": {
+        "none": "None yet: no lesson confirmed today",
+        "writing": "Being written",
+        "notApproved": "Ready, not approved",
+        "approved": "Approved, not sent yet",
+        "sent": "Sent",
+        "failed": "Could not be written; the plain evening message goes instead"
+      },
+      "catchUps": "This week's catch-ups",
+      "catchUpCounts": "{{waiting}} waiting for approval · {{approved}} approved · {{sent}} sent",
+      "todo": {
+        "list": "The teacher still has to approve: {{items}}",
+        "nothing": "Nothing waits for the teacher.",
+        "evening": "the evening message",
+        "star": "the weekly star",
+        "todays": "today's message",
+        "catchUps_one": "{{count}} catch-up",
+        "catchUps_other": "{{count}} catch-ups"
       }
     }
   },

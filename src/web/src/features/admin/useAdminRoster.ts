@@ -36,7 +36,7 @@ function useRefreshRoster() {
 }
 
 /** "3A · Shobha · Grade 3"; without the name for a class that has none yet. */
-export const classLabel = (cls: AdminChildren['classes'][number]) => (cls.name ? `${cls.name} · ${cls.label}` : cls.label)
+export const classLabel = (cls: Pick<AdminChildren['classes'][number], 'name' | 'label'>) => (cls.name ? `${cls.name} · ${cls.label}` : cls.label)
 
 export interface NewChild {
   /** Also the new child's ID, so a retry adds nobody twice. */
