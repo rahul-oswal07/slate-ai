@@ -11,7 +11,7 @@ const FIELD = 'min-h-target w-full rounded-button border-2 border-border bg-canv
 /** The codes worded under `admin.deliveries.reason`; another one (Meta's, e.g. "graph-131026") is shown as it is. */
 const WORDED = new Set([
   'no-recipient', 'no-values', 'no-template', 'wording-version', 'no-consent', 'stopped', 'expired', 'demo', 'not-configured',
-  'timeout', 'network',
+  'timeout', 'network', 'graph-131026', 'graph-131049',
 ])
 
 /**
@@ -82,13 +82,17 @@ function Deliveries({ deliveries }: { deliveries: Delivery[] }) {
   if (deliveries.length === 0) {
     return <p className="text-body">{t('admin.deliveries.none')}</p>
   }
+  // "Sent" counts the delivered ones too: without Meta's webhook nothing says which arrived (T-200).
+  const delivered = deliveries.filter((d) => d.deliveredAt).length
+  const counts = DELIVERY_STATUSES.map((status) =>
+    t(`admin.deliveries.count.${status}`, { n: deliveries.filter((d) => d.status === status).length }),
+  )
+  if (delivered > 0) {
+    counts.splice(1, 0, t('admin.deliveries.count.delivered', { n: delivered }))
+  }
   return (
     <>
-      <p className="text-body font-bold">
-        {DELIVERY_STATUSES.map((status) =>
-          t(`admin.deliveries.count.${status}`, { n: deliveries.filter((d) => d.status === status).length }),
-        ).join(' · ')}
-      </p>
+      <p className="text-body font-bold">{counts.join(' · ')}</p>
       <ul className="flex flex-col divide-y divide-divider rounded-card border-[1.5px] border-edge bg-surface">
         {deliveries.map((delivery) => (
           <DeliveryRow key={delivery.id} delivery={delivery} />
@@ -115,7 +119,9 @@ function DeliveryRow({ delivery }: { delivery: Delivery }) {
         {t('admin.children.number', { slot: delivery.slot })} · {delivery.phone ?? t('admin.children.notSet')}
       </span>
       <span className={`text-body ${failed ? 'text-error' : ''}`}>
-        {[t(`admin.deliveries.status.${delivery.status}`), reason(delivery.error)].filter(Boolean).join(': ')}
+        {delivery.deliveredAt
+          ? t('admin.deliveries.delivered', { time: time(delivery.deliveredAt) })
+          : [t(`admin.deliveries.status.${delivery.status}`), reason(delivery.error)].filter(Boolean).join(': ')}
       </span>
       <span className="text-caption text-ink-muted">
         {t('admin.deliveries.queued', { time: time(delivery.queuedAt) })}

@@ -300,6 +300,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.HasIndex(d => new { d.CatchUpAssignmentId, d.Recipient }).IsUnique();
             e.HasIndex(d => new { d.WeeklyStarMessageId, d.Recipient }).IsUnique();
             e.HasIndex(d => d.Status); // the dispatcher reads pending rows
+            e.HasIndex(d => d.ProviderMessageId); // Meta's status events find their row by it (T-200)
             e.ToTable(t => t.HasCheckConstraint(
                 "CK_ParentDeliveries_OneSource",
                 "(CASE WHEN \"EveningMessageId\" IS NULL THEN 0 ELSE 1 END + CASE WHEN \"CatchUpAssignmentId\" IS NULL THEN 0 ELSE 1 END" +

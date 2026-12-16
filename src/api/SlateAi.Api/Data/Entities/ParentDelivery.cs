@@ -23,13 +23,16 @@ public sealed class ParentDelivery
     /// <summary>The weekly star message (T-125, D-118).</summary>
     public Guid? WeeklyStarMessageId { get; set; }
 
-    /// <summary>"pending", "sent", "skipped" (demo channel, or no registered number) or "failed".</summary>
+    /// <summary>
+    /// "pending", "sent" (Meta accepted it), "skipped" (demo channel, or no registered number) or "failed": refused, or
+    /// accepted and then not delivered (T-200).
+    /// </summary>
     public required string Status { get; set; }
 
     /// <summary>"demo" or "whatsapp": the channel that settled it; null while pending.</summary>
     public string? Channel { get; set; }
 
-    /// <summary>WhatsApp's message ID (wamid) once accepted.</summary>
+    /// <summary>WhatsApp's message ID once accepted, hashed (the wamid holds the number): its status events are matched on it.</summary>
     public string? ProviderMessageId { get; set; }
 
     public int Attempts { get; set; }
@@ -42,4 +45,10 @@ public sealed class ParentDelivery
 
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? SentAt { get; set; }
+
+    /// <summary>
+    /// When it reached the phone, from Meta's status webhook (T-200); null until then, and always for the demo channel.
+    /// Whether the family opened it is not kept (D-20).
+    /// </summary>
+    public DateTimeOffset? DeliveredAt { get; set; }
 }

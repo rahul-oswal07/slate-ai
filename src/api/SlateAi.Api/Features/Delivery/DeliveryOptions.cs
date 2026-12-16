@@ -45,6 +45,13 @@ public sealed class WhatsAppOptions
     /// <summary>The verify token typed into Meta's webhook setup; the webhook's GET echoes the challenge only for it (T-106).</summary>
     public string? VerifyToken { get; set; }
 
+    /// <summary>
+    /// Whether the webhook answers (T-200): with the app secret and the verify token set it takes Meta's delivery statuses
+    /// and a family's STOP and START, also while the chat lesson is off.
+    /// </summary>
+    public bool WebhookOn =>
+        ChatLesson.Enabled || (!string.IsNullOrWhiteSpace(AppSecret) && !string.IsNullOrWhiteSpace(VerifyToken));
+
     /// <summary>Step 2: today's message inside the chat (T-106). Off by default.</summary>
     public WhatsAppChatLessonOptions ChatLesson { get; set; } = new();
 
@@ -108,7 +115,7 @@ public sealed class WhatsAppTemplate
 /// Step 2 (T-106, D-98): today's message goes as <c>todays_lesson_chat_v1</c>, whose "Send it here" quick reply brings
 /// the lesson into the chat through the webhook. <see cref="Enabled"/> is off by default: until Rahul switches it on
 /// (after Meta enables the template and the webhook is set up) today's message goes as <c>todays_lesson_link_v1</c> and
-/// the webhook answers 404.
+/// the webhook sends no lesson into the chat.
 /// </summary>
 public sealed class WhatsAppChatLessonOptions
 {

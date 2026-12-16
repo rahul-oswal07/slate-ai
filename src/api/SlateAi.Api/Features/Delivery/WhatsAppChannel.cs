@@ -53,9 +53,10 @@ public sealed class WhatsAppChannel(WhatsAppClient client, IOptions<WhatsAppOpti
         {
             return client.SendTemplateAsync(
                 number, chat.Name, chatLanguage, message.Parameters, message.Token, cancellationToken,
-                quickReplyPayload: ChatReplyIds.ForLesson(message.Token));
+                quickReplyPayload: ChatReplyIds.ForLesson(message.Token), deliveryId: message.DeliveryId);
         }
 
-        return client.SendTemplateAsync(number, template.Name, language, message.Parameters, message.Token, cancellationToken);
+        return client.SendTemplateAsync(
+            number, template.Name, language, message.Parameters, message.Token, cancellationToken, deliveryId: message.DeliveryId);
     }
 }

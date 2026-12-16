@@ -25,9 +25,10 @@ public sealed class WhatsAppClient(HttpClient http, IOptions<WhatsAppOptions> op
     /// Step 2 (T-106): the payload of the quick reply at button 0, which comes back to the webhook when the family taps
     /// it; the URL button is then button 1. Null for the step 1 templates.
     /// </param>
+    /// <param name="deliveryId">Our outbox row, a random ID: Meta gives it back with the message's statuses (T-200).</param>
     public Task<ChannelResult> SendTemplateAsync(
         string to, string template, string language, IReadOnlyList<string> parameters, string? buttonSuffix,
-        CancellationToken cancellationToken, string? quickReplyPayload = null)
+        CancellationToken cancellationToken, string? quickReplyPayload = null, Guid? deliveryId = null)
     {
         // A template without variables (Meta's hello_world) takes no components at all.
         List<Component> components = [];
@@ -50,7 +51,8 @@ public sealed class WhatsAppClient(HttpClient http, IOptions<WhatsAppOptions> op
         var body = new SendRequest(
             To: to.TrimStart('+'),
             Type: "template",
-            Template: new Template(template, new Language(language), components.Count > 0 ? components : null));
+            Template: new Template(template, new Language(language), components.Count > 0 ? components : null),
+            BizOpaqueCallbackData: deliveryId?.ToString());
         return PostAsync(body, $"template {template} ({language})", cancellationToken);
     }
 
@@ -201,7 +203,8 @@ public sealed class WhatsAppClient(HttpClient http, IOptions<WhatsAppOptions> op
         Template? Template = null,
         TextMessage? Text = null,
         MediaRef? Audio = null,
-        Interactive? Interactive = null)
+        Interactive? Interactive = null,
+        string? BizOpaqueCallbackData = null)
     {
         public string MessagingProduct => "whatsapp";
         public string RecipientType => "individual";

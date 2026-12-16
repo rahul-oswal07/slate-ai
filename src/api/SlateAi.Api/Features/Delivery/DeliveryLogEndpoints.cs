@@ -11,9 +11,11 @@ namespace SlateAi.Api.Features.Delivery;
 /// <param name="Status">"pending", "sent", "skipped" or "failed".</param>
 /// <param name="Channel">"demo" or "whatsapp": what settled it; null while waiting for its first try.</param>
 /// <param name="Error">Why it was skipped or failed, as a short code ("no-recipient", "graph-131026").</param>
+/// <param name="DeliveredAt">When it reached the phone, as Meta told us (T-200); null when it hasn't, or Meta hasn't said.</param>
 public sealed record DeliveryLogRow(
     Guid Id, Guid ClassId, string Kind, Guid ChildId, int RollNo, string FirstName, int Slot, string? Phone, string Status,
-    string? Channel, string? Error, int Attempts, DateTimeOffset QueuedAt, DateTimeOffset? LastTriedAt, DateTimeOffset? SentAt);
+    string? Channel, string? Error, int Attempts, DateTimeOffset QueuedAt, DateTimeOffset? LastTriedAt, DateTimeOffset? SentAt,
+    DateTimeOffset? DeliveredAt);
 
 /// <param name="Date">The school day (IST) the messages were queued on.</param>
 public sealed record DeliveryLogResponse(DateOnly Date, IReadOnlyList<DeliveryLogRow> Deliveries);
@@ -57,7 +59,7 @@ public static class DeliveryLogEndpoints
         return TypedResults.Ok(new DeliveryLogResponse(day, entries
             .Select(e => new DeliveryLogRow(
                 e.Id, e.ClassId, e.Kind, e.ChildId, e.RollNo, e.FirstName, e.Slot, PhoneMask.Middle(e.Phone), e.Status,
-                e.Channel, e.Error, e.Attempts, e.QueuedAt, e.LastTriedAt, e.SentAt))
+                e.Channel, e.Error, e.Attempts, e.QueuedAt, e.LastTriedAt, e.SentAt, e.DeliveredAt))
             .ToList()));
     }
 
