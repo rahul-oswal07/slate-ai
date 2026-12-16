@@ -10,3 +10,11 @@ export function sumQuestion(question: string): string {
 export function checkQuestion(question: string): string {
   return /[+−-]/.test(question) ? sumQuestion(question) : question
 }
+
+/**
+ * Whether the AI's sentence is shown with the question (T-187). A sum ("43 − 18") or one number ("347") says it all, and
+ * the sentence would only repeat it; "4 in 347" or three numbers need the words that say what is asked.
+ */
+export function needsSentence(question: string): boolean {
+  return !/[+−-]/.test(question) && !/^\s*\d+\s*$/.test(question)
+}

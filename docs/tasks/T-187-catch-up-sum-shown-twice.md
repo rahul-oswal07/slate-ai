@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #365 |
 | Owner | R |
 | Screens | P1-P4-catch-up |
@@ -24,3 +24,6 @@ The catch-up's question shows the sum twice: once in A3's sentence and once as "
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 17 Dec 2026: fixed, tests first, without a prompt change or an eval run. For a sum, an expanded number or a single number the family reads the app's own line ("{child}, tap the right picture") and the sum code made; A3's sentence only repeated it. Place value ("4 in 347") and biggest/smallest keep A3's sentence, because the numbers alone don't say what is asked.
+- 17 Dec 2026: Approve now shows the question as the family reads it: that sentence was never shown to her, and biggest/smallest read "246 · 642 · 624 = ?".
+- Left: A3 still writes a sentence for every question (dropping it from the prompt needs a version bump and an eval run). Not done: browser check, 360 px screenshots, axe.

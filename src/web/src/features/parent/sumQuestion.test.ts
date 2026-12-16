@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkQuestion, sumQuestion } from './sumQuestion'
+import { checkQuestion, needsSentence, sumQuestion } from './sumQuestion'
 
 describe('sumQuestion', () => {
   it.each([
@@ -25,5 +25,15 @@ describe('checkQuestion', () => {
   it('leaves a number or a place-value question as it is', () => {
     expect(checkQuestion('347')).toBe('347')
     expect(checkQuestion('4 in 347')).toBe('4 in 347')
+  })
+})
+
+describe('needsSentence (T-187)', () => {
+  it.each(['43 − 18', '103 + 463', '300 + 40 + 7', '347'])('"%s" says it all: no sentence repeats it', (question) => {
+    expect(needsSentence(question)).toBe(false)
+  })
+
+  it.each(['4 in 347', '246 · 642 · 624'])('"%s" needs the sentence that says what is asked', (question) => {
+    expect(needsSentence(question)).toBe(true)
   })
 })
