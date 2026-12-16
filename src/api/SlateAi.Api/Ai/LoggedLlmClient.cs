@@ -25,13 +25,16 @@ public sealed class LoggedLlmClient(ILlmClient inner, IAiCallStore store, IOptio
         {
             var response = await inner.CompleteJsonAsync(request, cancellationToken);
             call.Model = response.Model;
-            call.InputTokens = response.Usage.InputTokens;
-            call.OutputTokens = response.Usage.OutputTokens;
-            call.CacheReadTokens = response.Usage.CacheReadTokens;
+            SetUsage(call, response.Usage);
             return response with { AiCallId = call.Id };
         }
         catch (LlmException e)
         {
+            if (e.Usage is { } used)
+            {
+                SetUsage(call, used);
+            }
+
             call.Error = AiCallText.Error($"{e.Failure}: {e.InnerException?.GetType().Name ?? e.Message}");
             throw;
         }
@@ -46,5 +49,13 @@ public sealed class LoggedLlmClient(ILlmClient inner, IAiCallStore store, IOptio
             // A cancelled request still gets logged; the log write itself must not be cancelled.
             await store.AddAsync(call, CancellationToken.None);
         }
+    }
+
+    private static void SetUsage(AiCall call, LlmUsage usage)
+    {
+        call.InputTokens = usage.InputTokens;
+        call.OutputTokens = usage.OutputTokens;
+        call.CacheReadTokens = usage.CacheReadTokens;
+        call.CacheWriteTokens = usage.CacheWriteTokens;
     }
 }

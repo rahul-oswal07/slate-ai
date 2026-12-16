@@ -35,7 +35,8 @@ public sealed record LlmDocument(byte[] Pdf);
 /// <param name="AiCallId">The <c>AiCall</c> row for this call, so the caller can record its verdict.</param>
 public sealed record LlmResponse(string Json, string Model, LlmUsage Usage, Guid AiCallId);
 
-public sealed record LlmUsage(int InputTokens, int OutputTokens, int CacheReadTokens);
+/// <param name="InputTokens">Input neither read from nor written to the prompt cache.</param>
+public sealed record LlmUsage(int InputTokens, int OutputTokens, int CacheReadTokens, int CacheWriteTokens = 0);
 
 public enum LlmEffort
 {
@@ -60,8 +61,11 @@ public enum LlmFailure
 }
 
 /// <summary>An LLM call failed. Callers fall back to rules or the teacher (e.g. the FR-04 picker).</summary>
-public sealed class LlmException(LlmFailure failure, string message, Exception? inner = null)
+/// <param name="usage">What the failed call used, when it ran and is billed all the same (a truncated one, T-157).</param>
+public sealed class LlmException(LlmFailure failure, string message, Exception? inner = null, LlmUsage? usage = null)
     : Exception(message, inner)
 {
     public LlmFailure Failure { get; } = failure;
+
+    public LlmUsage? Usage { get; } = usage;
 }

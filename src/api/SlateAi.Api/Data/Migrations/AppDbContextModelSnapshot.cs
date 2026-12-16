@@ -87,6 +87,9 @@ namespace SlateAi.Api.Data.Migrations
                     b.Property<int>("CacheReadTokens")
                         .HasColumnType("integer");
 
+                    b.Property<int>("CacheWriteTokens")
+                        .HasColumnType("integer");
+
                     b.PrimitiveCollection<Guid[]>("ChildIds")
                         .HasColumnType("uuid[]");
 

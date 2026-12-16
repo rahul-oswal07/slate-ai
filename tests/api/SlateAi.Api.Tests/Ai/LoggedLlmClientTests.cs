@@ -71,6 +71,20 @@ public sealed class LoggedLlmClientTests
     }
 
     [Fact]
+    public async Task Logs_the_tokens_of_a_call_that_failed_after_it_ran()
+    {
+        var store = new FakeAiCallStore();
+        var inner = new StubLlm(_ => throw new LlmException(LlmFailure.Truncated, "Too long.", usage: new LlmUsage(10, 5, 8, 3)));
+        var client = new LoggedLlmClient(inner, store, Options, TimeProvider.System);
+
+        await Assert.ThrowsAsync<LlmException>(
+            () => client.CompleteJsonAsync(new LlmRequest(Prompt, "x", Schema), TestContext.Current.CancellationToken));
+
+        var call = Assert.Single(store.Calls);
+        Assert.Equal((10, 5, 8, 3), (call.InputTokens, call.OutputTokens, call.CacheReadTokens, call.CacheWriteTokens));
+    }
+
+    [Fact]
     public async Task Logs_a_cancelled_call_as_an_error()
     {
         var store = new FakeAiCallStore();

@@ -21,6 +21,7 @@ Spec: [`spec.md`](spec.md)
 | `a9-todays-message-sums` v1 | today's message for add and subtract lessons (D-116, T-128): adding and taking away with bundles; never writes a result; used only with `TodaysMessage:ArithmeticExercises` on (the default) | 15 Nov: 8 sum cases, 7 first try, 8 after one retry (with v4's 20: 28/28) |
 
 Sarvam is used for STT (`saaras:v4`) and TTS (`bulbul:v3`, re-encoded to Opus 24 kbps, ~55 s / ~150 KB per catch-up). Numbers, candidate sets, buddies, scores and pacing are all computed in code.
+- Each logged call keeps its tokens, prompt-cache writes included, also when the answer was cut off at its limit. `Ai:Prices` in `appsettings.json` holds each Claude model's price (from Anthropic's price list, 16 Dec 2026), and `/admin/ai-calls` shows the estimated cost; a new model in `Ai:Models` needs a price there, which a test checks (T-157).
 - A verdict longer than the AI log's column (100) is stored cut to fit, so logging can never fail a catch-up or any other AI step (T-137).
 - A catch-up script the teacher edited is only voiced (Sarvam TTS and the audio check): no A3 or A4 call; her words get the code checks instead (T-103, D-129).
 - Each time a teacher confirms a lesson over A1's match, what A1 matched and what she chose are saved as an A1 eval case (`LessonFeedback`), with the outcome accepted, edited or replaced worked out in code (T-102).
