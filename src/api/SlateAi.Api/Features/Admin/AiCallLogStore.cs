@@ -15,6 +15,9 @@ public interface IAiCallLogStore
     /// <param name="classId">Only calls about a child now in this class; a call about no child belongs to no class.</param>
     Task<IReadOnlyList<AiCallEntry>> ListAsync(
         DateTimeOffset start, DateTimeOffset end, Guid? classId, CancellationToken cancellationToken);
+
+    /// <summary>The newest call of each purpose (T-159).</summary>
+    Task<IReadOnlyList<AiCallEntry>> LatestPerPurposeAsync(CancellationToken cancellationToken);
 }
 
 public sealed class AiCallLogStore(AppDbContext db) : IAiCallLogStore
@@ -38,4 +41,14 @@ public sealed class AiCallLogStore(AppDbContext db) : IAiCallLogStore
                 c.InputTokens, c.OutputTokens, c.CacheReadTokens, c.CacheWriteTokens, c.Verdict, c.Error))
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<AiCallEntry>> LatestPerPurposeAsync(CancellationToken cancellationToken) =>
+        (await db.AiCalls.AsNoTracking()
+            .GroupBy(c => c.Purpose)
+            .Select(g => g.OrderByDescending(c => c.CreatedAt).First())
+            .ToListAsync(cancellationToken))
+        .Select(c => new AiCallEntry(
+            c.Id, c.CreatedAt, c.Purpose, c.PromptVersion, c.Model, c.LatencyMs,
+            c.InputTokens, c.OutputTokens, c.CacheReadTokens, c.CacheWriteTokens, c.Verdict, c.Error))
+        .ToList();
 }

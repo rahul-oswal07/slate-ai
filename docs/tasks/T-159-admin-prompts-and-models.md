@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #337 |
 | Owner | R |
 | Screens | admin, ai-pipeline |
@@ -29,3 +29,4 @@ Which prompt version and which model a server is running is only in the repo and
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 16 Dec 2026: built. `GET /api/admin/prompts` and the page. What each prompt is for is worded in the locale files, not in the prompt files: adding a line to a prompt file would count as changing it. Keys show only as set or not, with what a missing one stops. A8, A9 and A10 now have names in the AI call log and Under the hood too. No prompt was changed and no eval was run. Left: checking it in a browser, 360 px screenshots, axe, Monika's review of the strings.
