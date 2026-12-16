@@ -1,5 +1,6 @@
 using SlateAi.Api.Curriculum;
 using SlateAi.Api.Features.CatchUps.Compression;
+using SlateAi.Api.Features.Helpful;
 using SlateAi.Api.Features.Ledger;
 using SlateAi.Api.Features.Parent;
 using SlateAi.Api.Features.Stars;
@@ -27,6 +28,7 @@ public sealed record PacingNudge(
 /// <param name="Empty">No absence started this week: "No absences this week", no comparison (D-61).</param>
 /// <param name="Decision">"recap" or "skip" for this week's nudge, or null.</param>
 /// <param name="Stars">Attendance stars (FR-24, D-81), added by the endpoint; null when the week has no register.</param>
+/// <param name="Helpful">What families said to "Was this helpful?" (T-182): yes and no per lesson, never who; empty when nobody did.</param>
 public sealed record WeekResponse(
     DateOnly From,
     DateOnly To,
@@ -36,7 +38,8 @@ public sealed record WeekResponse(
     WeekReasons Reasons,
     PacingNudge? Nudge,
     string? Decision,
-    WeekStars? Stars = null);
+    WeekStars? Stars = null,
+    IReadOnlyList<HelpfulLesson>? Helpful = null);
 
 /// <summary>The stored answer to a week's nudge.</summary>
 public sealed record DecisionRow(Guid LessonId, string Decision);

@@ -671,6 +671,13 @@
       "title": "A star this week",
       "badgeTitle": "Star badge",
       "open": "Open to see your star badge"
+    },
+    "helpful": {
+      "question": "Was this helpful?",
+      "yes": "Yes",
+      "no": "No",
+      "thanks": "Thank you for telling us.",
+      "failed": "Could not send. Check the network and tap again."
     }
   },
   "missed": {
@@ -839,6 +846,12 @@
       "gotIt_other": "{{count}} got it",
       "needHelp_one": "{{count}} needs help",
       "needHelp_other": "{{count}} need help"
+    },
+    "helpful": {
+      "title": "Was it helpful? (from parents)",
+      "catchUp": "Weekly catch-up",
+      "counts": "{{yes}} yes · {{no}} no",
+      "countsOnly": "Counts only. Parents may skip this question."
     }
   },
   "demo": {
@@ -976,7 +989,8 @@
       "lessonFeedback": "Lesson feedback",
       "prompts": "Prompts and models",
       "jobs": "Jobs",
-      "calendar": "School calendar"
+      "calendar": "School calendar",
+      "helpful": "Was it helpful?"
     },
     "greetings": {
       "title": "Teacher greetings",
@@ -1071,7 +1085,8 @@
       "lessonFeedback": "The lesson the AI matched for each voice note, and what the teacher confirmed. Download them to test the AI.",
       "prompts": "Which prompt version and AI model this server uses for each step. Read only.",
       "jobs": "What the 6 pm job did, what each class's messages are waiting for tonight, and Run now.",
-      "calendar": "Holidays and breaks for every class, set ahead."
+      "calendar": "Holidays and breaks for every class, set ahead.",
+      "helpful": "How many families said a lesson’s message was helpful, and how many said no."
     },
     "children": {
       "title": "Children and phone numbers",
@@ -1683,6 +1698,13 @@
         "overlaps": "Another holiday already has one of these days.",
         "failed": "Could not save. Try again."
       }
+    },
+    "helpful": {
+      "title": "Was it helpful?",
+      "intro": "What families said on the last page of a message, over every class, the most No first. Counts only: no class, child or family.",
+      "todays": "Today’s message",
+      "days": "Lesson days {{from}} to {{to}}",
+      "none": "No family answered in these days."
     }
   },
   "settings": {

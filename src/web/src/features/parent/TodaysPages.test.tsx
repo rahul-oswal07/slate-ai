@@ -76,6 +76,7 @@ describe("Family page for today's message (T-91, T-90)", () => {
 
     expect(await screen.findByRole('heading', { name: 'Well done!' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Is everything OK/ })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Was this helpful?' })).toBeInTheDocument() // T-182
   })
 
   it('without a picture question (T-139): activity goes straight to done, which says nothing about an answer', async () => {

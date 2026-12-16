@@ -3,6 +3,7 @@ using SlateAi.Api.Curriculum;
 using SlateAi.Api.Features.Attendance;
 using SlateAi.Api.Features.Auth;
 using SlateAi.Api.Features.CatchUps.Compression;
+using SlateAi.Api.Features.Helpful;
 using SlateAi.Api.Features.Ledger;
 using SlateAi.Api.Features.Stars;
 
@@ -33,7 +34,8 @@ public static class WeekEndpoints
                 "within 2 school days. Reasons: one per child absent that week (latest), else notGiven. Nudge when 5 " +
                 "or more children missed the same lesson (D-60). empty = no absence started that week (D-61). " +
                 "Future weeks are 400. stars (FR-24, D-118): who was present every school day of the week (finished), or every day so far " +
-                "(current), in roll order, with no counts; null when the week has no register.");
+                "(current), in roll order, with no counts; null when the week has no register. helpful (T-182): families' yes and " +
+                "no per message, counts only.");
 
         app.MapPut("/api/classes/{classId:guid}/week/{date}/pacing", DecideAsync)
             .RequireClassOwner()
@@ -51,6 +53,7 @@ public static class WeekEndpoints
         DateOnly date,
         ILedgerStore ledger,
         IWeekStore store,
+        IHelpfulStore helpful,
         ICurriculumProvider curricula,
         TimeProvider clock,
         CancellationToken cancellationToken)
@@ -61,7 +64,7 @@ public static class WeekEndpoints
             return FutureWeek();
         }
 
-        return await WeekAsync(classId, weekOf, ledger, store, curricula, clock, cancellationToken) is { } week
+        return await WeekAsync(classId, weekOf, ledger, store, helpful, curricula, clock, cancellationToken) is { } week
             ? TypedResults.Ok(week)
             : TypedResults.NotFound();
     }
@@ -72,6 +75,7 @@ public static class WeekEndpoints
         PacingDecisionRequest request,
         ILedgerStore ledger,
         IWeekStore store,
+        IHelpfulStore helpful,
         ICurriculumProvider curricula,
         TimeProvider clock,
         CancellationToken cancellationToken)
@@ -96,7 +100,7 @@ public static class WeekEndpoints
             return PastWeek.ReadOnly();
         }
 
-        if (await WeekAsync(classId, weekOf, ledger, store, curricula, clock, cancellationToken) is not { } week)
+        if (await WeekAsync(classId, weekOf, ledger, store, helpful, curricula, clock, cancellationToken) is not { } week)
         {
             return TypedResults.NotFound();
         }
@@ -109,11 +113,11 @@ public static class WeekEndpoints
         await store.SaveDecisionAsync(
             classId, weekOf, new DecisionRow(request.LessonId, request.Decision), request.ClientRequestId, clock.GetUtcNow(),
             cancellationToken);
-        return TypedResults.Ok((await WeekAsync(classId, weekOf, ledger, store, curricula, clock, cancellationToken))!);
+        return TypedResults.Ok((await WeekAsync(classId, weekOf, ledger, store, helpful, curricula, clock, cancellationToken))!);
     }
 
     private static async Task<WeekResponse?> WeekAsync(
-        Guid classId, DateOnly weekOf, ILedgerStore ledger, IWeekStore store, ICurriculumProvider curricula,
+        Guid classId, DateOnly weekOf, ILedgerStore ledger, IWeekStore store, IHelpfulStore helpful, ICurriculumProvider curricula,
         TimeProvider clock, CancellationToken cancellationToken)
     {
         if (await ledger.LoadAsync(classId, cancellationToken) is not { } data)
@@ -124,7 +128,12 @@ public static class WeekEndpoints
         var decision = await store.GetDecisionAsync(classId, weekOf, cancellationToken);
         var curriculum = await curricula.ForClassAsync(classId, cancellationToken);
         return WeekBuilder.Build(data, curriculum, weekOf, decision)
-            with { Stars = StarRules.For(data, weekOf, SchoolClock.Today(clock)) };
+            with
+            {
+                Stars = StarRules.For(data, weekOf, SchoolClock.Today(clock)),
+                Helpful = HelpfulCounts.ByDay(await helpful.RowsAsync(
+                    classId, weekOf, weekOf.AddDays(6), cancellationToken)),
+            };
     }
 
     private static ValidationProblem FutureWeek() =>

@@ -238,6 +238,40 @@ describe('ParentScreen', () => {
     expect(screen.queryByRole('list', { name: 'Answers' })).toBeNull()
   })
 
+  it('Done: “Was this helpful?” sends one tap, a second tap changes it, and it is optional (T-182)', async () => {
+    const sent: { helpful: boolean; clientRequestId: string }[] = []
+    let failing = true
+    setup(() => page({ answered: true, choiceId: 1 }), {
+      [`POST /api/p/${token}/helpful`]: ({ body }) => {
+        const request = body as { helpful: boolean; clientRequestId: string }
+        sent.push(request)
+        return failing ? 'offline' : { status: 200, body: { helpful: request.helpful } }
+      },
+    })
+    renderApp(`/p/${token}?step=4`)
+
+    const question = await screen.findByRole('group', { name: 'Was this helpful?' })
+    const yes = within(question).getByRole('button', { name: 'Yes' })
+    const no = within(question).getByRole('button', { name: 'No' })
+    expect([yes, no].map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false'])
+    await userEvent.click(yes)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not send. Check the network and tap again.')
+    expect(yes).toHaveAttribute('aria-pressed', 'false')
+
+    failing = false
+    await userEvent.click(yes)
+    expect(await within(question).findByText('Thank you for telling us.')).toBeInTheDocument()
+    expect(yes).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(no)
+    await waitFor(() => expect(no).toHaveAttribute('aria-pressed', 'true'))
+
+    // The retry is the same request; the change of mind is a new one.
+    expect(sent.map((s) => s.helpful)).toEqual([true, true, false])
+    expect(sent[1]?.clientRequestId).toBe(sent[0]?.clientRequestId)
+    expect(sent[2]?.clientRequestId).not.toBe(sent[0]?.clientRequestId)
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled()
+  })
+
   it('Back from Done opens the answer page, locked once both tries are used (T-116)', async () => {
     setup(() => page({ answered: true, choiceId: 1, locked: true }))
     renderApp(`/p/${token}?step=4`)

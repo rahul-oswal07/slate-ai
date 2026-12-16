@@ -79,7 +79,8 @@ public sealed record ParentMessageRecord(
     ParentLessonAudio? LessonAudio = null,
     ParentTodaysMessage? TodaysMessage = null,
     string? PictureAnswer = null,
-    ParentLessonAudio? ActivityAudio = null);
+    ParentLessonAudio? ActivityAudio = null,
+    bool? Helpful = null);
 
 /// <summary>
 /// Today's message as sent with this evening message (D-91), in the family's language, without the sections she
@@ -398,6 +399,7 @@ public sealed class EveningStore(AppDbContext db, TimeProvider clock) : IEvening
                     Todays = db.TodaysMessages.Where(t => t.Id == m.TodaysMessageId).Select(t => t.Sections).FirstOrDefault(),
                     m.PictureFirst,
                     m.PictureSecond,
+                    m.Helpful,
                 })
             .SingleOrDefaultAsync(cancellationToken);
         if (row is null)
@@ -441,7 +443,7 @@ public sealed class EveningStore(AppDbContext db, TimeProvider clock) : IEvening
         return new ParentMessageRecord(
             row.Date, row.Language, row.FirstName, row.DisplayName, row.Greeting, row.Text,
             JsonSerializer.Deserialize<SlotValues>(row.SlotValues, Json)!, row.SentAt, row.ExpiresAt, row.Stopped, lessonAudio, todays,
-            pictureAnswer, activityAudio);
+            pictureAnswer, activityAudio, row.Helpful);
     }
 
     public async Task<(string? First, string? Second)?> SavePictureAnswerAsync(

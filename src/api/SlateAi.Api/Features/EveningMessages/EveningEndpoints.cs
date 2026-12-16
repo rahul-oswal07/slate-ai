@@ -48,7 +48,8 @@ public sealed record ParentEveningResponse(
     string? Reason = null,
     ParentLessonAudioView? LessonAudio = null,
     ParentTodaysMessage? TodaysMessage = null,
-    ParentLessonAudioView? ActivityAudio = null)
+    ParentLessonAudioView? ActivityAudio = null,
+    bool? Helpful = null)
 {
     /// <summary>The parent link serves catch-ups too (<c>Features/Parent</c>); this tells the page which it got.</summary>
     public string Kind => "evening";

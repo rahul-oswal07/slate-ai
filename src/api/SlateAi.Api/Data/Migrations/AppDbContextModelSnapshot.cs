@@ -302,6 +302,9 @@ namespace SlateAi.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool?>("Helpful")
+                        .HasColumnType("boolean");
+
                     b.PrimitiveCollection<List<string>>("MissedCompetencyIds")
                         .IsRequired()
                         .HasColumnType("text[]");
@@ -748,6 +751,9 @@ namespace SlateAi.Api.Data.Migrations
 
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool?>("Helpful")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Language")
                         .IsRequired()

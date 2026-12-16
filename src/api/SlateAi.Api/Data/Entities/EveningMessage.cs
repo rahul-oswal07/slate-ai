@@ -34,6 +34,12 @@ public sealed class EveningMessage
     /// <summary>When the last tap came in.</summary>
     public DateTimeOffset? PictureAnsweredAt { get; set; }
 
+    /// <summary>
+    /// "Was this helpful?" on Done (T-182): the family's latest yes or no; null when they didn't say. Shown only as counts
+    /// per lesson, never next to a family.
+    /// </summary>
+    public bool? Helpful { get; set; }
+
     /// <summary>"kn", "te", "ta", "en" or "hi": the child's home language when it was sent.</summary>
     public required string Language { get; set; }
 

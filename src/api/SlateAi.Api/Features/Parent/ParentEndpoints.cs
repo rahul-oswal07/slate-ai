@@ -70,6 +70,13 @@ public static class ParentEndpoints
                 "tap replaces it; replaying the same clientRequestId changes nothing. 409 once the link expired or " +
                 "the family stopped messages. Skipping sends nothing.");
 
+        group.MapPost("/helpful", HelpfulAsync)
+            .WithSummary("\"Was this helpful?\" on Done: yes or no (T-182)")
+            .WithDescription(
+                "Catch-up links and evening links that carry today's message; 404 otherwise. One answer per link: a later one " +
+                "replaces it, and replaying the same clientRequestId changes nothing. 409 once the link expired, the family " +
+                "stopped messages or the catch-up isn't approved. Shown only as counts per lesson. Skipping sends nothing.");
+
         group.MapPost("/stop", StopAsync)
             .WithSummary("Stop these messages (FR-19, D-19)")
             .WithDescription(
@@ -149,7 +156,8 @@ public static class ParentEndpoints
             message.SentAt, message.Stopped, reason,
             message.Stopped ? null : await LessonAudioAsync(token, message, message.LessonAudio, disclosure, cancellationToken),
             message.Stopped ? null : message.TodaysMessage,
-            message.Stopped ? null : await LessonAudioAsync(token, message, message.ActivityAudio, disclosure, cancellationToken)));
+            message.Stopped ? null : await LessonAudioAsync(token, message, message.ActivityAudio, disclosure, cancellationToken),
+            message.Helpful));
     }
 
     /// <summary>
@@ -369,6 +377,48 @@ public static class ParentEndpoints
         return TypedResults.Ok(new ReasonResponse(request.Category!));
     }
 
+    private static async Task<Results<Ok<HelpfulResponse>, Conflict, NotFound, ValidationProblem>> HelpfulAsync(
+        string token,
+        HelpfulRequest request,
+        IParentStore parents,
+        IEveningStore evenings,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        if (request.ClientRequestId == Guid.Empty || request.Helpful is not { } helpful)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                [request.ClientRequestId == Guid.Empty ? "clientRequestId" : "helpful"] = ["Required."],
+            });
+        }
+
+        if (!LooksLikeToken(token))
+        {
+            return TypedResults.NotFound();
+        }
+
+        var now = clock.GetUtcNow();
+        bool open;
+        if (await parents.FindCatchUpAsync(token, cancellationToken) is { } record)
+        {
+            open = Usable(record, clock);
+        }
+        else if (await evenings.FindByTokenAsync(token, cancellationToken) is { TodaysMessage: not null } message)
+        {
+            open = !message.Stopped && now < message.ExpiresAt;
+        }
+        else
+        {
+            return TypedResults.NotFound();
+        }
+
+        return open
+            ? TypedResults.Ok(new HelpfulResponse(
+                await parents.SaveHelpfulAsync(token, helpful, request.ClientRequestId, now, cancellationToken)))
+            : TypedResults.Conflict();
+    }
+
     private static Task<Results<Ok<StopResponse>, NotFound, ValidationProblem>> StopAsync(
         string token, StopRequest request, IParentStore parents, TimeProvider clock, CancellationToken cancellationToken) =>
         SetStoppedAsync(token, request, stopped: true, parents, clock, cancellationToken);
@@ -426,7 +476,8 @@ public static class ParentEndpoints
             record.ChoiceId,
             record.Locked,
             note,
-            video);
+            video,
+            record.Helpful);
     }
 
     /// <summary>The link may show its lesson and take an answer: approved, not expired, not stopped.</summary>

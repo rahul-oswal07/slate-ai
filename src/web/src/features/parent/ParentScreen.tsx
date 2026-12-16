@@ -130,7 +130,7 @@ function CatchUpPages({ token, page }: { token: string; page: ParentCatchUp }) {
         {step === 1 && <ListenStep page={page} onNext={() => go(2)} />}
         {step === 2 && <ActivityStep page={page} onNext={() => go(3)} />}
         {step === 3 && <AnswerStep token={token} page={page} onNext={() => go(4)} />}
-        {step === 4 && <DoneStep page={page} />}
+        {step === 4 && <DoneStep token={token} page={page} />}
         <StopControl token={token} childName={page.childName} />
       </div>
     </>

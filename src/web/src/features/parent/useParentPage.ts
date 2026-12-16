@@ -76,6 +76,32 @@ export function useAnswer(token: string) {
   })
 }
 
+/**
+ * "Was this helpful?" on Done (T-182): one answer per link, and a later tap replaces it. Try again after a failure keeps
+ * its clientRequestId; the other answer is a new request.
+ */
+export function useHelpful(token: string) {
+  const queryClient = useQueryClient()
+  const request = useRef<{ helpful: boolean; id: string } | null>(null)
+  return useMutation({
+    mutationFn: (helpful: boolean) => {
+      if (request.current?.helpful !== helpful) {
+        request.current = { helpful, id: crypto.randomUUID() }
+      }
+      return api<{ helpful: boolean }>(`/api/p/${token}/helpful`, {
+        method: 'POST',
+        body: { helpful, clientRequestId: request.current.id },
+      })
+    },
+    onSuccess: ({ helpful }) => {
+      request.current = null
+      queryClient.setQueryData<ParentPage>(parentKey(token), (page) =>
+        page && page.kind !== 'weeklyStar' ? { ...page, helpful } : page,
+      )
+    },
+  })
+}
+
 /** Stop these messages / Start them again (FR-19, D-19). Afterwards the page is fetched again. */
 export function useStop(token: string) {
   const queryClient = useQueryClient()

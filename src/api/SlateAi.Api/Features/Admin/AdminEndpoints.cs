@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using SlateAi.Api.Curriculum;
 using SlateAi.Api.Features.Audio;
+using SlateAi.Api.Features.Helpful;
 using SlateAi.Api.Features.Holidays;
 using SlateAi.Api.Features.Jobs;
 using SlateAi.Api.Features.LessonContents;
@@ -72,6 +73,7 @@ public static class AdminEndpoints
 
         app.MapLessonLinkEndpoints();
         app.MapLessonFeedbackEndpoints();
+        app.MapHelpfulEndpoints();
         app.MapLessonContentEndpoints();
         app.MapTextbookImportEndpoints();
         app.MapCurriculumAdminEndpoints();
