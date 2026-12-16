@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #340 |
 | Owner | R |
 | Screens | admin, delivery |
@@ -31,3 +31,4 @@ The evening send worker (`EveningSendWorker`) runs the 6 pm job, the weekly star
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 17 Dec 2026: built. `GET /api/admin/jobs` and `POST /api/admin/jobs/{job}/run` (migration `JobRuns`). The worker's tick is now four named jobs run by `EveningSendWorker.RunJobAsync`; Run now calls the same method, and the two never overlap inside one server. Before the send time Run now does nothing and says so. Tonight's state per class comes from the plan and the schedule the 6 pm job uses (`EveningSender.PlanAsync`, `EveningSchedule.Next`), so the page and the job can't disagree. Left out: a Run now for the textbook import, which starts by itself on upload and already has Try again on `/admin/curriculum`; the page links there. Not done: browser check, 360 px screenshots, axe. Translations are drafts for Monika.

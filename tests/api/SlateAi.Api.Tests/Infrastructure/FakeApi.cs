@@ -7,6 +7,8 @@ using SlateAi.Api.Features.Demo;
 using SlateAi.Api.Features.LessonContents;
 using SlateAi.Api.Features.LessonLinks;
 using SlateAi.Api.Features.WeeklyStar;
+using SlateAi.Api.Features.Jobs;
+using SlateAi.Api.Tests.Features.Jobs;
 using SlateAi.Api.Tests.Curriculum;
 using SlateAi.Api.Tests.Features.Delivery;
 using SlateAi.Api.Tests.Features.Demo;
@@ -40,6 +42,8 @@ public static class FakeApi
             all.AddSingleton<IWeeklyStarStore>(new FakeWeeklyStarStore());
             // Acting as a past day (T-134) is off unless a test switches it on.
             all.AddSingleton<ISchoolDateSwitchStore>(new FakeSchoolDateSwitchStore());
+            // The 6 pm job notes each run (T-162).
+            all.AddSingleton<IJobRunStore>(new FakeJobRunStore());
             // Every class follows the built-in curriculum (T-145) unless a test gives one a stored curriculum.
             all.AddSingleton<ICurriculumStore>(new FakeCurriculumStore());
             // Admin routes (D-131) open for a client from CreateAdminClient(); a test of the real check registers AdminAccess.

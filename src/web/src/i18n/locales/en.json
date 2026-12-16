@@ -938,7 +938,8 @@
       "approvals": "Approvals",
       "aiCalls": "AI calls",
       "lessonFeedback": "Lesson feedback",
-      "prompts": "Prompts and models"
+      "prompts": "Prompts and models",
+      "jobs": "Jobs"
     },
     "greetings": {
       "title": "Teacher greetings",
@@ -1031,7 +1032,8 @@
       "approvals": "What each teacher has approved, and what waits for her. Read only.",
       "aiCalls": "Every call to Claude and Sarvam: what it cost, how long it took and what failed.",
       "lessonFeedback": "The lesson the AI matched for each voice note, and what the teacher confirmed. Download them to test the AI.",
-      "prompts": "Which prompt version and AI model this server uses for each step. Read only."
+      "prompts": "Which prompt version and AI model this server uses for each step. Read only.",
+      "jobs": "What the 6 pm job did, what each class's messages are waiting for tonight, and Run now."
     },
     "children": {
       "title": "Children and phone numbers",
@@ -1508,6 +1510,68 @@
         "a10-textbook-prerequisites": "Works out which lessons build on which.",
         "stt": "Turns her voice note into text.",
         "tts": "Reads catch-ups and lesson audio aloud."
+      }
+    },
+    "jobs": {
+      "title": "Jobs",
+      "intro": "These run by themselves every minute. Run now does the same run at once, with the same rules: the send time, approvals, consent, and nothing sent twice.",
+      "stuck": "The jobs haven’t run for 5 minutes, so nothing is being sent. Restart the app on the server.",
+      "off": "The jobs are switched off on this server. Nothing is sent by itself.",
+      "tonight": "Evening messages tonight",
+      "jobs": "Jobs",
+      "lastRun": "Last run",
+      "never": "Not yet",
+      "lastDid": "Last time it had something to do",
+      "nextRun": "Next run",
+      "runNow": "Run now",
+      "runNowFor": "Run now: {{name}}",
+      "notDue": "Not its time yet.",
+      "ran": "Done: {{counts}}.",
+      "failed": "Could not run it. Try again.",
+      "heldUntil": "Goes without it at {{time}}.",
+      "openCurriculum": "Open the curriculum page",
+      "name": {
+        "evening": "Evening messages",
+        "catchUps": "Approved catch-ups",
+        "weeklyStar": "Weekly star",
+        "deliveries": "Delivery to phones",
+        "textbooks": "Reading textbooks"
+      },
+      "about": {
+        "evening": "From 6 pm to midnight.",
+        "catchUps": "From 6 pm to midnight, the week’s approved catch-ups.",
+        "weeklyStar": "Saturday and Sunday from 6 pm.",
+        "deliveries": "All day: sends what the others made to the families’ phones.",
+        "textbooks": "Runs when a book is uploaded. Its progress and Try again are on the curriculum page."
+      },
+      "count": {
+        "sent_one": "{{count}} sent",
+        "sent_other": "{{count}} sent",
+        "held_one": "{{count}} class waiting",
+        "held_other": "{{count}} classes waiting",
+        "skipped_one": "{{count}} skipped",
+        "skipped_other": "{{count}} skipped",
+        "failed_one": "{{count}} failed",
+        "failed_other": "{{count}} failed",
+        "nothing": "nothing to do"
+      },
+      "state": {
+        "sent_one": "Sent to {{count}} family.",
+        "sent_other": "Sent to {{count}} families.",
+        "goesAt_one": "Goes to {{count}} family at {{time}}.",
+        "goesAt_other": "Goes to {{count}} families at {{time}}.",
+        "goesNow_one": "Goes to {{count}} family on the next run.",
+        "goesNow_other": "Goes to {{count}} families on the next run.",
+        "nobody": "Nobody to send to: no child is absent, or their families get no messages."
+      },
+      "reason": {
+        "todaysWriting": "Waiting: today’s message is being written.",
+        "todaysReady": "Waiting for the teacher to approve today’s message.",
+        "clipWriting": "Waiting: the lesson audio is being made.",
+        "clipReady": "Waiting for the teacher to approve the lesson audio.",
+        "templateNotApproved": "Nothing goes: the teacher hasn’t approved the evening message.",
+        "lessonNotConfirmed": "Nothing goes yet: today’s lesson isn’t confirmed.",
+        "noAttendance": "Nothing goes yet: there is no register today."
       }
     }
   },

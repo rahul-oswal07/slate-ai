@@ -37,6 +37,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<CurriculumImportFile> CurriculumImportFiles => Set<CurriculumImportFile>();
     public DbSet<CurriculumImportStep> CurriculumImportSteps => Set<CurriculumImportStep>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
+    public DbSet<JobRun> JobRuns => Set<JobRun>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -57,6 +58,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.HasOne<Teacher>().WithMany().HasForeignKey(c => c.TeacherId);
             // A curriculum a class follows can't be deleted (T-145); null = the built-in one.
             e.HasOne<StoredCurriculum>().WithMany().HasForeignKey(c => c.CurriculumId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<JobRun>(e =>
+        {
+            e.HasKey(j => j.Job);
+            e.Property(j => j.Job).HasMaxLength(40);
         });
 
         modelBuilder.Entity<StoredCurriculum>(e =>
