@@ -25,6 +25,21 @@ public enum DraftChange
 public sealed record DraftChangeResult(
     DraftChange Change, IReadOnlyDictionary<string, string[]>? Errors = null, IReadOnlyList<string>? Problems = null);
 
+public enum NewVersionChange
+{
+    Created,
+    NotFound,
+
+    /// <summary>It is a draft: edit it as it is.</summary>
+    NotPublished,
+
+    /// <summary>Another version of it is already being edited.</summary>
+    DraftExists,
+}
+
+/// <param name="DraftId">The new draft, or the one that already exists.</param>
+public sealed record NewVersionResult(NewVersionChange Change, Guid? DraftId = null);
+
 public enum ClassAssign
 {
     Applied,
@@ -63,6 +78,19 @@ public interface ICurriculumAdminStore
     /// descriptions become the curriculum's <c>LessonContents</c>.
     /// </summary>
     Task<DraftChangeResult> PublishAsync(Guid id, Guid clientRequestId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Copies a published curriculum to a new draft version (<see cref="DraftRules.NextVersion"/>) with its video links
+    /// (T-161). One draft at a time per family of versions. <paramref name="clientRequestId"/> becomes the draft's ID, so
+    /// a replay finds it.
+    /// </summary>
+    Task<NewVersionResult> CreateVersionAsync(Guid id, Guid clientRequestId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes a draft made by <see cref="CreateVersionAsync"/>. <see cref="DraftChange.NotDraft"/> for a published
+    /// curriculum and for a book's first draft, which goes with its import.
+    /// </summary>
+    Task<DraftChange> DiscardVersionAsync(Guid id, Guid clientRequestId, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>
     /// Gives the class a published curriculum, or the built-in one (null), unless that would lose lesson IDs it has
@@ -182,6 +210,9 @@ public sealed class CurriculumAdminStore(AppDbContext db) : ICurriculumAdminStor
         }
 
         db.CurriculumLessons.Remove(removed);
+        // A new version starts with the links and descriptions of the one it was copied from (T-161).
+        await db.LessonLinks.Where(l => l.CurriculumId == id && l.CompetencyId == competencyId).ExecuteDeleteAsync(cancellationToken);
+        await db.LessonContents.Where(l => l.CurriculumId == id && l.CompetencyId == competencyId).ExecuteDeleteAsync(cancellationToken);
         foreach (var row in rows.Where(r => r != removed))
         {
             var competency = JsonSerializer.Deserialize<Competency>(row.Competency, Json)!;
@@ -223,11 +254,31 @@ public sealed class CurriculumAdminStore(AppDbContext db) : ICurriculumAdminStor
         curriculum.Status = CurriculumStatuses.Published;
         curriculum.PublishedAt = now;
         // Today's message builds its spoken concept on these (T-141), now for this curriculum's lessons (T-147).
-        await db.LessonContents.Where(l => l.CurriculumId == id).ExecuteDeleteAsync(cancellationToken);
+        // A new version's unchanged descriptions keep where they came from (T-161); every other row is written again.
+        var copied = await db.LessonContents.Where(l => l.CurriculumId == id).ToDictionaryAsync(l => l.CompetencyId, cancellationToken);
         foreach (var lesson in draft.Lessons)
         {
             var (content, _) = LessonContentRules.Normalise(lesson.Extras?.Description, [.. lesson.Extras?.Examples ?? []]);
-            if (content is not null)
+            copied.Remove(lesson.Competency.Id, out var row);
+            if (content is null)
+            {
+                if (row is not null)
+                {
+                    db.LessonContents.Remove(row);
+                }
+            }
+            else if (row is not null)
+            {
+                if (row.Description != content.Description || !row.Examples.SequenceEqual(content.Examples))
+                {
+                    row.Description = content.Description;
+                    row.Examples = [.. content.Examples];
+                    row.Source = LessonContentSources.Textbook;
+                    row.UpdatedAt = now;
+                    row.EditedAt = null;
+                }
+            }
+            else
             {
                 db.LessonContents.Add(new LessonContent
                 {
@@ -241,8 +292,104 @@ public sealed class CurriculumAdminStore(AppDbContext db) : ICurriculumAdminStor
             }
         }
 
+        db.LessonContents.RemoveRange(copied.Values);
         await SaveAsync(clientRequestId, "admin-curriculum-publish", now, transaction, cancellationToken);
         return new DraftChangeResult(DraftChange.Applied);
+    }
+
+    public async Task<NewVersionResult> CreateVersionAsync(
+        Guid id, Guid clientRequestId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var rootId = await db.Curricula.Where(c => c.Id == id).Select(c => (Guid?)(c.RootId ?? c.Id)).FirstOrDefaultAsync(cancellationToken);
+        if (rootId is not { } root)
+        {
+            return new NewVersionResult(NewVersionChange.NotFound);
+        }
+
+        // One new version of a family at a time, so two admins can't both make version 2.
+        await using var transaction = await LockAsync(root, cancellationToken);
+        if (await db.Curricula.AnyAsync(c => c.Id == clientRequestId, cancellationToken))
+        {
+            return new NewVersionResult(NewVersionChange.Created, clientRequestId);
+        }
+
+        if (await ReplayedAsync(clientRequestId, cancellationToken) || await GetAsync(id, cancellationToken) is not { } published)
+        {
+            return new NewVersionResult(NewVersionChange.NotFound);
+        }
+
+        if (published.Meta.Status != CurriculumStatuses.Published)
+        {
+            return new NewVersionResult(NewVersionChange.NotPublished);
+        }
+
+        var family = await db.Curricula.Where(c => c.Id == root || c.RootId == root)
+            .Select(c => new { c.Id, c.Version, c.Status }).ToListAsync(cancellationToken);
+        if (family.FirstOrDefault(c => c.Status == CurriculumStatuses.Draft) is { } open)
+        {
+            return new NewVersionResult(NewVersionChange.DraftExists, open.Id);
+        }
+
+        var contents = await db.LessonContents.AsNoTracking().Where(l => l.CurriculumId == id).ToListAsync(cancellationToken);
+        var links = await db.LessonLinks.AsNoTracking().Where(l => l.CurriculumId == id).ToListAsync(cancellationToken);
+        var draft = DraftRules.NextVersion(
+            published,
+            contents.ToDictionary(c => c.CompetencyId, c => new LessonContentText(c.Description, c.Examples)),
+            clientRequestId,
+            family.Max(c => c.Version) + 1,
+            now);
+        db.Curricula.Add(draft.Meta);
+        db.CurriculumLessons.AddRange(draft.Lessons.Select(l => new StoredCurriculumLesson
+        {
+            CurriculumId = draft.Meta.Id,
+            CompetencyId = l.Competency.Id,
+            Sequence = l.Competency.Sequence,
+            Competency = JsonSerializer.Serialize(l.Competency, Json),
+            ReviewStatus = l.ReviewStatus,
+            Flags = [.. l.Flags],
+            Extras = JsonSerializer.Serialize(l.Extras, Json),
+        }));
+        foreach (var content in contents)
+        {
+            content.CurriculumId = draft.Meta.Id;
+            db.LessonContents.Add(content);
+        }
+
+        foreach (var link in links)
+        {
+            link.CurriculumId = draft.Meta.Id;
+            db.LessonLinks.Add(link);
+        }
+
+        await SaveAsync(clientRequestId, "admin-curriculum-version", now, transaction, cancellationToken);
+        return new NewVersionResult(NewVersionChange.Created, draft.Meta.Id);
+    }
+
+    public async Task<DraftChange> DiscardVersionAsync(
+        Guid id, Guid clientRequestId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var transaction = await LockAsync(id, cancellationToken);
+        if (await ReplayedAsync(clientRequestId, cancellationToken))
+        {
+            return DraftChange.Applied;
+        }
+
+        if (await db.Curricula.FirstOrDefaultAsync(c => c.Id == id, cancellationToken) is not { } curriculum)
+        {
+            return DraftChange.NotFound;
+        }
+
+        if (curriculum.Status != CurriculumStatuses.Draft || curriculum.Version == 1)
+        {
+            return DraftChange.NotDraft;
+        }
+
+        // Its lessons go with it (cascade); links and descriptions have no foreign key.
+        await db.LessonLinks.Where(l => l.CurriculumId == id).ExecuteDeleteAsync(cancellationToken);
+        await db.LessonContents.Where(l => l.CurriculumId == id).ExecuteDeleteAsync(cancellationToken);
+        db.Curricula.Remove(curriculum);
+        await SaveAsync(clientRequestId, "admin-curriculum-version-discard", now, transaction, cancellationToken);
+        return DraftChange.Applied;
     }
 
     public async Task<(ClassAssign Result, IReadOnlyList<string> Missing)> AssignAsync(

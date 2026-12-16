@@ -13,6 +13,7 @@ import {
   useTextbookImports,
   useUploadTextbook,
   fieldErrors,
+  versionTitle,
 } from './useCurricula'
 
 const MEDIA = ['kn', 'en', 'te', 'ta', 'hi'] as const
@@ -216,7 +217,7 @@ function CurriculaSections({ data }: { data: Curricula }) {
           {data.curricula.map((c) => (
             <li key={c.id} className="flex flex-col gap-1 rounded-card bg-panel p-3">
               <Link to={`/admin/curriculum/${c.id}`} className="text-label text-primary-strong underline">
-                {c.title}
+                {versionTitle(t, c)}
               </Link>
               <span className="text-body">
                 {c.status === 'published'
@@ -282,7 +283,7 @@ function ClassRow({
           <option value="">{t('admin.curriculum.builtInOption', { lessons: builtIn })}</option>
           {published.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.title}
+              {versionTitle(t, c)}
             </option>
           ))}
         </select>

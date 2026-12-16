@@ -1239,6 +1239,9 @@ namespace SlateAi.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("FromVersion")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Grade")
                         .HasColumnType("integer");
 
@@ -1252,6 +1255,9 @@ namespace SlateAi.Api.Data.Migrations
 
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RootId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1268,7 +1274,15 @@ namespace SlateAi.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.HasKey("Id");
+
+                    b.HasIndex("RootId", "Version")
+                        .IsUnique();
 
                     b.ToTable("Curricula", (string)null);
                 });

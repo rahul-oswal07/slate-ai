@@ -54,6 +54,7 @@ Spec: [`spec.md`](spec.md)
   - Shows the import's notes about the book, then chapters → lessons, each with To check or Checked and its notes.
   - In a draft each lesson can be edited: names (te/ta/hi drafts), key words, printed page, earlier lessons it needs, practice kind, the book's exercises with the app's answers beside them, example problems, description and worked examples, other exercises and pictures as words. "Checked" marks it ready; a lesson can also be removed.
   - Publish is enabled once every lesson is checked and the curriculum passes the file rules; until then it lists what stops it. A published curriculum is read only.
+  - **New version** on a published curriculum copies it to a draft, "Copied from version N", with every lesson checked; a lesson that is then changed goes back to To check. One new version at a time; it can be discarded, after asking. Version 2 and later show their number wherever a curriculum is named (T-161). These kn, te, ta and hi strings are drafts for Monika.
 - The kn, te, ta and hi strings of the curriculum pages are drafts for Monika (T-147).
 - `GET /api/admin/lesson-feedback` (API only, no page) lists teachers' confirmations over A1's match as A1 eval cases, newest 500, `?from=YYYY-MM-DD` optional (T-102).
 - Every admin page and every `/api/admin` route open only to a signed-in admin: a teacher whose phone is in the server's `Admin__Phones` (T-148, D-131). With none listed, nobody can open them.

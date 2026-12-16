@@ -24,7 +24,7 @@ Spec: [`spec.md`](spec.md)
 ## Known gaps and drafts
 
 - Lesson descriptions (`LessonContents`) and video links (`LessonLinks`) are per curriculum (T-147). Publishing writes a curriculum's descriptions; both are edited on `/admin/lesson-links`, which has a curriculum picker (T-160).
-- A published curriculum can't be edited; a fix means a new import.
+- A published curriculum can't be edited. A fix is a **new version** (T-161): a draft copy with the same lesson IDs, descriptions and video links, published on its own; classes stay on the old one until moved.
 - The teacher's app keeps a class's lesson list until it reloads, so a class moved to another curriculum sees it after a reload.
 
 - Only 13 have a practice rule, so the other 47 get no catch-up yet.

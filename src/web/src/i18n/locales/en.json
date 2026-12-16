@@ -1258,7 +1258,16 @@
       "saved": "Saved.",
       "removeLesson": "Remove this lesson",
       "removeLessonConfirm": "Yes, remove it",
-      "notSaved": "Not saved: {{detail}}"
+      "notSaved": "Not saved: {{detail}}",
+      "versionTitle": "{{title}} · version {{version}}",
+      "fromVersion": "Copied from version {{version}}.",
+      "newVersion": "New version",
+      "newVersionIntro": "To correct something, make a new version: a draft with the same lessons, descriptions and video links. This one stays as it is, and its classes stay on it until you move them.",
+      "versionOpen": "A new version is already being edited.",
+      "openVersion": "Open it",
+      "discardVersion": "Discard this version",
+      "discardVersionConfirm": "Yes, discard this version and its changes",
+      "savedCheckAgain": "Saved. The lesson changed, so check it, tick “Checked” and save again."
     },
     "gate": {
       "signInLead": "Sign in with an admin's phone number and PIN to open these pages.",

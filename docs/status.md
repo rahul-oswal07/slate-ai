@@ -33,7 +33,7 @@ Read this first in any new session. Then the map in [`README.md`](README.md), th
 7. **The textbook curriculum on prod** (#310, D-125): tag the next version when wanted. Follow-ups:
    - video links for a stored curriculum (built in T-160, not merged);
    - a hand-checked exercise list for a few pages, so the A10 eval can measure exercise accuracy (`quality.md` §2);
-   - correcting a published curriculum (now a new import).
+   - correcting a published curriculum (built in T-161 as a new version, not merged).
 
 ## Evidence
 

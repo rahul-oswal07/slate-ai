@@ -1,15 +1,24 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { AdminPage, AdminQuery } from './AdminPage'
 import { DraftLessonEditor } from './DraftLessonEditor'
-import { type AdminCurriculumLesson, type CurriculumView, useCurriculum, usePublishCurriculum } from './useCurricula'
+import {
+  type AdminCurriculumLesson,
+  type CurriculumView,
+  useCurriculum,
+  useDiscardVersion,
+  useNewVersion,
+  usePublishCurriculum,
+  versionTitle,
+} from './useCurricula'
 
 /**
  * `/admin/curriculum/:id` (T-147, D-125): a curriculum's chapters and lessons. A draft's lessons are checked and edited
  * one by one; once every lesson is reviewed and the curriculum passes the curriculum rules, Publish fixes it for good and
- * classes can follow it.
+ * classes can follow it. A published one is corrected as a new version (T-161): a draft copy with every lesson checked,
+ * which can be discarded; the published one and its classes stay as they are.
  */
 export function CurriculumReviewScreen() {
   const { t } = useTranslation()
@@ -17,11 +26,11 @@ export function CurriculumReviewScreen() {
   const curriculum = useCurriculum(id)
 
   return (
-    <AdminPage title={curriculum.data?.summary.title ?? t('admin.curriculum.title')}>
+    <AdminPage title={curriculum.data ? versionTitle(t, curriculum.data.summary) : t('admin.curriculum.title')}>
       <Link to="/admin/curriculum" className="btn-link min-h-target self-start">
         {t('admin.curriculum.back')}
       </Link>
-      <AdminQuery query={curriculum}>{(view) => <Review view={view} />}</AdminQuery>
+      <AdminQuery query={curriculum}>{(view) => <Review key={view.summary.id} view={view} />}</AdminQuery>
     </AdminPage>
   )
 }
@@ -37,6 +46,9 @@ function Review({ view }: { view: CurriculumView }) {
           ? t('admin.curriculum.draft', { lessons: view.summary.lessons, needsReview: view.summary.needsReview })
           : t('admin.curriculum.published', { lessons: view.summary.lessons, classes: view.summary.classes })}
       </p>
+      {view.summary.fromVersion && (
+        <p className="text-body text-ink-muted">{t('admin.curriculum.fromVersion', { version: view.summary.fromVersion })}</p>
+      )}
       {view.notes.length > 0 && (
         <ul className="flex list-disc flex-col gap-1 pl-5 text-body" lang="en">
           {view.notes.map((note) => (
@@ -44,7 +56,8 @@ function Review({ view }: { view: CurriculumView }) {
           ))}
         </ul>
       )}
-      {draft && <Publish view={view} />}
+      {draft ? <Publish view={view} /> : <NewVersion id={view.summary.id} />}
+      {draft && view.summary.fromVersion && <DiscardVersion id={view.summary.id} />}
       {view.chapters.map((chapter) => (
         <section key={chapter.number} aria-labelledby={`chapter-${chapter.number}`} className="flex flex-col gap-2">
           <h2 id={`chapter-${chapter.number}`} className="text-body-lg font-semibold">
@@ -97,6 +110,73 @@ function Publish({ view }: { view: CurriculumView }) {
       <button type="button" disabled={shown.length > 0 || publish.isPending} onClick={() => void run()} className="btn-primary w-auto self-start">
         {t('admin.curriculum.publish')}
       </button>
+    </div>
+  )
+}
+
+function NewVersion({ id }: { id: string }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const create = useNewVersion(id)
+  // A 409 names the version that is already being edited.
+  const open = create.error instanceof ApiError && create.error.status === 409 ? (create.error.body as { draftId?: string }).draftId : undefined
+
+  return (
+    <div className="flex flex-col gap-2 rounded-card bg-panel p-3">
+      <p className="text-body">{t('admin.curriculum.newVersionIntro')}</p>
+      {open ? (
+        <p role="alert" className="text-body">
+          {t('admin.curriculum.versionOpen')}{' '}
+          <Link to={`/admin/curriculum/${open}`} className="text-primary-strong underline">
+            {t('admin.curriculum.openVersion')}
+          </Link>
+        </p>
+      ) : (
+        create.isError && (
+          <p role="alert" className="text-caption text-error">
+            {t('admin.curriculum.saveFailed')}
+          </p>
+        )
+      )}
+      <button
+        type="button"
+        disabled={create.isPending}
+        onClick={() => create.mutate(undefined, { onSuccess: (view) => void navigate(`/admin/curriculum/${view.summary.id}`) })}
+        className="btn-secondary w-auto self-start"
+      >
+        {t('admin.curriculum.newVersion')}
+      </button>
+    </div>
+  )
+}
+
+function DiscardVersion({ id }: { id: string }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const discard = useDiscardVersion(id)
+  const [confirming, setConfirming] = useState(false)
+
+  return (
+    <div className="flex flex-col gap-1">
+      {confirming ? (
+        <button
+          type="button"
+          disabled={discard.isPending}
+          onClick={() => discard.mutate(undefined, { onSuccess: () => void navigate('/admin/curriculum') })}
+          className="btn-link min-h-target self-start text-error"
+        >
+          {t('admin.curriculum.discardVersionConfirm')}
+        </button>
+      ) : (
+        <button type="button" onClick={() => setConfirming(true)} className="btn-link min-h-target self-start">
+          {t('admin.curriculum.discardVersion')}
+        </button>
+      )}
+      {discard.isError && (
+        <p role="alert" className="text-caption text-error">
+          {t('admin.curriculum.saveFailed')}
+        </p>
+      )}
     </div>
   )
 }

@@ -8,6 +8,7 @@ namespace SlateAi.Api.Features.Admin;
 public sealed record AdminClassTeacher(Guid Id, string Name, bool Main);
 
 /// <param name="CurriculumTitle">The published curriculum it follows; null: the built-in one.</param>
+/// <param name="CurriculumVersion">Its version (T-161); null: the built-in one.</param>
 /// <param name="CanDelete">True only while it has no children and nothing recorded: no register, lesson or catch-up.</param>
 public sealed record AdminClass(
     Guid Id,
@@ -17,7 +18,8 @@ public sealed record AdminClass(
     string? CurriculumTitle,
     int Children,
     bool CanDelete,
-    IReadOnlyList<AdminClassTeacher> Teachers);
+    IReadOnlyList<AdminClassTeacher> Teachers,
+    int? CurriculumVersion = null);
 
 public sealed record AdminTeacherChoice(Guid Id, string Name);
 
@@ -70,6 +72,7 @@ public sealed class AdminClassStore(AppDbContext db) : IAdminClassStore
                 c.Grade,
                 c.Medium,
                 c.TeacherId,
+                CurriculumVersion = db.Curricula.Where(k => k.Id == c.CurriculumId).Select(k => (int?)k.Version).FirstOrDefault(),
                 CurriculumTitle = db.Curricula.Where(k => k.Id == c.CurriculumId).Select(k => k.Title).FirstOrDefault(),
                 Children = db.Children.Count(k => k.ClassId == c.Id),
                 Recorded = db.Attendance.Any(a => a.ClassId == c.Id)
@@ -96,7 +99,8 @@ public sealed class AdminClassStore(AppDbContext db) : IAdminClassStore
                 teachers[c.Id]
                     .Select(t => new AdminClassTeacher(t.Id, t.DisplayName, t.Id == c.TeacherId))
                     .OrderByDescending(t => t.Main).ThenBy(t => t.Name, StringComparer.Ordinal)
-                    .ToList()))
+                    .ToList(),
+                c.CurriculumVersion))
             .ToList();
     }
 

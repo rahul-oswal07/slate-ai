@@ -31,3 +31,4 @@ He chose four things:
 ## Notes
 
 - 17 Nov 2026: accepted by Rahul (per class, describe pictures, admin page, known types + "other"). Build after the finale on 18 Nov, so staging doesn't change under the judges.
+- 17 Dec 2026 (T-161): "a change is a new curriculum" now also means a new version: a draft copied from a published one, with the same lesson IDs. The rules above don't change: the published one stays as it is, and a class moves only when no lesson it used is lost.
