@@ -57,6 +57,16 @@ public sealed class CurriculumProviderTests
     }
 
     [Fact]
+    public async Task Finds_the_built_in_and_a_published_curriculum_by_ID_and_nothing_else_T160()
+    {
+        Give(ClassId, Shapes());
+
+        Assert.Same(BuiltIn, await Provider().FindAsync(BuiltInCurriculum.Id, Ct));
+        Assert.Equal(2, (await Provider().FindAsync(Stored, Ct))!.All.Count);
+        Assert.Null(await Provider().FindAsync(Guid.NewGuid(), Ct));
+    }
+
+    [Fact]
     public async Task A_stored_curriculum_gets_every_check_a_file_gets()
     {
         // Changed in the database by hand: a prerequisite cycle the publish step would have refused.

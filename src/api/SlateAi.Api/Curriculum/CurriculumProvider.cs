@@ -16,11 +16,17 @@ public interface ICurriculumProvider
     /// for the built-in one.
     /// </summary>
     Task<Guid> IdForClassAsync(Guid classId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The published curriculum with this ID, or the built-in one for <see cref="BuiltInCurriculum.Id"/>; null when there
+    /// is none or it is a draft (T-160).
+    /// </summary>
+    Task<CurriculumGraph?> FindAsync(Guid curriculumId, CancellationToken cancellationToken);
 }
 
 /// <summary>
 /// The curriculum from <c>data/curriculum/*.json</c>, checked at startup (T-05). Classes without a stored curriculum use
-/// it; the admin lesson-link and lesson-content pages and the lesson-content file describe it.
+/// it, and the lesson-content file describes it.
 /// </summary>
 public sealed record BuiltInCurriculum(CurriculumGraph Graph)
 {
@@ -46,7 +52,17 @@ public sealed class CurriculumProvider(ICurriculumStore store, BuiltInCurriculum
 
     public async Task<CurriculumGraph> ForClassAsync(Guid classId, CancellationToken cancellationToken)
     {
-        if (await store.GetClassCurriculumIdAsync(classId, cancellationToken) is not { } curriculumId)
+        var curriculumId = await IdForClassAsync(classId, cancellationToken);
+
+        // Publishing checks the whole curriculum and only a published one can be given to a class, so a failure here
+        // means the database was changed by hand: fail loudly rather than teach from the wrong book.
+        return await FindAsync(curriculumId, cancellationToken)
+               ?? throw new InvalidOperationException($"Class {classId} follows curriculum {curriculumId}, which is not published.");
+    }
+
+    public async Task<CurriculumGraph?> FindAsync(Guid curriculumId, CancellationToken cancellationToken)
+    {
+        if (curriculumId == BuiltInCurriculum.Id)
         {
             return builtIn.Graph;
         }
@@ -56,10 +72,11 @@ public sealed class CurriculumProvider(ICurriculumStore store, BuiltInCurriculum
             return cached;
         }
 
-        // Publishing checks the whole curriculum and only a published one can be given to a class, so a failure here
-        // means the database was changed by hand: fail loudly rather than teach from the wrong book.
-        var file = await store.GetPublishedAsync(curriculumId, cancellationToken)
-                   ?? throw new InvalidOperationException($"Class {classId} follows curriculum {curriculumId}, which is not published.");
+        if (await store.GetPublishedAsync(curriculumId, cancellationToken) is not { } file)
+        {
+            return null;
+        }
+
         var graph = CurriculumLoader.Load([($"curriculum {curriculumId}", file)]);
         cache.Add(curriculumId, graph);
         return graph;

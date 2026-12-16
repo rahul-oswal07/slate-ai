@@ -23,7 +23,7 @@ Spec: [`spec.md`](spec.md)
 
 ## Known gaps and drafts
 
-- Lesson descriptions (`LessonContents`) and video links (`LessonLinks`) are per curriculum (T-147). Publishing writes a curriculum's descriptions. Video links for a stored curriculum can't be set yet: `/admin/lesson-links` edits the built-in one's only.
+- Lesson descriptions (`LessonContents`) and video links (`LessonLinks`) are per curriculum (T-147). Publishing writes a curriculum's descriptions; both are edited on `/admin/lesson-links`, which has a curriculum picker (T-160).
 - A published curriculum can't be edited; a fix means a new import.
 - The teacher's app keeps a class's lesson list until it reloads, so a class moved to another curriculum sees it after a reload.
 

@@ -1,13 +1,17 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { createQueryClient } from '../../app/queryClient'
 import { initI18n } from '../../i18n'
 import { LessonLinksAdminScreen } from './LessonLinksAdminScreen'
 import type { AdminLessonLink, AdminLessonLinks } from './useAdmin'
+import type { Curricula, CurriculumSummary } from './useCurricula'
 
 const i18n = initI18n()
+const curriculum = (id: string, title: string, status: CurriculumSummary['status']): CurriculumSummary => ({
+  id, title, status, grade: 3, subject: 'maths', medium: 'kn', lessons: 1, needsReview: 0, flagged: 0, classes: 0,
+})
 const diksha = 'https://diksha.gov.in/play/content/do_1'
 
 const lessons: AdminLessonLink[] = [
@@ -17,8 +21,9 @@ const lessons: AdminLessonLink[] = [
 ]
 
 /** The admin API (admin only, D-131): GET lists the stored links; PUT stores one (blank removes it) or refuses non-https (400). */
-function stubApi(initial: Record<string, string> = {}) {
+function stubApi(initial: Record<string, string> = {}, curricula: CurriculumSummary[] = []) {
   const stored = new Map(Object.entries(initial))
+  const otherLinks = new Map<string, string>()
   const calls: { method: string; url: string; body: { url?: string } | null }[] = []
   const list = (): AdminLessonLinks => {
     const withUrl = lessons.map((lesson) => ({ ...lesson, url: stored.get(lesson.id) ?? null }))
@@ -35,6 +40,19 @@ function stubApi(initial: Record<string, string> = {}) {
       const method = init?.method ?? 'GET'
       const body = init?.body ? (JSON.parse(String(init.body)) as { url?: string }) : null
       calls.push({ method, url: String(input), body })
+      if (String(input) === '/api/admin/curricula') {
+        return Response.json({ curricula, classes: [], builtInLessons: lessons.length } satisfies Curricula)
+      }
+      const other = new URL(String(input), 'https://slate.test').searchParams.get('curriculum')
+      if (other && method === 'GET') {
+        // Another book's lessons, with the built-in one's first lesson ID and its own link.
+        const own = { ...lessons[0], nameEn: 'Comparing in the new book', url: otherLinks.get(other) ?? null }
+        return Response.json({ chapters: [{ number: 1, nameKn: 'ಆಕಾರ', nameEn: 'Shapes', lessons: [own] }] })
+      }
+      if (other) {
+        otherLinks.set(other, body?.url ?? '')
+        return Response.json({ ...lessons[0], url: body?.url })
+      }
       if (method === 'PUT') {
         const id = decodeURIComponent(String(input).split('/').pop() ?? '')
         const sent = (body?.url ?? '').trim()
@@ -51,7 +69,7 @@ function stubApi(initial: Record<string, string> = {}) {
       return Response.json(list())
     }),
   )
-  return { calls, stored }
+  return { calls, stored, otherLinks }
 }
 
 function renderAt(url = '/admin/lesson-links') {
@@ -71,7 +89,10 @@ describe('LessonLinksAdminScreen (T-94)', () => {
     await i18n.changeLanguage('en')
   })
 
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
 
   it('chapters start folded, each with how many lessons have a link', async () => {
     stubApi({ 'M3.BRIDGE.COMPARE': diksha })
@@ -185,5 +206,48 @@ describe('LessonLinksAdminScreen (T-94)', () => {
     expect(input).toHaveValue(diksha)
     expect(screen.queryByRole('button', { name: 'Save all' })).not.toBeInTheDocument()
     expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+  })
+
+  it('has no curriculum picker until a textbook curriculum is published (T-160)', async () => {
+    stubApi({}, [curriculum('draft-1', 'Class 3 draft', 'draft')])
+    renderAt()
+
+    expect(await chapter(/Bridge course/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Curriculum')).not.toBeInTheDocument()
+  })
+
+  it('edits the chosen curriculum’s links and remembers the choice (T-160)', async () => {
+    const { calls, stored, otherLinks } = stubApi({}, [curriculum('c-1', 'Maths part 1', 'published')])
+    renderAt()
+    expect(await chapter(/Bridge course/)).toBeInTheDocument()
+
+    await userEvent.selectOptions(screen.getByLabelText('Curriculum'), 'Maths part 1 (1 lessons)')
+    await userEvent.click(await chapter(/Shapes/))
+    expect(screen.queryByRole('button', { name: /Bridge course/ })).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText(/Comparing in the new book/), diksha)
+
+    // The typed link belongs to this curriculum: no switching until it is saved or discarded.
+    expect(screen.getByLabelText('Curriculum')).toBeDisabled()
+    expect(screen.getByText('Save or discard your changes to choose another curriculum.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    await waitFor(() => expect(screen.getByLabelText('Curriculum')).toBeEnabled())
+
+    expect(otherLinks.get('c-1')).toBe(diksha)
+    expect(stored.size).toBe(0)
+    expect(calls.find((c) => c.method === 'PUT')?.url).toBe('/api/admin/lesson-links/M3.BRIDGE.COMPARE?curriculum=c-1')
+    expect(localStorage.getItem('slate.admin.linksCurriculum')).toBe('c-1')
+  })
+
+  it('opens on the remembered curriculum, or the built-in one when it is gone (T-160)', async () => {
+    localStorage.setItem('slate.admin.linksCurriculum', 'c-1')
+    stubApi({}, [curriculum('c-1', 'Maths part 1', 'published')])
+    renderAt()
+    expect(await chapter(/Shapes/)).toBeInTheDocument()
+    cleanup()
+
+    stubApi({}, [curriculum('c-2', 'Another book', 'published')])
+    renderAt()
+    expect(await chapter(/Bridge course/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Curriculum')).toHaveValue('')
   })
 })

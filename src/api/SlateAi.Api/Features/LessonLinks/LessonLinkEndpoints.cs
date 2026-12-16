@@ -17,9 +17,10 @@ public sealed record AdminLessonLinksResponse(IReadOnlyList<AdminLessonLinkChapt
 public sealed record SetLessonLinkRequest(Guid ClientRequestId, string? Url);
 
 /// <summary>
-/// The admin page for lesson links (T-94, D-106): every chapter and lesson of the curriculum with its video link. Whoever
-/// sets a link here has checked it; code then copies it into a new today's message for that lesson. Admin only,
-/// like the other admin pages (D-131).
+/// The admin page for lesson links (T-94, D-106): every chapter and lesson of one curriculum with its video link. Whoever
+/// sets a link here has checked it; code then copies it into a new today's message for that lesson, for the classes that
+/// follow that curriculum. <c>?curriculum=</c> names a published curriculum; without it, the built-in one (T-160). Admin
+/// only, like the other admin pages (D-131).
 /// </summary>
 public static class LessonLinkEndpoints
 {
@@ -32,31 +33,38 @@ public static class LessonLinkEndpoints
         app.MapGet("/api/admin/lesson-links", GetAsync)
             .WithTags("Admin")
             .WithSummary("Every chapter and lesson with its video link (T-94) and its description and examples (T-141)")
-            .WithDescription("Admin only (D-131).");
+            .WithDescription(
+                "Of the published curriculum in ?curriculum=, or the built-in one without it (T-160). 404 for a curriculum that " +
+                "doesn't exist or is a draft. Admin only (D-131).");
 
         app.MapPut("/api/admin/lesson-links/{competencyId}", SetAsync)
             .WithTags("Admin")
             .WithSummary("Set or remove one lesson's video link (T-94)")
             .WithDescription(
                 $"Body {{ clientRequestId, url }}: any absolute https URL, or blank to remove it; idempotent per clientRequestId. " +
-                "400 for another kind of URL, 404 for a lesson not in the curriculum. A new today's message for the lesson " +
-                "copies the link. Admin only (D-131).");
+                "400 for another kind of URL, 404 for a lesson not in the curriculum (?curriculum=, or the built-in one). A new " +
+                "today's message for the lesson copies the link, for the classes that follow that curriculum. Admin only (D-131).");
         return app;
     }
 
-    private static async Task<Ok<AdminLessonLinksResponse>> GetAsync(
+    private static async Task<Results<Ok<AdminLessonLinksResponse>, NotFound>> GetAsync(
+        Guid? curriculum,
         HttpContext http,
         ILessonLinkStore store,
         ILessonContentStore contents,
-        BuiltInCurriculum builtIn,
+        ICurriculumProvider curricula,
         CancellationToken cancellationToken)
     {
-        var links = await store.GetAllAsync(BuiltInCurriculum.Id, cancellationToken);
-        var content = await contents.GetAllAsync(BuiltInCurriculum.Id, cancellationToken);
-        // This page lists the built-in curriculum's lessons (T-145).
-        var curriculum = builtIn.Graph;
-        var titles = curriculum.Chapters.ToDictionary(c => c.Number);
-        var chapters = curriculum.All
+        var curriculumId = curriculum ?? BuiltInCurriculum.Id;
+        if (await curricula.FindAsync(curriculumId, cancellationToken) is not { } graph)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var links = await store.GetAllAsync(curriculumId, cancellationToken);
+        var content = await contents.GetAllAsync(curriculumId, cancellationToken);
+        var titles = graph.Chapters.ToDictionary(c => c.Number);
+        var chapters = graph.All
             .GroupBy(c => c.Chapter)
             .OrderBy(g => g.Key)
             .Select(g => new AdminLessonLinkChapter(
@@ -73,14 +81,16 @@ public static class LessonLinkEndpoints
 
     private static async Task<Results<Ok<AdminLessonLink>, NotFound, ValidationProblem>> SetAsync(
         string competencyId,
+        Guid? curriculum,
         SetLessonLinkRequest request,
         HttpContext http,
         ILessonLinkStore store,
-        BuiltInCurriculum builtIn,
+        ICurriculumProvider curricula,
         TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        if (builtIn.Graph.Get(competencyId) is not { } lesson)
+        var curriculumId = curriculum ?? BuiltInCurriculum.Id;
+        if ((await curricula.FindAsync(curriculumId, cancellationToken))?.Get(competencyId) is not { } lesson)
         {
             return TypedResults.NotFound();
         }
@@ -102,7 +112,7 @@ public static class LessonLinkEndpoints
             return TypedResults.ValidationProblem(errors);
         }
 
-        var stored = await store.SetAsync(request.ClientRequestId, BuiltInCurriculum.Id, lesson.Id, url, clock.GetUtcNow(), cancellationToken);
+        var stored = await store.SetAsync(request.ClientRequestId, curriculumId, lesson.Id, url, clock.GetUtcNow(), cancellationToken);
         AdminEndpoints.NoStore(http);
         return TypedResults.Ok(new AdminLessonLink(lesson.Id, lesson.NameKn, lesson.NameEn, lesson.TextbookPage, stored));
     }

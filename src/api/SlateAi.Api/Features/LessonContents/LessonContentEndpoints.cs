@@ -34,22 +34,24 @@ public static class LessonContentEndpoints
             .WithDescription(
                 "Body { clientRequestId, description, examples[] }: a description of at most 700 characters and 1–4 " +
                 "examples of at most 200, no braces; all blank removes it. Idempotent per clientRequestId. 400 for text " +
-                "that breaks the rules, 404 for a lesson not in the curriculum. A new today's message for the lesson " +
+                "that breaks the rules, 404 for a lesson not in the curriculum (the published one in ?curriculum=, or the " +
+                "built-in one without it, T-160). A new today's message for the lesson " +
                 "builds its spoken concept on it; the startup load never overwrites an edit. Admin only (D-131).");
         return app;
     }
 
     private static async Task<Results<Ok<AdminLessonContent>, NoContent, NotFound, ValidationProblem>> SetAsync(
         string competencyId,
+        Guid? curriculum,
         SetLessonContentRequest request,
         HttpContext http,
         ILessonContentStore store,
-        BuiltInCurriculum builtIn,
+        ICurriculumProvider curricula,
         TimeProvider clock,
         CancellationToken cancellationToken)
     {
-        // The file and this page describe the built-in curriculum (T-145).
-        if (builtIn.Graph.Get(competencyId) is not { } lesson)
+        var curriculumId = curriculum ?? BuiltInCurriculum.Id;
+        if ((await curricula.FindAsync(curriculumId, cancellationToken))?.Get(competencyId) is not { } lesson)
         {
             return TypedResults.NotFound();
         }
@@ -65,7 +67,7 @@ public static class LessonContentEndpoints
             return TypedResults.ValidationProblem(errors);
         }
 
-        var stored = await store.SetAsync(request.ClientRequestId, BuiltInCurriculum.Id, lesson.Id, content, clock.GetUtcNow(), cancellationToken);
+        var stored = await store.SetAsync(request.ClientRequestId, curriculumId, lesson.Id, content, clock.GetUtcNow(), cancellationToken);
         AdminEndpoints.NoStore(http);
         return AdminLessonContent.From(stored) is { } result ? TypedResults.Ok(result) : TypedResults.NoContent();
     }

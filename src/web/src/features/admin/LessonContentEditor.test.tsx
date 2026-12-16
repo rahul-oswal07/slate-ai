@@ -6,8 +6,10 @@ import { createQueryClient } from '../../app/queryClient'
 import { initI18n } from '../../i18n'
 import { LessonLinksAdminScreen } from './LessonLinksAdminScreen'
 import type { AdminLessonContent, AdminLessonLink, AdminLessonLinks } from './useAdmin'
+import type { Curricula } from './useCurricula'
 
 const i18n = initI18n()
+const noCurricula: Curricula = { curricula: [], classes: [], builtInLessons: 3 }
 
 const lessons: AdminLessonLink[] = [
   { id: 'M3.BRIDGE.COMPARE', nameKn: 'ಹೆಚ್ಚು – ಕಡಿಮೆ – ಸಮ', nameEn: 'More, less, equal', textbookPage: { book: 'nalikali', part: 1, page: 4 }, url: null },
@@ -43,6 +45,9 @@ function stubApi(initial: Record<string, AdminLessonContent> = {}) {
         const saved: AdminLessonContent = { description: body.description.trim(), examples, source: 'edited' }
         stored.set(id, saved)
         return Response.json(saved)
+      }
+      if (url === '/api/admin/curricula') {
+        return Response.json(noCurricula)
       }
       const list: AdminLessonLinks = {
         chapters: [

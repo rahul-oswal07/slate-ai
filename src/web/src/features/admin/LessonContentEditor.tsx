@@ -14,7 +14,7 @@ const sourceKey = {
  * examples, which today's message's spoken explanation is built on, where they came from, and an editor. An edit here
  * is kept: a deploy never overwrites it. Saved on its own, apart from the video links' Save all bar.
  */
-export function LessonContentEditor({ lesson }: { lesson: AdminLessonLink }) {
+export function LessonContentEditor({ lesson, curriculumId }: { lesson: AdminLessonLink; curriculumId: string | null }) {
   const { t } = useTranslation()
   const content = lesson.content ?? null
   const [editing, setEditing] = useState(false)
@@ -29,6 +29,7 @@ export function LessonContentEditor({ lesson }: { lesson: AdminLessonLink }) {
       {editing ? (
         <Form
           lesson={lesson}
+          curriculumId={curriculumId}
           content={content}
           onDone={(didSave) => {
             setEditing(false)
@@ -80,16 +81,18 @@ function Content({ content }: { content: AdminLessonContent }) {
 
 function Form({
   lesson,
+  curriculumId,
   content,
   onDone,
 }: {
   lesson: AdminLessonLink
+  curriculumId: string | null
   content: AdminLessonContent | null
   onDone: (saved: boolean) => void
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const set = useSetLessonContent()
+  const set = useSetLessonContent(curriculumId)
   const [description, setDescription] = useState(content?.description ?? '')
   const [examples, setExamples] = useState(content?.examples.join('\n') ?? '')
   const [problem, setProblem] = useState<'refused' | 'failed' | null>(null)
