@@ -62,3 +62,23 @@ export function useTestSend() {
       }),
   })
 }
+
+/** What this server has for WhatsApp (T-156): secrets only as set or not. */
+export interface WhatsAppSetup {
+  channel: 'demo' | 'whatsapp'
+  accessTokenSet: boolean
+  phoneNumberIdSet: boolean
+  appSecretSet: boolean
+  verifyTokenSet: boolean
+  chatLesson: boolean
+  lastWebhookAt: string | null
+  templates: { kind: Delivery['kind'] | 'chatLesson'; name: string | null; languages: string[] }[]
+}
+
+export function useWhatsAppSetup() {
+  return useQuery({
+    queryKey: ['admin', 'whatsapp-setup'],
+    queryFn: () => api<WhatsAppSetup>('/api/admin/whatsapp/setup'),
+    retry: false,
+  })
+}

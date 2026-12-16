@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #334 |
 | Owner | R |
 | Screens | admin, delivery |
@@ -31,4 +31,5 @@ Whether WhatsApp works on a server depends on App Service settings nobody can se
 
 ## Notes
 
+- 16 Dec 2026: built as a section at the bottom of `/admin/deliveries`. `GET /api/admin/whatsapp/setup`, no migration: the last webhook event is the newest `ProcessedRequests` row of `whatsapp-webhook`, so an event that was refused or carried no message doesn't count. It asks Meta nothing: a token that is set but expired shows only in the test send. Not done: a run in the browser, screenshots and axe (Rahul tests later).
 - 27 Nov 2026: proposed.

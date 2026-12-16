@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SlateAi.Api.Data;
 using SlateAi.Api.Data.Entities;
 using SlateAi.Api.Features.Attendance;
+using SlateAi.Api.Features.WhatsAppChat;
 
 namespace SlateAi.Api.Features.Delivery;
 
@@ -42,6 +43,9 @@ public interface IDeliveryLogStore
 
     /// <summary>Puts a failed delivery back to waiting, with its tries counted from 0 again. It makes no new message.</summary>
     Task<DeliveryRetry> RetryAsync(Guid clientRequestId, Guid id, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>When Meta's webhook last brought a family's tap or reply (T-106, T-156); null when it never has.</summary>
+    Task<DateTimeOffset?> GetLastWebhookAtAsync(CancellationToken cancellationToken);
 }
 
 public sealed class DeliveryLogStore(AppDbContext db) : IDeliveryLogStore
@@ -74,6 +78,11 @@ public sealed class DeliveryLogStore(AppDbContext db) : IDeliveryLogStore
                     d.Status, d.Channel, d.LastError, d.Attempts, d.CreatedAt, d.LastTriedAt, d.SentAt))
             .ToListAsync(cancellationToken);
     }
+
+    public Task<DateTimeOffset?> GetLastWebhookAtAsync(CancellationToken cancellationToken) =>
+        db.ProcessedRequests
+            .Where(r => r.Endpoint == WhatsAppChatStore.Endpoint)
+            .MaxAsync(r => (DateTimeOffset?)r.CreatedAt, cancellationToken);
 
     public async Task<DeliveryRetry> RetryAsync(Guid clientRequestId, Guid id, DateTimeOffset now, CancellationToken cancellationToken)
     {
