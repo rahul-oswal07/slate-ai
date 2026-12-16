@@ -106,6 +106,20 @@ public sealed class LessonAudioGeneratorTests
     }
 
     [Fact]
+    public async Task With_Claude_down_the_row_fails_after_one_ask_and_nothing_is_spoken()
+    {
+        // T-196 drill, A8.
+        _llm.Failure = LlmFailure.Unavailable;
+        var row = await RowAsync(ClassId, "te");
+
+        await Generator(_evening).GenerateAsync(new LessonAudioJob(row, false), Ct);
+
+        Assert.Equal((LessonAudioStatus.Failed, "error:Unavailable"), (_store.Rows.Single().Status, _store.Rows.Single().Verdict));
+        Assert.Single(_llm.Requests);
+        Assert.Empty(_tts.Texts);
+    }
+
+    [Fact]
     public async Task Audio_over_the_limit_is_failed_and_not_kept()
     {
         _tts.Seconds = 60; // disclosure 60 + lesson 60 > 95

@@ -37,14 +37,23 @@ public sealed class Compressor(
         // Children who missed the same lessons on the same days get the same request: ask Claude once per request, and
         // tag that call with all of them (T-73).
         var results = new List<A2Result>();
+        string? down = null;
         foreach (var group in inputs.Where(i => skip?.Contains(i.ChildId) != true).GroupBy(i => UserContent(i, curriculum), StringComparer.Ordinal))
         {
+            // She waits for this request: once Claude couldn't be reached, retries included, the rest get the rule at once (T-196).
+            if (down is not null)
+            {
+                results.AddRange(group.Select(input => A2Validator.Rule(input, down)));
+                continue;
+            }
+
             A2Result answer;
             using (AiCallScope.For(group.Select(i => i.ChildId).ToList()))
             {
                 answer = await CompressAsync(group.First(), curriculum, cancellationToken);
             }
 
+            down = LlmException.CouldNotAsk(answer.Verdict) ? answer.Verdict : null;
             results.AddRange(group.Select(input => answer with { ChildId = input.ChildId }));
         }
 

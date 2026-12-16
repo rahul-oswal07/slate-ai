@@ -119,6 +119,11 @@ public sealed class CatchUpWriter(
             {
                 // Keep a verified-but-flawed earlier attempt rather than nothing.
                 outcome = outcome?.Content is not null ? outcome : new ScriptOutcome(PackageStatus.Failed, null, written.Verdict, promptVersion, null);
+                if (LlmException.CouldNotAsk(written.Verdict))
+                {
+                    break; // the retries are spent (T-196): another round would only make her wait longer
+                }
+
                 feedback = [$"output: {written.Verdict}"];
                 continue;
             }
@@ -128,9 +133,9 @@ public sealed class CatchUpWriter(
             outcome = new ScriptOutcome(
                 review.Passed ? PackageStatus.Ready : PackageStatus.NeedsReview, content, review.Verdict, promptVersion,
                 new PackageReview(review.Passed, attempt, review.Checks));
-            if (review.Passed)
+            if (review.Passed || ContentCheck.OnlyCouldNotRun(review.Checks))
             {
-                break;
+                break; // words that only went unchecked aren't written again (T-196): she reads them herself
             }
 
             feedback = review.Problems;

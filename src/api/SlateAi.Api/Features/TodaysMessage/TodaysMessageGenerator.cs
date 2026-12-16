@@ -119,6 +119,11 @@ public sealed class TodaysMessageGenerator(
                 for (var attempt = 1; attempt <= Attempts && result.Texts is null; attempt++)
                 {
                     result = await writer.WriteAsync(toWrite, lessons, picture, feedback, names, cancellationToken, kannada, fromClass, content);
+                    if (LlmException.CouldNotAsk(result.Verdict))
+                    {
+                        break; // the retries are spent (T-196)
+                    }
+
                     feedback = [$"output: {result.Verdict}" + (result.Detail is { } detail ? $" ({detail})" : "")];
                 }
 

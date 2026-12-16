@@ -50,7 +50,7 @@ public enum LlmFailure
     /// <summary>No API key or no model configured for the prompt's model key.</summary>
     NotConfigured,
 
-    /// <summary>The provider is down, rate-limited after retries, or returned an error.</summary>
+    /// <summary>The provider is down, still rate-limited after the retries, or returned an error.</summary>
     Unavailable,
 
     /// <summary>The model declined (stop reason <c>refusal</c>).</summary>
@@ -62,10 +62,21 @@ public enum LlmFailure
 
 /// <summary>An LLM call failed. Callers fall back to rules or the teacher (e.g. the FR-04 picker).</summary>
 /// <param name="usage">What the failed call used, when it ran and is billed all the same (a truncated one, T-157).</param>
-public sealed class LlmException(LlmFailure failure, string message, Exception? inner = null, LlmUsage? usage = null)
+/// <param name="isBrief">Busy, overloaded, timed out or cut off: the same call may work in a moment (T-196).</param>
+public sealed class LlmException(
+    LlmFailure failure, string message, Exception? inner = null, LlmUsage? usage = null, bool isBrief = false)
     : Exception(message, inner)
 {
     public LlmFailure Failure { get; } = failure;
 
     public LlmUsage? Usage { get; } = usage;
+
+    public bool IsBrief { get; } = isBrief;
+
+    /// <summary>
+    /// Whether a step's verdict says Claude couldn't be asked at all. Asking again for better output is then pointless:
+    /// the retries are already spent (T-196).
+    /// </summary>
+    public static bool CouldNotAsk(string? verdict) =>
+        verdict is $"error:{nameof(LlmFailure.Unavailable)}" or $"error:{nameof(LlmFailure.NotConfigured)}";
 }

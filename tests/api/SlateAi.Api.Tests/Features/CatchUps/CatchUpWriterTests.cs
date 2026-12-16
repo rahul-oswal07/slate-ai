@@ -197,6 +197,47 @@ public sealed class CatchUpWriterTests
     }
 
     [Fact]
+    public async Task With_Claude_down_the_catch_up_fails_after_one_round_and_nothing_is_voiced()
+    {
+        // T-196 drill, A3: the retries are inside the client, so the writer doesn't go round again.
+        _llm.Down.Add(ScriptWriter.PromptId);
+
+        await Writer().WriteAsync(_packageId, Ct);
+
+        Assert.Equal((PackageStatus.Failed, "error:Unavailable"), (_store.Packages.Single().Status, _store.Packages.Single().Verdict));
+        Assert.Single(_llm.ScriptCalls);
+        Assert.Empty(_tts.Texts);
+    }
+
+    [Fact]
+    public async Task With_only_the_check_down_the_words_are_kept_for_her_review_and_not_written_again()
+    {
+        // T-196 drill, A4: words that went unchecked are never ready, and a second script would be unchecked too.
+        _llm.Script.Enqueue(Good);
+        _llm.Down.Add(ContentCheck.PromptId);
+
+        await Writer().WriteAsync(_packageId, Ct);
+
+        var package = _store.Packages.Single();
+        Assert.Equal((PackageStatus.NeedsReview, "verifier:content"), (package.Status, package.Verdict));
+        Assert.Single(_llm.ScriptCalls);
+        Assert.Contains(_store.Outcomes.Single().Review!.Checks, c => c is { Name: "content", Passed: false, Detail: "the content check could not run" });
+        Assert.NotNull(_store.Outcomes.Single().Audio);
+    }
+
+    [Fact]
+    public async Task Claude_going_down_after_a_flawed_first_try_keeps_that_try_for_her_review()
+    {
+        _llm.Script.Enqueue(NoObjects);
+        _llm.DownAfterScripts = 1;
+
+        await Writer().WriteAsync(_packageId, Ct);
+
+        Assert.Equal(PackageStatus.NeedsReview, _store.Packages.Single().Status);
+        Assert.Equal(2, _llm.ScriptCalls.Count);
+    }
+
+    [Fact]
     public async Task Code_check_failures_skip_the_haiku_call()
     {
         _llm.Script.Enqueue(NoObjects);
@@ -333,10 +374,20 @@ public sealed class CatchUpWriterTests
         public List<LlmRequest> ScriptCalls { get; } = [];
         public List<LlmRequest> CheckCalls { get; } = [];
 
+        /// <summary>Prompts that fail as if Claude were down.</summary>
+        public HashSet<string> Down { get; } = [];
+
+        public int? DownAfterScripts { get; set; }
+
         public async Task<LlmResponse> CompleteJsonAsync(LlmRequest request, CancellationToken cancellationToken)
         {
             var isCheck = request.Prompt.Id == ContentCheck.PromptId;
             (isCheck ? CheckCalls : ScriptCalls).Add(request);
+            if (Down.Contains(request.Prompt.Id) || ScriptCalls.Count > DownAfterScripts)
+            {
+                throw new LlmException(LlmFailure.Unavailable, "down");
+            }
+
             var json = (isCheck ? Check : Script).Dequeue();
             var call = new AiCall
             {

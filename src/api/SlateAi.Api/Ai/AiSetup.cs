@@ -6,7 +6,7 @@ namespace SlateAi.Api.Ai;
 
 public static class AiSetup
 {
-    /// <summary>Claude + Sarvam, or fakes when <c>Ai:Provider=Fake</c>. Both are wrapped so every call is logged.</summary>
+    /// <summary>Claude + Sarvam, or fakes when <c>Ai:Provider=Fake</c>. Both are wrapped so every call is logged and a brief error is tried again.</summary>
     public static IServiceCollection AddAi(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<AiOptions>(configuration.GetSection(AiOptions.Section));
@@ -24,33 +24,43 @@ public static class AiSetup
         {
             var key = sp.GetRequiredService<IOptions<AnthropicOptions>>().Value.ApiKey;
             // Without a key the client is still built; ClaudeLlmClient refuses calls (NotConfigured).
-            return string.IsNullOrWhiteSpace(key) ? new AnthropicClient() : new AnthropicClient { ApiKey = key };
+            // The SDK's own retries are off: BriefRetry does them, so each try is logged and the time has a limit (T-196).
+            return string.IsNullOrWhiteSpace(key)
+                ? new AnthropicClient { MaxRetries = 0 }
+                : new AnthropicClient { ApiKey = key, MaxRetries = 0 };
         });
+        services.AddSingleton<BriefRetry>();
         services.AddSingleton<ClaudeLlmClient>();
         services.AddSingleton<FakeLlmClient>();
         services.AddHttpClient<SarvamSpeechToText>(http => http.Timeout = TimeSpan.FromSeconds(30));
         services.AddSingleton<FakeSpeechToText>();
         services.AddHttpClient<SarvamTextToSpeech>(http => http.Timeout = TimeSpan.FromSeconds(60));
         services.AddSingleton<FakeTextToSpeech>();
-        services.AddScoped<ITextToSpeech>(sp => new LoggedTextToSpeech(
-            UseFakes(sp) ? sp.GetRequiredService<FakeTextToSpeech>() : sp.GetRequiredService<SarvamTextToSpeech>(),
-            sp.GetRequiredService<IAiCallStore>(),
-            sp.GetRequiredService<IOptions<AiOptions>>(),
-            sp.GetRequiredService<IOptions<SarvamOptions>>(),
-            sp.GetRequiredService<TimeProvider>()));
+        services.AddScoped<ITextToSpeech>(sp => new RetryingTextToSpeech(
+            new LoggedTextToSpeech(
+                UseFakes(sp) ? sp.GetRequiredService<FakeTextToSpeech>() : sp.GetRequiredService<SarvamTextToSpeech>(),
+                sp.GetRequiredService<IAiCallStore>(),
+                sp.GetRequiredService<IOptions<AiOptions>>(),
+                sp.GetRequiredService<IOptions<SarvamOptions>>(),
+                sp.GetRequiredService<TimeProvider>()),
+            sp.GetRequiredService<BriefRetry>()));
         services.AddScoped<IAiCallStore, AiCallStore>();
 
-        services.AddScoped<ILlmClient>(sp => new LoggedLlmClient(
-            UseFakes(sp) ? sp.GetRequiredService<FakeLlmClient>() : sp.GetRequiredService<ClaudeLlmClient>(),
-            sp.GetRequiredService<IAiCallStore>(),
-            sp.GetRequiredService<IOptions<AiOptions>>(),
-            sp.GetRequiredService<TimeProvider>()));
-        services.AddScoped<ISpeechToText>(sp => new LoggedSpeechToText(
-            UseFakes(sp) ? sp.GetRequiredService<FakeSpeechToText>() : sp.GetRequiredService<SarvamSpeechToText>(),
-            sp.GetRequiredService<IAiCallStore>(),
-            sp.GetRequiredService<IOptions<AiOptions>>(),
-            sp.GetRequiredService<IOptions<SarvamOptions>>(),
-            sp.GetRequiredService<TimeProvider>()));
+        services.AddScoped<ILlmClient>(sp => new RetryingLlmClient(
+            new LoggedLlmClient(
+                UseFakes(sp) ? sp.GetRequiredService<FakeLlmClient>() : sp.GetRequiredService<ClaudeLlmClient>(),
+                sp.GetRequiredService<IAiCallStore>(),
+                sp.GetRequiredService<IOptions<AiOptions>>(),
+                sp.GetRequiredService<TimeProvider>()),
+            sp.GetRequiredService<BriefRetry>()));
+        services.AddScoped<ISpeechToText>(sp => new RetryingSpeechToText(
+            new LoggedSpeechToText(
+                UseFakes(sp) ? sp.GetRequiredService<FakeSpeechToText>() : sp.GetRequiredService<SarvamSpeechToText>(),
+                sp.GetRequiredService<IAiCallStore>(),
+                sp.GetRequiredService<IOptions<AiOptions>>(),
+                sp.GetRequiredService<IOptions<SarvamOptions>>(),
+                sp.GetRequiredService<TimeProvider>()),
+            sp.GetRequiredService<BriefRetry>()));
         return services;
     }
 

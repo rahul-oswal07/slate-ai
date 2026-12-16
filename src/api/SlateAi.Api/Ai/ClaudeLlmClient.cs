@@ -29,7 +29,7 @@ public sealed class ClaudeLlmClient(AnthropicClient client, IOptions<AiOptions> 
         catch (Exception e) when (e is AnthropicException or HttpRequestException
                                       || (e is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            throw new LlmException(LlmFailure.Unavailable, $"Claude call failed: {e.GetType().Name}", e);
+            throw new LlmException(LlmFailure.Unavailable, $"Claude call failed: {e.GetType().Name}", e, isBrief: IsBrief(e));
         }
 
         // Raw() is the wire value ("refusal", "max_tokens", …); ToString() is not.
@@ -52,6 +52,14 @@ public sealed class ClaudeLlmClient(AnthropicClient client, IOptions<AiOptions> 
         var json = string.Concat(response.Content.Select(b => b.Value).OfType<TextBlock>().Select(t => t.Text));
         return new LlmResponse(json, model, usage, Guid.Empty);
     }
+
+    /// <summary>Busy, down, timed out or cut off; not a wrong key, no credits or a request Claude won't take.</summary>
+    private static bool IsBrief(Exception e) => e switch
+    {
+        AnthropicApiException api => BriefRetry.IsBrief(api.StatusCode),
+        AnthropicIOException or HttpRequestException or TaskCanceledException => true,
+        _ => false,
+    };
 
     internal static MessageCreateParams BuildParams(LlmRequest request, string model)
     {

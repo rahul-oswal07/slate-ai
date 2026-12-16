@@ -16,6 +16,9 @@ public sealed class AiOptions
     /// </summary>
     public Dictionary<string, AiPrice> Prices { get; set; } = [];
 
+    /// <summary>Trying again after a brief error from Claude or Sarvam (T-196).</summary>
+    public AiRetryOptions Retry { get; set; } = new();
+
     /// <summary>Folder of prompt files, relative to the app's output directory.</summary>
     public string PromptsDirectory { get; set; } = "prompts";
 
