@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built, not merged |
+| Status | Done (#394) |
 | Issue | #330 |
 | Owner | R |
 | Screens | admin |
