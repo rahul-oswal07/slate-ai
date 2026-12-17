@@ -58,6 +58,12 @@ public interface IParentStore
     /// <summary>The child behind any parent link: a catch-up or an evening message, expired or not.</summary>
     Task<Guid?> FindChildAsync(string token, CancellationToken cancellationToken);
 
+    /// <summary>The child behind any parent link, with the link's own expiry, or null when there is no such link (T-183).</summary>
+    Task<FamilyLink?> FindFamilyLinkAsync(string token, CancellationToken cancellationToken);
+
+    /// <summary>The messages sent to this child's family that expire after <paramref name="now"/> (T-183).</summary>
+    Task<IReadOnlyList<SentLesson>> SentLessonsAsync(Guid childId, DateTimeOffset now, CancellationToken cancellationToken);
+
     /// <summary>
     /// Stores a submit for the assignment: the first, or a second that replaces it (the latest counts, D-108). A replayed
     /// clientRequestId changes nothing. Returns the number of submits after it, or null when both are already used.
@@ -133,6 +139,66 @@ public sealed class ParentStore(AppDbContext db) : IParentStore
             .SingleOrDefaultAsync(cancellationToken)
         ?? await db.WeeklyStarMessages.Where(m => m.Token == token).Select(m => (Guid?)m.ChildId)
             .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<FamilyLink?> FindFamilyLinkAsync(string token, CancellationToken cancellationToken)
+    {
+        var link = await db.CatchUpAssignments.Where(a => a.Token == token)
+                .Select(a => new { a.ChildId, ExpiresAt = a.ExpiresAt ?? DateTimeOffset.MinValue })
+                .SingleOrDefaultAsync(cancellationToken)
+            ?? await db.EveningMessages.Where(m => m.Token == token).Select(m => new { m.ChildId, m.ExpiresAt })
+                .SingleOrDefaultAsync(cancellationToken)
+            ?? await db.WeeklyStarMessages.Where(m => m.Token == token).Select(m => new { m.ChildId, m.ExpiresAt })
+                .SingleOrDefaultAsync(cancellationToken);
+        return link is null
+            ? null
+            : new FamilyLink(
+                link.ChildId, link.ExpiresAt,
+                await db.Children.AnyAsync(c => c.Id == link.ChildId && c.ParentStoppedAt != null, cancellationToken));
+    }
+
+    public async Task<IReadOnlyList<SentLesson>> SentLessonsAsync(
+        Guid childId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        now = now.ToUniversalTime(); // Npgsql takes timestamptz as UTC only
+        var evenings = await db.EveningMessages.AsNoTracking()
+            .Where(m => m.ChildId == childId && m.ExpiresAt > now)
+            .Select(m => new
+            {
+                m.Date, m.Token, m.SentAt, m.ExpiresAt, m.Language, Answered = m.PictureFirst != null,
+                Sections = db.TodaysMessages.Where(t => t.Id == m.TodaysMessageId).Select(t => t.Sections).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+        var catchUps = await (
+                from a in db.CatchUpAssignments.AsNoTracking()
+                where a.ChildId == childId && a.Token != null && a.SentAt != null && a.ExpiresAt > now
+                join p in db.CatchUpPackages on a.PackageId equals p.Id
+                select new
+                {
+                    a.WeekOf, a.Token, a.SentAt, a.ExpiresAt, p.Status, p.ApprovedScriptVersion, p.ScriptVersion,
+                    Answered = db.CheckResponses.Any(r => r.AssignmentId == a.Id),
+                })
+            .ToListAsync(cancellationToken);
+        var stars = await db.WeeklyStarMessages.AsNoTracking()
+            .Where(m => m.ChildId == childId && m.ExpiresAt > now)
+            .Select(m => new { m.WeekOf, m.Token, m.SentAt, m.ExpiresAt })
+            .ToListAsync(cancellationToken);
+        return
+        [
+            .. evenings.Select(m =>
+            {
+                var todays = m.Sections is null ? null : TodaysMessage.TodaysSections.Parse(m.Sections);
+                var asked = todays is not null && TodaysMessage.TodaysFamilyView.For(todays, m.Language).Picture is not null;
+                return new SentLesson(
+                    todays is null ? RecentLessons.Evening : RecentLessons.Todays, m.Date, m.Token, m.SentAt, m.ExpiresAt,
+                    Approved: true, asked ? m.Answered : null);
+            }),
+            .. catchUps.Select(c => new SentLesson(
+                RecentLessons.CatchUp, c.WeekOf, c.Token!, c.SentAt!.Value, c.ExpiresAt!.Value,
+                ParentRules.CanServe(c.Status, c.ApprovedScriptVersion, c.ScriptVersion), c.Answered)),
+            .. stars.Select(s => new SentLesson(
+                RecentLessons.WeeklyStar, s.WeekOf, s.Token, s.SentAt, s.ExpiresAt, Approved: true, Done: null)),
+        ];
+    }
 
     public async Task<int?> SaveAnswerAsync(CheckResponse response, CancellationToken cancellationToken)
     {

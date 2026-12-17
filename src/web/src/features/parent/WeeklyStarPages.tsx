@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { StarGlyph } from '../../components/StarGlyph'
 import { ParentHeader, PrimaryButton, StopControl } from './ParentParts'
+import { RecentLink } from './RecentLessons'
 import type { ParentWeeklyStar } from './types'
 
 /** Confetti for the badge card: where each piece rests, as % of the card. It bursts out from the medal once. */
@@ -58,6 +59,7 @@ export function WeeklyStarPages({ token, page }: { token: string; page: ParentWe
             </PrimaryButton>
           </>
         )}
+        <RecentLink />
         <StopControl token={token} childName={page.childName} />
       </div>
     </>

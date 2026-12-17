@@ -8,6 +8,7 @@ import { HelpfulQuestion } from './HelpfulQuestion'
 import { LessonAudioPlayer } from './LessonAudioPlayer'
 import { ParentHeader, PrimaryButton, SecondaryButton, StepDots, StopControl } from './ParentParts'
 import { ReasonView } from './ReasonView'
+import { RecentLink } from './RecentLessons'
 import { Sticks } from './Sticks'
 import { sticksText } from './sticksText'
 import { sumQuestion } from './sumQuestion'
@@ -188,6 +189,7 @@ export function TodaysPages({
           </>
         )}
 
+        <RecentLink />
         <StopControl token={token} childName={message.childName} />
       </div>
     </>

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import { api } from '../../api/client'
-import type { ParentCatchUp, ParentEvening, ParentWeeklyStar, PictureAnswer, ReasonCategory } from './types'
+import type { ParentCatchUp, ParentEvening, ParentWeeklyStar, PictureAnswer, ReasonCategory, RecentLesson } from './types'
 
 /** Every kind of page a family's link opens. */
 export type ParentPage = ParentCatchUp | ParentEvening | ParentWeeklyStar
@@ -14,6 +14,16 @@ export function useParentPage(token: string) {
     queryKey: parentKey(token),
     queryFn: () => api<ParentPage>(`/api/p/${token}`),
     retry: false,
+  })
+}
+
+/** The child's messages whose links still open (T-183), newest first. Asked again at each visit: a lesson may be done since. */
+export function useRecentLessons(token: string) {
+  return useQuery({
+    queryKey: [...parentKey(token), 'recent'],
+    queryFn: () => api<{ lessons: RecentLesson[] }>(`/api/p/${token}/recent`),
+    retry: false,
+    staleTime: 0,
   })
 }
 

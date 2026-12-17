@@ -12,6 +12,7 @@ import { ListenStep } from './ListenStep'
 import { AiLabel, HomeworkCard, ParentHeader, PrimaryButton, StepDots, StopControl, StoppedView } from './ParentParts'
 import type { ParentCatchUp, ParentExpired } from './types'
 import { cleanToken } from './parentToken'
+import { RecentLessons, RecentLink } from './RecentLessons'
 import { useParentPage } from './useParentPage'
 import { WeeklyStarPages } from './WeeklyStarPages'
 
@@ -49,12 +50,13 @@ export function ParentScreen() {
   // Links from the approved templates carry a stray "{{1}}" before the token (T-104): read past it, and clean the address.
   const token = cleanToken(raw)
   const navigate = useNavigate()
-  const { search } = useLocation()
+  const { search: query } = useLocation()
+  const [search] = useSearchParams()
   useEffect(() => {
     if (token !== raw && token !== '') {
-      void navigate({ pathname: `/p/${token}`, search }, { replace: true })
+      void navigate({ pathname: `/p/${token}`, search: query }, { replace: true })
     }
-  }, [token, raw, search, navigate])
+  }, [token, raw, query, navigate])
   const { i18n } = useTranslation()
   const page = useParentPage(token)
   const error = page.error instanceof ApiError ? page.error : null
@@ -63,7 +65,9 @@ export function ParentScreen() {
 
   return (
     <ParentFrame language={language}>
-      {page.data?.kind === 'catchUp' ? (
+      {page.data && !page.data.stopped && search.get('view') === 'recent' ? (
+        <RecentLessons token={token} teacherName={page.data.teacherName} childName={page.data.childName} />
+      ) : page.data?.kind === 'catchUp' ? (
         page.data.stopped ? (
           <StoppedView token={token} childName={page.data.childName} />
         ) : (
@@ -131,6 +135,7 @@ function CatchUpPages({ token, page }: { token: string; page: ParentCatchUp }) {
         {step === 2 && <ActivityStep page={page} onNext={() => go(3)} />}
         {step === 3 && <AnswerStep token={token} page={page} onNext={() => go(4)} />}
         {step === 4 && <DoneStep token={token} page={page} />}
+        <RecentLink />
         <StopControl token={token} childName={page.childName} />
       </div>
     </>

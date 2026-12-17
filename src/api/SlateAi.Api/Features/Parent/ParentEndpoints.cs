@@ -31,6 +31,14 @@ public static class ParentEndpoints
                 "text, none when the family stopped messages. 404 if unknown; 410 once expired (14 days), with the " +
                 "teacher's name and homework page for a catch-up.");
 
+        group.MapGet("/recent", RecentAsync)
+            .WithSummary("The child's recent lessons: every message of theirs whose link still opens (T-183)")
+            .WithDescription(
+                "Newest first: evening messages, today's messages, catch-ups and stars, each with the token of its own page. " +
+                "The token decides the child. done: whether the child answered that message's question, null when it has " +
+                "none (opens are never counted). Only what the pages themselves would show: a catch-up that isn't approved " +
+                "is left out. 404 if unknown, 410 once this link expired, 409 when the family stopped messages.");
+
         group.MapGet("/audio/{clipId:guid}", GetAudioAsync)
             .WithSummary("One audio segment of the family's catch-up (Ogg Opus)")
             .WithDescription("Only the segments of this link's catch-up, while the link works. Supports range requests.");
@@ -201,6 +209,31 @@ public static class ParentEndpoints
     }
 
     private static string LessonAudioUrl(string token, Guid clipId) => $"/api/p/{token}/lesson-audio/{clipId}";
+
+    private static async Task<Results<Ok<RecentLessonsResponse>, Conflict, NotFound, StatusCodeHttpResult>> RecentAsync(
+        string token, IParentStore parents, TimeProvider clock, HttpContext http, CancellationToken cancellationToken)
+    {
+        if (!LooksLikeToken(token) || await parents.FindFamilyLinkAsync(token, cancellationToken) is not { } link)
+        {
+            return TypedResults.NotFound();
+        }
+
+        // An old link must not lead to new ones: that would make it work for ever.
+        var now = clock.GetUtcNow();
+        if (now >= link.ExpiresAt)
+        {
+            return TypedResults.StatusCode(StatusCodes.Status410Gone);
+        }
+
+        if (link.Stopped)
+        {
+            return TypedResults.Conflict();
+        }
+
+        http.Response.Headers.CacheControl = "no-store"; // it holds the keys to the other pages
+        return TypedResults.Ok(new RecentLessonsResponse(
+            RecentLessons.For(await parents.SentLessonsAsync(link.ChildId, now, cancellationToken), now)));
+    }
 
     private static async Task<Results<FileContentHttpResult, NotFound>> GetAudioAsync(
         string token,

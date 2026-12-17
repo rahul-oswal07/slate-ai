@@ -4,6 +4,7 @@ import { clock } from './clock'
 import { LessonAudioPlayer } from './LessonAudioPlayer'
 import { ParentHeader, StopControl, StoppedView } from './ParentParts'
 import { ReasonView } from './ReasonView'
+import { RecentLink } from './RecentLessons'
 import { TodaysPages } from './TodaysPages'
 import type { ParentEvening } from './types'
 import { VoiceNote } from './VoiceNote'
@@ -76,6 +77,7 @@ export function EveningView({ token, message }: { token: string; message: Parent
             {t('parent.reason.entry')}
           </button>
         )}
+        <RecentLink />
         <StopControl token={token} childName={message.childName} />
       </div>
     </>
