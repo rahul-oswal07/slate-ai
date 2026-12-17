@@ -67,6 +67,11 @@ public sealed class LessonAudioGenerator(
             for (var attempt = 1; attempt <= Attempts && result.Script is null; attempt++)
             {
                 result = await writer.WriteAsync(row.Language, lessons, feedback, names, cancellationToken);
+                if (LlmException.CouldNotAsk(result.Verdict))
+                {
+                    break; // the retries are spent (T-196)
+                }
+
                 feedback = [$"output: {result.Verdict}"];
             }
 

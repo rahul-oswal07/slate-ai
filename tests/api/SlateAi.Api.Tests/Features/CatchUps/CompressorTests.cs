@@ -128,6 +128,29 @@ public sealed class CompressorTests
             results.Single(r => r.ChildId == asha).Targets.Select(t => t.Id));
     }
 
+    [Fact]
+    public async Task With_Claude_down_the_class_is_asked_about_once_and_every_child_still_gets_a_target_by_rule()
+    {
+        // T-196 drill, A2: she waits for this request, so the retries are spent once and not once per child.
+        _llm.Failure = LlmFailure.Unavailable;
+        var kiran = Guid.NewGuid();
+        var wednesday = Tuesday.AddDays(1);
+        _ledger.Data = new LedgerData(
+            [new LedgerChildRow(Ravi, 4, "Ravi"), new LedgerChildRow(kiran, 9, "Kiran")],
+            [
+                new RegisterRow(Ravi, Tuesday, false), new RegisterRow(kiran, Tuesday, true),
+                new RegisterRow(Ravi, wednesday, true), new RegisterRow(kiran, wednesday, false),
+            ],
+            [new LessonRow(Guid.NewGuid(), Tuesday, ["M3.SUB.NOBORROW"]), new LessonRow(Guid.NewGuid(), wednesday, ["M3.SUB.MAKE"])]);
+
+        var results = await Create().CompressClassAsync(ClassId, Friday, Ct);
+
+        Assert.Single(_llm.Requests);
+        Assert.Equal(new HashSet<Guid> { Ravi, kiran }, results.Select(r => r.ChildId).ToHashSet());
+        Assert.All(results, r => Assert.Equal(
+            (CompressionSource.Rule, "error:Unavailable", true), (r.Source, r.Verdict, r.Targets.Count > 0)));
+    }
+
     private Compressor Create() => new(
         _llm,
         _aiCalls,

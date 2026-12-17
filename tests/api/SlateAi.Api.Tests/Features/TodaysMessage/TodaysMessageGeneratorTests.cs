@@ -184,6 +184,33 @@ public sealed class TodaysMessageGeneratorTests
         Assert.Empty(_tts.Texts);
     }
 
+    [Fact]
+    public async Task With_Claude_down_the_draft_fails_after_one_ask_and_nothing_is_voiced()
+    {
+        // T-196 drill, A9: a failed draft is never sent; families get the plain evening message she approved.
+        _llm.Failure = LlmFailure.Unavailable;
+        var id = await StartAsync();
+
+        await Generator().GenerateAsync(new TodaysJob(id, ["kn", "hi"]), Ct);
+
+        var row = _store.Rows.Single();
+        Assert.Equal((TodaysMessageStatus.Failed, "error:Unavailable", null), (row.Status, row.Verdict, row.Sections));
+        Assert.Single(_llm.Requests);
+        Assert.Empty(_tts.Texts);
+    }
+
+    [Fact]
+    public async Task With_the_voice_down_the_draft_fails_so_she_can_try_again()
+    {
+        // T-196 drill, TTS.
+        _tts.Fail = true;
+        var id = await StartAsync();
+
+        await Generator().GenerateAsync(new TodaysJob(id, ["kn", "hi"]), Ct);
+
+        Assert.Equal((TodaysMessageStatus.Failed, "error:voice"), (_store.Rows.Single().Status, _store.Rows.Single().Verdict));
+    }
+
     /// <summary>A lesson-prompt answer with no numbers at all (T-139): any lesson's allowed numbers accept it.</summary>
     private const string LessonKannada =
         """{"language":"kn","concept":"ಎರಡು ರಾಶಿಗಳನ್ನು ಸೇರಿಸಿದಾಗ ಎಲ್ಲವನ್ನೂ ಒಟ್ಟಿಗೆ ಎಣಿಸುತ್ತೇವೆ. ಮೊದಲು ಬಿಡಿ ಕಡ್ಡಿಗಳನ್ನು ಎಣಿಸಿ, ನಂತರ ಕಟ್ಟುಗಳನ್ನು ಎಣಿಸಿ.","activity":["ಕಡ್ಡಿಗಳಿಂದ ಎರಡು ಸಣ್ಣ ರಾಶಿ ಮಾಡಿ.","ಮಗು ಅವುಗಳನ್ನು ಸೇರಿಸಿ ಎಣಿಸಿ ಹೇಳಲಿ."]}""";

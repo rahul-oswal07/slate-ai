@@ -29,6 +29,12 @@ public sealed class ContentCheck(ILlmClient llm, IAiCallStore aiCalls, PromptLib
         ["glossMatches"] = "the summary doesn't match the script",
     };
 
+    private const string CouldNotRun = "the content check could not run";
+
+    /// <summary>Whether everything passed but this check, which couldn't be asked (Claude down, T-196).</summary>
+    public static bool OnlyCouldNotRun(IEnumerable<VerifierCheck> checks) =>
+        checks.Where(c => !c.Passed).ToList() is [{ Name: Name, Detail: CouldNotRun }];
+
     /// <param name="curriculum">The class's curriculum (T-145): the targets' names.</param>
     public async Task<VerifierCheck> RunAsync(VerifyInput input, CurriculumGraph curriculum, CancellationToken cancellationToken)
     {
@@ -41,7 +47,7 @@ public sealed class ContentCheck(ILlmClient llm, IAiCallStore aiCalls, PromptLib
         catch (LlmException)
         {
             // Not passed, so the catch-up goes to review rather than to ready.
-            return new VerifierCheck(Name, false, "the content check could not run");
+            return new VerifierCheck(Name, false, CouldNotRun);
         }
 
         var check = Read(response.Json);

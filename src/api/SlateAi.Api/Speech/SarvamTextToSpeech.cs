@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using SlateAi.Api.Ai;
 
 namespace SlateAi.Api.Speech;
 
@@ -45,7 +46,7 @@ public sealed class SarvamTextToSpeech(HttpClient http, IOptions<SarvamOptions> 
         catch (Exception e) when (e is HttpRequestException
                                       || (e is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            throw new SpeechException(SpeechFailure.Unavailable, $"Sarvam call failed: {e.GetType().Name}", e);
+            throw new SpeechException(SpeechFailure.Unavailable, $"Sarvam call failed: {e.GetType().Name}", e, isBrief: true);
         }
 
         using (response)
@@ -58,7 +59,8 @@ public sealed class SarvamTextToSpeech(HttpClient http, IOptions<SarvamOptions> 
                 var reason = await ReadErrorAsync(response, cancellationToken);
                 throw new SpeechException(
                     failure,
-                    reason is null ? $"Sarvam returned {(int)response.StatusCode}." : $"Sarvam returned {(int)response.StatusCode}: {reason}");
+                    reason is null ? $"Sarvam returned {(int)response.StatusCode}." : $"Sarvam returned {(int)response.StatusCode}: {reason}",
+                    isBrief: BriefRetry.IsBrief(response.StatusCode));
             }
 
             var body = await response.Content.ReadFromJsonAsync<SarvamTtsResponse>(Json, cancellationToken);

@@ -28,10 +28,13 @@ public enum SpeechFailure
     Unavailable,
 }
 
-public sealed class SpeechException(SpeechFailure failure, string message, Exception? inner = null)
+/// <param name="isBrief">Busy, overloaded, timed out or cut off: the same call may work in a moment (T-196).</param>
+public sealed class SpeechException(SpeechFailure failure, string message, Exception? inner = null, bool isBrief = false)
     : Exception(message, inner)
 {
     public SpeechFailure Failure { get; } = failure;
+
+    public bool IsBrief { get; } = isBrief;
 }
 
 public sealed class SarvamOptions
