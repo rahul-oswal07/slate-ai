@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built, not merged |
+| Status | Done (#403) |
 | Issue | #339 |
 | Owner | R |
 | Screens | admin, curriculum |
