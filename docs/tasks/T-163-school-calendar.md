@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built, not merged |
+| Status | Done (#405) |
 | Issue | #341 |
 | Owner | R |
 | Screens | admin, T1-today, T6-week, P6-weekly-star |
