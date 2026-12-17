@@ -50,6 +50,8 @@ export type ParentEvening = {
   reason: ReasonCategory | null
   /** Today's message she approved (D-91, T-91), in this family's language; null or missing: the plain message. */
   todaysMessage?: ParentTodaysMessage | null
+  /** Until then the phone keeps the page to open without data (T-179). */
+  expiresAt?: string
   /** Today's activity steps, voiced (T-120): disclosure, then the steps; null when there is no clip or the activity was removed. */
   activityAudio?: ParentEvening['lessonAudio']
   /** Their answer to "Was this helpful?" (T-182), or null. */
@@ -66,6 +68,7 @@ export type ParentWeeklyStar = {
   stopped: boolean
   message: string | null
   badge: string | null
+  expiresAt?: string
 }
 
 /** A sign the child taps on the picture question (T-90). */

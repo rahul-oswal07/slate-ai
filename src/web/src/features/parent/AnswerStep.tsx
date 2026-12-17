@@ -12,7 +12,8 @@ import { useAnswer } from './useParentPage'
  * P3 Answer: three stick pictures in the order code shuffled them; the numeral shows only on the one tapped (D-07,
  * C-10). Tapping another changes the choice; "This one, send" posts it. The family never sees right or wrong (D-20).
  * After the first send the page shows their choice with Try again and Next; after the second it is locked, with Next
- * only (D-108); the latest counts. Online only (D-70): a failed send keeps the choice and offers Try again.
+ * only (D-108); the latest counts. Without a network it waits on the phone (T-179); a failed send keeps the choice and
+ * offers Try again.
  */
 export function AnswerStep({ token, page, onNext }: { token: string; page: ParentCatchUp; onNext: () => void }) {
   const { t } = useTranslation()
@@ -60,8 +61,8 @@ export function AnswerStep({ token, page, onNext }: { token: string; page: Paren
     }
     announce(t('parent.announce.sending'))
     answer.mutate(chosen, {
-      onSuccess: () => {
-        announce(t('parent.announce.sent'))
+      onSuccess: ({ waiting }) => {
+        announce(t(waiting ? 'parent.kept.waiting' : 'parent.announce.sent'))
         setRetrying(false)
         setChosen(null)
       },

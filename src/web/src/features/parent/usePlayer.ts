@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { clipUrl } from './kept'
 import type { ListenState } from './listenLabel'
 
 export interface PlayerSegment {
@@ -71,7 +72,7 @@ export function usePlayer(segments: PlayerSegment[]) {
       setState('ended')
       return
     }
-    const element = new Audio(segment.url)
+    const element = new Audio(clipUrl(segment.url))
     let from = seconds
     element.onloadedmetadata = () => {
       if (from > 0) {

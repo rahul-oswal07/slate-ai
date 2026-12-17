@@ -25,7 +25,7 @@ export function HelpfulQuestion({ token, answer }: { token: string; answer: bool
             type="button"
             aria-pressed={chosen === value}
             disabled={helpful.isPending}
-            onClick={() => helpful.mutate(value, { onSuccess: () => announce(t('parent.helpful.thanks')) })}
+            onClick={() => helpful.mutate(value, { onSuccess: ({ waiting }) => announce(t(waiting ? 'parent.kept.waiting' : 'parent.helpful.thanks')) })}
             className={`min-h-target rounded-button border-2 px-4 text-label ${
               chosen === value ? 'border-primary bg-panel font-extrabold text-primary-strong' : 'border-border bg-surface text-ink'
             }`}

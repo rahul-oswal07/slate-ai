@@ -563,9 +563,11 @@ public sealed class ParentEndpointTests
         using var client = factory.CreateHttpsClient();
 
         var page = (await client.GetFromJsonAsync<ParentEveningResponse>($"/api/p/{EveningToken}", Ct))!;
-        var audio = await client.GetAsync($"/api/p/{EveningToken}/greeting", Ct);
+        var audio = await client.GetAsync(page.Greeting!.Url, Ct);
 
-        Assert.Equal(new ParentGreetingView($"/api/p/{EveningToken}/greeting", 8), page.Greeting);
+        // The address changes with the recording, so a phone that kept the old one gets the new one (T-179).
+        Assert.Equal(new ParentGreetingView($"/api/p/{EveningToken}/greeting?v={greeting.Id.ToString("N")[..8]}", 8), page.Greeting);
+        Assert.Equal(_clock.Now.AddDays(14), page.ExpiresAt);
         Assert.Equal(HttpStatusCode.OK, audio.StatusCode);
         Assert.Equal("audio/ogg", audio.Content.Headers.ContentType!.MediaType);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/p/{Token}/greeting", Ct)).StatusCode); // a catch-up link

@@ -230,8 +230,8 @@ function PictureQuestion({
     }
     announce(t('parent.announce.sending'))
     submit.mutate(chosen, {
-      onSuccess: () => {
-        announce(t('parent.announce.sent'))
+      onSuccess: ({ waiting }) => {
+        announce(t(waiting ? 'parent.kept.waiting' : 'parent.announce.sent'))
         setRetrying(false)
         setChosen(null)
       },
@@ -342,8 +342,8 @@ function SumQuestion({
     }
     announce(t('parent.announce.sending'))
     submit.mutate(`${chosen}`, {
-      onSuccess: () => {
-        announce(t('parent.announce.sent'))
+      onSuccess: ({ waiting }) => {
+        announce(t(waiting ? 'parent.kept.waiting' : 'parent.announce.sent'))
         setRetrying(false)
         setChosen(null)
       },

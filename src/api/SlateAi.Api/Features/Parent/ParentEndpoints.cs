@@ -159,13 +159,13 @@ public static class ParentEndpoints
         return TypedResults.Ok(new ParentEveningResponse(
             message.Date, message.Language, message.ChildName, message.TeacherName, text,
             message.Greeting is { } greeting && !message.Stopped
-                ? new ParentGreetingView($"/api/p/{token}/greeting", Math.Round(greeting.Seconds, 1))
+                ? new ParentGreetingView(GreetingUrl(token, greeting.ClipId), Math.Round(greeting.Seconds, 1))
                 : null,
             message.SentAt, message.Stopped, reason,
             message.Stopped ? null : await LessonAudioAsync(token, message, message.LessonAudio, disclosure, cancellationToken),
             message.Stopped ? null : message.TodaysMessage,
             message.Stopped ? null : await LessonAudioAsync(token, message, message.ActivityAudio, disclosure, cancellationToken),
-            message.Helpful));
+            message.Helpful, message.ExpiresAt));
     }
 
     /// <summary>
@@ -182,7 +182,8 @@ public static class ParentEndpoints
         return TypedResults.Ok(new ParentWeeklyStarResponse(
             star.Language, star.FirstName, star.TeacherName, star.WeekOf, star.Stopped,
             star.Stopped ? null : WeeklyStarWording.Fill(star.MessageText, star.FirstName),
-            star.Stopped ? null : WeeklyStarWording.Fill(star.BadgeText, star.FirstName)));
+            star.Stopped ? null : WeeklyStarWording.Fill(star.BadgeText, star.FirstName),
+            star.ExpiresAt));
     }
 
     /// <summary>
@@ -207,6 +208,11 @@ public static class ParentEndpoints
         ];
         return new ParentLessonAudioView(segments, Math.Round(segments.Sum(s => s.Seconds), 1), introText, lesson.Transcript);
     }
+
+    /// <summary>
+    /// Phones and browsers keep her greeting (T-179), so the address names the clip: one she records again is a new address.
+    /// </summary>
+    private static string GreetingUrl(string token, Guid clipId) => $"/api/p/{token}/greeting?v={clipId.ToString("N")[..8]}";
 
     private static string LessonAudioUrl(string token, Guid clipId) => $"/api/p/{token}/lesson-audio/{clipId}";
 

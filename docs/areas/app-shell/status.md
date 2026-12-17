@@ -22,7 +22,7 @@ Spec: [`spec.md`](spec.md)
 ## Known gaps and drafts
 
 - Tamil layout at 360 px (T-84) is fixed (T-101, #211); the Tamil tab label is "திரும்பி வந்தோர்" (native review, T-26, found nothing to change).
-- Offline covers attendance and voice notes only (roadmap, D-70).
+- Offline covers attendance and voice notes (D-70), and family pages once opened (T-179, D-138: `features/parent/kept.ts`, separate tables from the teacher's outbox).
 - The short language labels and the kn, hi, te and ta strings of the profile menu are drafts for Monika (T-109).
 - `docs/design/tokens.md` does not list the level tokens yet (Monika's file, T-97).
 
