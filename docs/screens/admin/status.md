@@ -9,14 +9,15 @@ Spec: [`spec.md`](spec.md)
 - Admin pages for greetings and lesson audio (T-66–T-68).
 - **`/admin`** lists every admin page with its address and what it is for, and every page's nav links back to it (T-94). It asks the API nothing.
 - `/admin` and every admin page's nav also link to the demo's Under the hood on its own, `/demo/ai`, with what it is for (T-142).
-- **Lesson links** (`/admin/lesson-links`): every chapter and lesson with one video link each (any https link), saved per lesson for every class (T-94, D-106).
+- **Lesson links** (`/admin/lesson-links`): every chapter and lesson with one video link each (any https link), saved per lesson for every class that follows the curriculum (T-94, D-106).
+- Once a textbook curriculum is published, **Curriculum** at the top of the lesson links page chooses whose lessons it shows: links and descriptions are kept per curriculum, the last choice is remembered in the browser, and it can't change while typed links are unsaved (T-160). Its kn, te, ta and hi strings are drafts for Monika.
 - The lesson-links search has a placeholder: "Lesson name or ID, e.g. compare" (T-96).
 - The lesson links page starts with every chapter folded and "N of M linked" on each; a search (English or Kannada name, or ID) and "Only lessons without a link" narrow it; links typed in any rows are saved together from a bar at the bottom, a refused link stays as typed with how to fix it, and leaving with unsaved links asks first (T-94).
 - The kn, te, ta and hi strings of the lesson links page are drafts for Monika (T-94).
 - Under each lesson, **About this lesson** shows its description and worked examples (what today's message's spoken concept is built on) with where they came from: From the textbook, Written for this app or Edited here. Edit / Save / Cancel per lesson; refused text stays with how to fix it; each chapter also says "N described" (T-141, D-123).
 - Every server loads the descriptions from `data/lesson-content/grade3-maths.json` at startup (61 lessons, 60 from the textbook); an edit made here is never overwritten (T-141).
 - The kn, te, ta and hi strings of About this lesson are drafts for Monika (T-141).
-- `scripts/set-lesson-links.mjs` sets a DIKSHA link on every lesson that has one in `data/lesson-links/diksha-kn.json` (54 of 61). It is a dry run unless `--apply`, and keeps hand-set links unless `--overwrite` (T-138).
+- `scripts/set-lesson-links.mjs` sets a DIKSHA link on every lesson that has one in `data/lesson-links/diksha-kn.json` (54 of 61). It is a dry run unless `--apply`, and keeps hand-set links unless `--overwrite` (T-138). It signs in as an admin with `SLATE_ADMIN_PHONE` and `SLATE_ADMIN_PIN`, and `--curriculum <id>` sets a published curriculum's links (T-160).
 - **Children** (`/admin/children`): every class's children by roll number with the numbers saved for their family, the only ones WhatsApp uses (T-123, D-114), and a note when consent or "stop" means nothing is sent; Edit / Save / Cancel and Clear per number (T-118, D-110).
 - Each family has an optional Number 1 and Number 2, saved and cleared separately; every WhatsApp message goes to each one saved. "No number" shows only when both are empty (T-140, D-122).
 - A number saved there is stored as E.164 (a 10-digit Indian mobile gets +91), is the only kind WhatsApp dials, and survives the demo Reset (both numbers); seeded numbers are never shown (T-118, T-140).

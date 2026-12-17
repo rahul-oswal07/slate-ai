@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SlateAi.Api.Curriculum;
 using SlateAi.Api.Features.LessonContents;
 using SlateAi.Api.Features.LessonLinks;
+using SlateAi.Api.Tests.Curriculum;
 using SlateAi.Api.Tests.Infrastructure;
 
 namespace SlateAi.Api.Tests.Features.LessonContents;
@@ -22,6 +23,22 @@ public sealed class LessonContentEndpointTests
         [new Chapter(0, "ಸೇತುಬಂಧ", "Bridge course"), new Chapter(4, "ವ್ಯವಕಲನ", "Subtraction")]);
 
     private readonly FakeLessonContentStore _store = new();
+
+    private static readonly Guid Stored = Guid.NewGuid();
+
+    /// <summary>A published curriculum that also has the lesson M3.BRIDGE.COMPARE, as another edition of the book would.</summary>
+    private static FakeCurriculumStore Published()
+    {
+        var curricula = new FakeCurriculumStore();
+        curricula.Published[Stored] = new CurriculumFile(
+            3, "maths", null,
+            [
+                new Competency("M3.BRIDGE.COMPARE", "ಹೋಲಿಕೆ", "Comparing", [], null, 1, 1, [], null),
+                new Competency("M3.SHAPE.SIDES", "ಬದಿ", "Sides", [], null, 1, 2, [], null),
+            ],
+            [new Chapter(1, "ಆಕಾರ", "Shapes")]);
+        return curricula;
+    }
 
     [Fact]
     public async Task The_lesson_list_carries_each_lessons_description_and_examples()
@@ -91,6 +108,25 @@ public sealed class LessonContentEndpointTests
     }
 
     [Fact]
+    public async Task A_published_curriculum_has_its_own_descriptions_T160()
+    {
+        _store.Contents["M3.BRIDGE.COMPARE"] = new StoredLessonContent("Built in.", ["52 and 25"], "textbook");
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+
+        var set = await client.PutAsJsonAsync(
+            $"{Url}/M3.BRIDGE.COMPARE?curriculum={Stored}", new SetLessonContentRequest(Guid.NewGuid(), "Stored.", ["63 and 67"]), Ct);
+        var elsewhere = await client.PutAsJsonAsync(
+            $"{Url}/M3.SUB.BORROW?curriculum={Stored}", new SetLessonContentRequest(Guid.NewGuid(), "Stored.", ["63 and 67"]), Ct);
+        var stored = (await client.GetFromJsonAsync<AdminLessonLinksResponse>($"/api/admin/lesson-links?curriculum={Stored}", Ct))!;
+
+        Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, elsewhere.StatusCode);
+        Assert.Equal("Stored.", stored.Chapters[0].Lessons[0].Content!.Description);
+        Assert.Equal("Built in.", _store.Contents["M3.BRIDGE.COMPARE"].Description);
+    }
+
+    [Fact]
     public async Task It_saves_for_an_admin_on_production_D131()
     {
         await using var factory = Create("Production");
@@ -107,6 +143,7 @@ public sealed class LessonContentEndpointTests
         {
             services.AddSingleton<ILessonContentStore>(_store);
             services.AddSingleton(new BuiltInCurriculum(Book));
+            services.AddSingleton<ICurriculumStore>(Published());
         },
         environment: environment);
 }

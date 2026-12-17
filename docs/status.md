@@ -31,7 +31,7 @@ Read this first in any new session. Then the map in [`README.md`](README.md), th
 5. Run the 6 demo steps once on prod (`v1.3` is deployed; the run hasn't been done yet), including the lesson audio: tick, approve within 5 minutes, and check the clip goes with the message.
 6. **After judging:** change the server PINs; delete the unused `EveningMessages__LessonAudioWaitUntil` setting on prod; one Tonight's message card on Today (T-86, [task](tasks/T-86-tonights-message-card.md)).
 7. **The textbook curriculum on prod** (#310, D-125): tag the next version when wanted. Follow-ups:
-   - video links for a stored curriculum (`/admin/lesson-links` edits the built-in one's only);
+   - video links for a stored curriculum (built in T-160, not merged);
    - a hand-checked exercise list for a few pages, so the A10 eval can measure exercise accuracy (`quality.md` §2);
    - correcting a published curriculum (now a new import).
 

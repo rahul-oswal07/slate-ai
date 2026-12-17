@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using SlateAi.Api.Curriculum;
 using SlateAi.Api.Features.LessonLinks;
+using SlateAi.Api.Tests.Curriculum;
 using SlateAi.Api.Tests.Infrastructure;
 
 namespace SlateAi.Api.Tests.Features.LessonLinks;
@@ -22,6 +23,22 @@ public sealed class LessonLinkEndpointTests
         [new Chapter(0, "ಸೇತುಬಂಧ", "Bridge course"), new Chapter(5, "ಕಳೆಯುವ ಮೋಜು", "The fun of subtracting")]);
 
     private readonly FakeLessonLinkStore _store = new();
+
+    private static readonly Guid Stored = Guid.NewGuid();
+
+    /// <summary>A published curriculum that also has the lesson M3.BRIDGE.COMPARE, as another edition of the book would.</summary>
+    private static FakeCurriculumStore Published()
+    {
+        var curricula = new FakeCurriculumStore();
+        curricula.Published[Stored] = new CurriculumFile(
+            3, "maths", null,
+            [
+                new Competency("M3.BRIDGE.COMPARE", "ಹೋಲಿಕೆ", "Comparing", [], null, 1, 1, [], null),
+                new Competency("M3.SHAPE.SIDES", "ಬದಿ", "Sides", [], null, 1, 2, [], null),
+            ],
+            [new Chapter(1, "ಆಕಾರ", "Shapes")]);
+        return curricula;
+    }
 
     [Fact]
     public async Task Lists_every_chapter_and_lesson_in_book_order_with_its_link()
@@ -95,6 +112,38 @@ public sealed class LessonLinkEndpointTests
         Assert.Equal(0, _store.Writes);
     }
 
+    [Fact]
+    public async Task A_published_curriculum_has_its_own_lessons_and_links_T160()
+    {
+        _store.Links["M3.BRIDGE.COMPARE"] = "https://diksha.gov.in/built-in";
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+
+        var set = await client.PutAsJsonAsync(
+            $"{Url}/M3.BRIDGE.COMPARE?curriculum={Stored}", new SetLessonLinkRequest(Guid.NewGuid(), "https://diksha.gov.in/stored"), Ct);
+        var stored = (await client.GetFromJsonAsync<AdminLessonLinksResponse>($"{Url}?curriculum={Stored}", Ct))!;
+        var builtIn = (await client.GetFromJsonAsync<AdminLessonLinksResponse>(Url, Ct))!;
+
+        Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+        var chapter = Assert.Single(stored.Chapters);
+        Assert.Equal("Shapes", chapter.NameEn);
+        Assert.Equal(["https://diksha.gov.in/stored", null], chapter.Lessons.Select(l => l.Url));
+        Assert.Equal("https://diksha.gov.in/built-in", builtIn.Chapters[0].Lessons[0].Url);
+    }
+
+    [Fact]
+    public async Task A_curriculum_that_is_not_published_and_a_lesson_of_another_one_are_not_found_T160()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+        var body = new SetLessonLinkRequest(Guid.NewGuid(), "https://diksha.gov.in/x");
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"{Url}?curriculum={Guid.NewGuid()}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"{Url}/M3.SUB.BORROW?curriculum={Stored}", body, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync($"{Url}/M3.SHAPE.SIDES", body, Ct)).StatusCode);
+        Assert.Equal(0, _store.Writes);
+    }
+
     [Theory]
     [InlineData("Production")]
     [InlineData("Staging")]
@@ -116,6 +165,7 @@ public sealed class LessonLinkEndpointTests
         {
             services.AddSingleton<ILessonLinkStore>(_store);
             services.AddSingleton(new BuiltInCurriculum(Book));
+            services.AddSingleton<ICurriculumStore>(Published());
         },
         environment: environment);
 }

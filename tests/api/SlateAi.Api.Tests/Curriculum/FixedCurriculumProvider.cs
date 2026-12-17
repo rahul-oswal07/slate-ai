@@ -9,4 +9,7 @@ public sealed class FixedCurriculumProvider(CurriculumGraph graph, Guid? id = nu
     public Task<CurriculumGraph> ForClassAsync(Guid classId, CancellationToken cancellationToken) => Task.FromResult(graph);
 
     public Task<Guid> IdForClassAsync(Guid classId, CancellationToken cancellationToken) => Task.FromResult(id ?? BuiltInCurriculum.Id);
+
+    public Task<CurriculumGraph?> FindAsync(Guid curriculumId, CancellationToken cancellationToken) =>
+        Task.FromResult(curriculumId == (id ?? BuiltInCurriculum.Id) ? graph : null);
 }

@@ -108,21 +108,25 @@ export async function fetchAdminClip(url: string): Promise<Blob> {
   return response.blob()
 }
 
-/** Every chapter and lesson with its video link (T-94, D-106). */
-export function useAdminLessonLinks() {
+/** `?curriculum=` for a published curriculum, nothing for the built-in one (T-160). */
+const ofCurriculum = (curriculumId: string | null) =>
+  curriculumId === null ? '' : `?curriculum=${encodeURIComponent(curriculumId)}`
+
+/** Every chapter and lesson of a published curriculum, or the built-in one (null), with its video link (T-94, D-106, T-160). */
+export function useAdminLessonLinks(curriculumId: string | null) {
   return useQuery({
-    queryKey: ['admin', 'lesson-links'],
-    queryFn: () => api<AdminLessonLinks>('/api/admin/lesson-links'),
+    queryKey: ['admin', 'lesson-links', curriculumId],
+    queryFn: () => api<AdminLessonLinks>(`/api/admin/lesson-links${ofCurriculum(curriculumId)}`),
     retry: false,
   })
 }
 
 /** Sets (any https link) or removes (blank) one lesson's link; a refused link is an `ApiError` with status 400. */
-export function useSetLessonLink() {
+export function useSetLessonLink(curriculumId: string | null) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, url }: { id: string; url: string }) =>
-      api<AdminLessonLink>(`/api/admin/lesson-links/${encodeURIComponent(id)}`, {
+      api<AdminLessonLink>(`/api/admin/lesson-links/${encodeURIComponent(id)}${ofCurriculum(curriculumId)}`, {
         method: 'PUT',
         body: { clientRequestId: crypto.randomUUID(), url },
       }),
@@ -134,11 +138,11 @@ export function useSetLessonLink() {
  * Sets (description and 1–4 examples) or removes (all blank) one lesson's description (T-141). Text that breaks the
  * rules is an `ApiError` with status 400.
  */
-export function useSetLessonContent() {
+export function useSetLessonContent(curriculumId: string | null) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, description, examples }: { id: string; description: string; examples: string[] }) =>
-      api<AdminLessonContent | undefined>(`/api/admin/lesson-content/${encodeURIComponent(id)}`, {
+      api<AdminLessonContent | undefined>(`/api/admin/lesson-content/${encodeURIComponent(id)}${ofCurriculum(curriculumId)}`, {
         method: 'PUT',
         body: { clientRequestId: crypto.randomUUID(), description, examples },
       }),

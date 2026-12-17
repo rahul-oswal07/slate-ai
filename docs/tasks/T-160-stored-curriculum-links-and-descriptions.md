@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Done (#402) |
 | Issue | #338 |
 | Owner | R |
 | Screens | admin, curriculum |
@@ -29,3 +29,4 @@
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 16 Dec 2026: built. `GET`/`PUT /api/admin/lesson-links` and `PUT /api/admin/lesson-content` take `?curriculum=<id>` (a published curriculum; without it the built-in one; a draft or unknown one is 404). The page has a picker once one is published. Today's message already read the class's own curriculum (T-147, `TodaysMessageGeneratorTests`). `set-lesson-links.mjs` had stopped working when admin pages began to need a sign-in (T-148): it now signs in from two environment variables. No store query changed, so nothing was added to the Db suite. Left: a browser run with 360 px screenshots and axe; Monika's check of the kn, te, ta and hi drafts.

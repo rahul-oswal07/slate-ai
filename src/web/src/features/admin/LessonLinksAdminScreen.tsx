@@ -6,7 +6,9 @@ import { Icon } from '../../components/Icon'
 import { lessonName, pageText } from '../lessons/lessonText'
 import { AdminPage, AdminQuery } from './AdminPage'
 import { LessonContentEditor } from './LessonContentEditor'
+import { rememberLinksCurriculum, storedLinksCurriculum } from './linksCurriculum'
 import { type AdminLessonLink, type AdminLessonLinks, useAdminLessonLinks, useSetLessonLink } from './useAdmin'
+import { type Curricula, useCurricula } from './useCurricula'
 
 type Chapter = AdminLessonLinks['chapters'][number]
 
@@ -15,7 +17,8 @@ type Chapter = AdminLessonLinks['chapters'][number]
  * a link here has checked it on a phone; code copies it into a new today's message for that lesson, never the AI.
  * Chapters start folded with "N of M linked"; search and "Only lessons without a link" narrow the list; she types in
  * as many rows as she likes and saves them together from the bar at the bottom. Under each lesson, "About this lesson"
- * shows and edits its description and worked examples (T-141, D-123), saved on their own.
+ * shows and edits its description and worked examples (T-141, D-123), saved on their own. Once a textbook curriculum is
+ * published, a picker chooses whose lessons these are (T-160): links and descriptions are kept per curriculum.
  */
 export function LessonLinksAdminScreen() {
   const { t } = useTranslation()
@@ -23,17 +26,73 @@ export function LessonLinksAdminScreen() {
 }
 
 function LessonLinks() {
-  const links = useAdminLessonLinks()
-  return <AdminQuery query={links}>{(data) => <Editor data={data} />}</AdminQuery>
+  const curricula = useCurricula()
+  return <AdminQuery query={curricula}>{(data) => <OfCurriculum curricula={data} />}</AdminQuery>
+}
+
+function OfCurriculum({ curricula }: { curricula: Curricula }) {
+  const { t } = useTranslation()
+  const id = useId()
+  const published = curricula.curricula.filter((c) => c.status === 'published')
+  const [chosen, setChosen] = useState(storedLinksCurriculum)
+  const [unsaved, setUnsaved] = useState(false)
+  const curriculumId = published.some((c) => c.id === chosen) ? chosen : null
+  const links = useAdminLessonLinks(curriculumId)
+
+  return (
+    <>
+      {published.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor={id} className="text-label">
+            {t('admin.lessonLinks.curriculum')}
+          </label>
+          <select
+            id={id}
+            value={curriculumId ?? ''}
+            // Typed links belong to the curriculum on screen, so they are saved or discarded before it changes.
+            disabled={unsaved}
+            aria-describedby={`${id}-hint`}
+            onChange={(event) => {
+              const next = event.target.value || null
+              setChosen(next)
+              rememberLinksCurriculum(next)
+            }}
+            className="min-h-target w-full rounded-button border-2 border-border bg-surface px-3 text-body"
+          >
+            <option value="">{t('admin.curriculum.builtInOption', { lessons: curricula.builtInLessons })}</option>
+            {published.map((c) => (
+              <option key={c.id} value={c.id}>
+                {t('admin.lessonLinks.curriculumOption', { title: c.title, lessons: c.lessons })}
+              </option>
+            ))}
+          </select>
+          <span id={`${id}-hint`} className="text-caption text-ink-muted">
+            {t(unsaved ? 'admin.lessonLinks.saveFirst' : 'admin.lessonLinks.curriculumHint')}
+          </span>
+        </div>
+      )}
+      <AdminQuery query={links}>
+        {(data) => <Editor key={curriculumId} data={data} curriculumId={curriculumId} onUnsaved={setUnsaved} />}
+      </AdminQuery>
+    </>
+  )
 }
 
 /** A lesson matches the search by its English or Kannada name or its ID. */
 const matches = (lesson: AdminLessonLink, search: string) =>
   search === '' || [lesson.nameEn, lesson.nameKn, lesson.id].some((text) => text.toLowerCase().includes(search))
 
-function Editor({ data }: { data: AdminLessonLinks }) {
+function Editor({
+  data,
+  curriculumId,
+  onUnsaved,
+}: {
+  data: AdminLessonLinks
+  curriculumId: string | null
+  onUnsaved: (unsaved: boolean) => void
+}) {
   const { t, i18n } = useTranslation()
-  const set = useSetLessonLink()
+  const set = useSetLessonLink(curriculumId)
   const [search, setSearch] = useState('')
   const [onlyMissing, setOnlyMissing] = useState(false)
   const [open, setOpen] = useState<Set<number>>(() => new Set())
@@ -67,6 +126,12 @@ function Editor({ data }: { data: AdminLessonLinks }) {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [changes.length])
+
+  const unsaved = saving || changes.length > 0
+  useEffect(() => {
+    onUnsaved(unsaved)
+    return () => onUnsaved(false)
+  }, [unsaved, onUnsaved])
 
   function edit(id: string, value: string) {
     setResult(null)
@@ -142,6 +207,7 @@ function Editor({ data }: { data: AdminLessonLinks }) {
             <ChapterGroup
               chapter={chapter}
               lessons={lessons}
+              curriculumId={curriculumId}
               title={chapterTitle(t, chapter, i18n.language)}
               open={filtering || open.has(chapter.number)}
               onToggle={() => toggle(chapter.number)}
@@ -196,6 +262,7 @@ function chapterTitle(t: TFunction, chapter: Chapter, language: string) {
 function ChapterGroup({
   chapter,
   lessons,
+  curriculumId,
   title,
   open,
   onToggle,
@@ -205,6 +272,7 @@ function ChapterGroup({
 }: {
   chapter: Chapter
   lessons: AdminLessonLink[]
+  curriculumId: string | null
   title: string
   open: boolean
   onToggle: () => void
@@ -246,7 +314,7 @@ function ChapterGroup({
                 refused={refused.has(lesson.id)}
                 onEdit={(value) => onEdit(lesson.id, value)}
               />
-              <LessonContentEditor lesson={lesson} />
+              <LessonContentEditor lesson={lesson} curriculumId={curriculumId} />
             </li>
           ))}
         </ul>
