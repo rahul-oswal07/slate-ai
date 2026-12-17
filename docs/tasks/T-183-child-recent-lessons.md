@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built, not merged |
+| Status | Done (#425) |
 | Issue | #361 |
 | Owner | R |
 | Screens | P0-evening-message, P1-P4-catch-up, P5-todays-message |
