@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built, not merged |
+| Status | Done (#415) |
 | Issue | #374 |
 | Owner | R |
 | Screens | ai-pipeline, T1-today, T3-approve |
