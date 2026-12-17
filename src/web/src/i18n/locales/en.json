@@ -903,7 +903,14 @@
       "a1-lesson-mapping": "A1 Lesson mapping",
       "a2-compression": "A2 Compression",
       "a3-script": "A3 Script writer",
-      "a4-check": "A4 Verifier"
+      "a4-check": "A4 Verifier",
+      "a8-lesson-recap": "A8 Evening lesson audio",
+      "a9-todays-message": "A9 Today's message",
+      "a9-todays-message-lesson": "A9 Today's message, lesson only",
+      "a9-todays-message-sums": "A9 Today's message, sums",
+      "a10-textbook-outline": "A10 Textbook outline",
+      "a10-textbook-lessons": "A10 Textbook lessons",
+      "a10-textbook-prerequisites": "A10 Textbook order of lessons"
     },
     "schoolDate": "This browser acts as {{date}} (chosen on Today). Messages sent now are for that day."
   },
@@ -930,7 +937,8 @@
       "deliveries": "Delivery log",
       "approvals": "Approvals",
       "aiCalls": "AI calls",
-      "lessonFeedback": "Lesson feedback"
+      "lessonFeedback": "Lesson feedback",
+      "prompts": "Prompts and models"
     },
     "greetings": {
       "title": "Teacher greetings",
@@ -1018,7 +1026,8 @@
       "deliveries": "Every message to families on a day: sent, skipped or failed, and why.",
       "approvals": "What each teacher has approved, and what waits for her. Read only.",
       "aiCalls": "Every call to Claude and Sarvam: what it cost, how long it took and what failed.",
-      "lessonFeedback": "The lesson the AI matched for each voice note, and what the teacher confirmed. Download them to test the AI."
+      "lessonFeedback": "The lesson the AI matched for each voice note, and what the teacher confirmed. Download them to test the AI.",
+      "prompts": "Which prompt version and AI model this server uses for each step. Read only."
     },
     "children": {
       "title": "Children and phone numbers",
@@ -1458,6 +1467,35 @@
       "sure": "{{percent}}% sure",
       "confirmed": "Teacher confirmed",
       "nothing": "Nothing"
+    },
+    "prompts": {
+      "title": "Prompts and models",
+      "intro": "What this server runs now. A prompt changes in the app's code and a model in the server's settings, not here.",
+      "fakes": "AI is switched off on this server: built-in sample answers are used instead.",
+      "noClaudeKey": "Claude's key is not set on this server, so lessons are picked by hand and nothing is written by AI.",
+      "noSarvamKey": "Sarvam's key is not set on this server, so voice notes are not understood and no audio is made.",
+      "claude": "Claude",
+      "speech": "Speech (Sarvam)",
+      "voice": "voice {{voice}}, speed {{pace}}",
+      "never": "Not used on this server yet",
+      "last": "Last used {{when}}: {{result}}",
+      "olderVersion": "that was version {{version}}",
+      "allCalls": "See every AI call",
+      "about": {
+        "a1-lesson-mapping": "Finds the lesson in the book from her voice note or photo.",
+        "a2-compression": "Chooses the one or two missed lessons a child needs most.",
+        "a3-script": "Writes the catch-up in the family's language.",
+        "a4-check": "Checks a catch-up script before the teacher sees it.",
+        "a8-lesson-recap": "Writes the evening audio about the day's lesson.",
+        "a9-todays-message": "Writes today's message: the idea of the lesson and something to do at home.",
+        "a9-todays-message-lesson": "Writes today's message for a lesson without exercises in the book.",
+        "a9-todays-message-sums": "Writes today's message for adding and taking away.",
+        "a10-textbook-outline": "Finds the chapters in a textbook PDF.",
+        "a10-textbook-lessons": "Reads the lessons and exercises of each chapter.",
+        "a10-textbook-prerequisites": "Works out which lessons build on which.",
+        "stt": "Turns her voice note into text.",
+        "tts": "Reads catch-ups and lesson audio aloud."
+      }
     }
   },
   "settings": {

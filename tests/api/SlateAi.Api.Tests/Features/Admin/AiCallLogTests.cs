@@ -145,7 +145,7 @@ public sealed class AiCallLogTests
         Assert.All(ai.Prices.Values, p => Assert.True(p.Input > 0 && p.Output > 0 && p.CacheRead > 0 && p.CacheWrite > 0));
     }
 
-    private sealed class FakeLogStore : IAiCallLogStore
+    internal sealed class FakeLogStore : IAiCallLogStore
     {
         public IReadOnlyList<AiCallEntry> Calls { get; init; } = [];
 
@@ -161,5 +161,9 @@ public sealed class AiCallLogTests
             (Start, End, ClassId) = (start, end, classId);
             return Task.FromResult(Calls);
         }
+
+        public Task<IReadOnlyList<AiCallEntry>> LatestPerPurposeAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<AiCallEntry>>(
+                Calls.GroupBy(c => c.Purpose).Select(g => g.MaxBy(c => c.CreatedAt)!).ToList());
     }
 }
