@@ -48,6 +48,7 @@ export function EveningView({ token, message }: { token: string; message: Parent
         {message.greeting && (
           <VoiceNote
             url={message.greeting.url}
+            seconds={message.greeting.seconds}
             label={t('parent.evening.voice', { teacher: message.teacherName, duration: clock(message.greeting.seconds) })}
           />
         )}

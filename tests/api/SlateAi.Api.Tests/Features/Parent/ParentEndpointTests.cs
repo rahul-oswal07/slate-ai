@@ -177,6 +177,27 @@ public sealed class ParentEndpointTests
     }
 
     [Fact]
+    public async Task After_a_drop_the_rest_of_a_clip_comes_without_the_part_already_heard_T177()
+    {
+        var greeting = _audio.AddGreeting(Guid.NewGuid(), ClassId, seconds: 8);
+        _evening.Greeting = new ParentGreeting(greeting.Id, 8);
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+
+        foreach (var url in new[] { $"/api/p/{Token}/audio/{_script}", $"/api/p/{EveningToken}/greeting" })
+        {
+            var whole = await client.GetByteArrayAsync(url, Ct);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(1, null);
+            var rest = await client.SendAsync(request, Ct);
+
+            Assert.Equal(HttpStatusCode.PartialContent, rest.StatusCode);
+            Assert.Equal((1, whole.Length), (rest.Content.Headers.ContentRange!.From, rest.Content.Headers.ContentRange.Length));
+            Assert.Equal(whole[1..], await rest.Content.ReadAsByteArrayAsync(Ct));
+        }
+    }
+
+    [Fact]
     public async Task A_greeting_she_deleted_leaves_the_catch_up_and_the_lesson_still_plays()
     {
         // T-172: the catch-up keeps the greeting it was made with. Once she withdraws or records again that clip is

@@ -61,6 +61,7 @@ export function FamilyChat({ childId, name }: { childId: string; name: string })
                 {message.greetingSeconds != null && (
                   <VoiceNote
                     url={`/api/p/${message.token}/greeting`}
+                    seconds={message.greetingSeconds}
                     label={t('demo.message.voice', { duration: clock(message.greetingSeconds) })}
                   />
                 )}

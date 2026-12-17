@@ -1,6 +1,6 @@
 # P1 Listen
 
-> **MVP scope (D-70):** one big Listen, AI label, Next never blocked, step dots. Resume after a drop, auto-play prompts and back-10 s are roadmap. See [mvp-build-flow.md](mvp-build-flow.md).
+> **MVP scope (D-70):** one big Listen, AI label, Next never blocked, step dots. Auto-play prompts are roadmap; resume after a drop and back 10 s are built (T-177). See [mvp-build-flow.md](mvp-build-flow.md).
 
 Spec: FR-09, FR-10, FR-19, NFR-03, NFR-04, NFR-05, NFR-08 · Tier: MVP · Task: T-15 (audio: T-11) · Prototype: prototype/index.html (step 8) · PNG: screenshots/P1-listen-default-360-light.png
 
