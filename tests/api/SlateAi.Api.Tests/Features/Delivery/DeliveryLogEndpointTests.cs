@@ -106,7 +106,7 @@ public sealed class DeliveryLogEndpointTests
         services.AddSingleton<IDeliveryStore>(_outbox);
     });
 
-    private sealed class FakeLogStore : IDeliveryLogStore
+    internal sealed class FakeLogStore : IDeliveryLogStore
     {
         private readonly HashSet<Guid> _applied = [];
 
@@ -119,6 +119,10 @@ public sealed class DeliveryLogEndpointTests
             Asked = (date, classId);
             return Task.FromResult<IReadOnlyList<DeliveryLogEntry>>(Entries);
         }
+
+        public DateTimeOffset? LastWebhookAt { get; init; }
+
+        public Task<DateTimeOffset?> GetLastWebhookAtAsync(CancellationToken cancellationToken) => Task.FromResult(LastWebhookAt);
 
         public Task<DeliveryRetry> RetryAsync(Guid clientRequestId, Guid id, DateTimeOffset now, CancellationToken cancellationToken)
         {

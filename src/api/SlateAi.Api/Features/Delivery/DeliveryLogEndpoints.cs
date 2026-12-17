@@ -44,6 +44,7 @@ public static class DeliveryLogEndpoints
                 "Body { clientRequestId }. Puts the same message back in the outbox and runs the dispatcher, which checks " +
                 "consent, the family's stop and the link's expiry again. 409 unless it failed, 404 for an unknown delivery. " +
                 "A replayed clientRequestId sends nothing. Read the list again for the result. Admin only (D-131).");
+        app.MapWhatsAppSetupEndpoint();
         return app;
     }
 

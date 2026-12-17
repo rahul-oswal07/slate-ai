@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { createQueryClient } from '../../app/queryClient'
 import { initI18n } from '../../i18n'
 import { AdminDeliveriesScreen } from './AdminDeliveriesScreen'
-import type { Delivery } from './useDeliveries'
+import type { Delivery, WhatsAppSetup } from './useDeliveries'
 
 const i18n = initI18n()
 
@@ -19,7 +19,16 @@ const child = (id: string, firstName: string, phone: string | null) => ({
   id, rollNo: 1, firstName, homeLanguage: 'kn', consent: 'yes', stopped: false, phone, phone2: null, languageChanged: false,
 })
 
-function stubApi(deliveries: Delivery[], { retryStatus = 204 } = {}) {
+const allSet: WhatsAppSetup = {
+  channel: 'whatsapp', accessTokenSet: true, phoneNumberIdSet: true, appSecretSet: true, verifyTokenSet: true, chatLesson: true,
+  lastWebhookAt: '2026-12-15T13:00:00Z',
+  templates: [
+    { kind: 'evening', name: null, languages: [] },
+    { kind: 'todays', name: 'todays_lesson_link_v1', languages: ['en', 'kn'] },
+  ],
+}
+
+function stubApi(deliveries: Delivery[], { retryStatus = 204, setup = allSet } = {}) {
   let rows = deliveries
   const calls: { method: string; url: string; body: unknown }[] = []
   vi.stubGlobal(
@@ -35,6 +44,9 @@ function stubApi(deliveries: Delivery[], { retryStatus = 204 } = {}) {
       }
       if (url === '/api/admin/whatsapp/test') {
         return Response.json({ outcome: 'failed', error: 'graph-190', numbers: [{ slot: 1, outcome: 'failed', error: 'graph-190' }] })
+      }
+      if (url === '/api/admin/whatsapp/setup') {
+        return Response.json(setup)
       }
       if (url === '/api/admin/children') {
         return Response.json({
@@ -123,5 +135,31 @@ describe('AdminDeliveriesScreen (T-154)', () => {
 
     expect(await screen.findByText('Number 1: Failed: graph-190')).toBeInTheDocument()
     expect(calls.find((c) => c.method === 'POST')).toMatchObject({ url: '/api/admin/whatsapp/test', body: { childId: 'c4' } })
+  })
+
+  it('shows what is set up for WhatsApp and which languages each message goes in (T-156)', async () => {
+    stubApi([])
+
+    const section = (await screen.findByRole('heading', { level: 2, name: 'WhatsApp setup on this server' })).closest('section') as HTMLElement
+    expect(await within(section).findByText('Messages go to phones by WhatsApp.')).toBeInTheDocument()
+    expect(within(section).getByText('Access token: set')).toBeInTheDocument()
+    expect(within(section).getByText(/Last tap or reply from a family: Dec 15, 2026, 6:30.PM/)).toBeInTheDocument()
+    expect(within(section).getByText('English, Kannada')).toBeInTheDocument()
+    expect(within(section).getByText('Not sent by WhatsApp yet')).toBeInTheDocument()
+  })
+
+  it('says what each missing setting stops (T-156)', async () => {
+    stubApi([], {
+      setup: {
+        ...allSet, channel: 'demo', accessTokenSet: false, phoneNumberIdSet: false, appSecretSet: false, verifyTokenSet: false,
+        chatLesson: false, lastWebhookAt: null,
+      },
+    })
+
+    expect(await screen.findByText('Demo mode: nothing goes to phones.')).toBeInTheDocument()
+    expect(screen.getByText('Access token: not set. No message can be sent.')).toBeInTheDocument()
+    expect(screen.getByText('App secret: not set. Taps and replies in the chat are refused.')).toBeInTheDocument()
+    expect(screen.getByText("Verify token: not set. WhatsApp can't connect replies to this server.")).toBeInTheDocument()
+    expect(screen.getByText('No tap or reply from a family has come in yet.')).toBeInTheDocument()
   })
 })

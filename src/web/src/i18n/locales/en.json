@@ -1336,6 +1336,38 @@
         "send": "Send test message",
         "noNumbers": "No family has a saved number yet.",
         "failed": "Could not send the test message. Try again."
+      },
+      "setup": {
+        "title": "WhatsApp setup on this server",
+        "channel": {
+          "demo": "Demo mode: nothing goes to phones.",
+          "whatsapp": "Messages go to phones by WhatsApp."
+        },
+        "accessToken": {
+          "set": "Access token: set",
+          "missing": "Access token: not set. No message can be sent."
+        },
+        "phoneNumberId": {
+          "set": "Phone number ID: set",
+          "missing": "Phone number ID: not set. No message can be sent."
+        },
+        "appSecret": {
+          "set": "App secret: set",
+          "missing": "App secret: not set. Taps and replies in the chat are refused."
+        },
+        "verifyToken": {
+          "set": "Verify token: set",
+          "missing": "Verify token: not set. WhatsApp can't connect replies to this server."
+        },
+        "chatLesson": {
+          "on": "Today's lesson inside the chat: on",
+          "off": "Today's lesson inside the chat: off. Families get a link instead."
+        },
+        "lastReply": "Last tap or reply from a family: {{when}}",
+        "noReply": "No tap or reply from a family has come in yet.",
+        "templates": "Languages each message is sent in",
+        "chatTemplate": "Today's lesson inside the chat",
+        "notSent": "Not sent by WhatsApp yet"
       }
     },
     "approvals": {

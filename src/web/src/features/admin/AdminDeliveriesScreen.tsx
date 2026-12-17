@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { AdminPage, AdminQuery } from './AdminPage'
 import { useAdminChildren } from './useAdmin'
 import { classLabel } from './useAdminRoster'
+import { WhatsAppSetupSection } from './WhatsAppSetupSection'
 import { DELIVERY_STATUSES, type Delivery, useDeliveries, useRetryDelivery, useTestSend } from './useDeliveries'
 
 const FIELD = 'min-h-target w-full rounded-button border-2 border-border bg-canvas px-3 text-body'
@@ -15,7 +16,7 @@ const WORDED = new Set([
 
 /**
  * /admin/deliveries (T-154; admin only, D-131): every message queued for a family's number on a day, what became of it
- * and why, with Retry on a failed one. Nothing here writes or changes a message (guardrail 3).
+ * and why, with Retry on a failed one; then a test send and what is set up for WhatsApp here (T-156). Nothing here writes or changes a message (guardrail 3).
  */
 export function AdminDeliveriesScreen() {
   const { t } = useTranslation()
@@ -23,6 +24,7 @@ export function AdminDeliveriesScreen() {
     <AdminPage title={t('admin.deliveries.title')}>
       <Log />
       <TestSend />
+      <WhatsAppSetupSection />
     </AdminPage>
   )
 }
