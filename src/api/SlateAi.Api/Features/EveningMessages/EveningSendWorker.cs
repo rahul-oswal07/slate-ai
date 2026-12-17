@@ -55,7 +55,22 @@ public sealed class EveningSendWorker(
             classes = Math.Max(classes, run.Classes);
         }
 
+        await AlertAsync(cancellationToken);
         return classes;
+    }
+
+    /// <summary>Tells the team once when an evening's sends fail (T-201); its own failure never stops a send.</summary>
+    private async Task AlertAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<SendAlertService>().CheckAsync(cancellationToken);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            logger.LogError(e, "Checking the evening's sends failed");
+        }
     }
 
     /// <summary>One run of one job, by the timer or by Run now (T-162); null when it isn't due. Never throws for a failure.</summary>

@@ -193,7 +193,20 @@ What a skipped or failed delivery means (`ParentDeliveries.LastError`):
 2. At Meta: the app → WhatsApp → Configuration → Webhook: callback URL `https://{host}/api/whatsapp/webhook`, the same verify token, Verify and save, then subscribe to `messages`.
 3. Send a message. `/admin/deliveries` says "Delivered" with the time, or why it failed.
 
-## 6. Next (step 2, T-106)
+## 6. Alerts when an evening fails (T-201)
+
+Alerts always show on `/admin/jobs`. To get them by email too, set these on the server. Any mail provider with SMTP and STARTTLS works.
+
+| Setting | Value |
+|---|---|
+| `Alerts__To__0`, `Alerts__To__1`, … | who gets it |
+| `Alerts__From` | the address it comes from; the mail provider must allow it |
+| `Alerts__Server` | the server's name in the subject, e.g. `staging` |
+| `Alerts__Smtp__Host`, `Alerts__Smtp__Port` | the mail server; the port is 587 unless set |
+| `Alerts__Smtp__User`, `Alerts__Smtp__Password` | its sign-in (the password is **secret**) |
+| `Alerts__MaxFailedShare`, `Alerts__MinFailed`, `Alerts__NothingSentBy` | only to change 0.2, 3 and `18:30` |
+
+## 7. Next (step 2, T-106)
 
 The full list is in T-106 (`tasks/T-106-whatsapp-step-2-in-chat.md`): after "Send it here" on `todays_lesson_chat_v1`, the teacher's greeting and the lesson audio as voice notes, one text with the concept, activity, page and video link, the picture question with > < = buttons, and the reason for absence as a list message.
 

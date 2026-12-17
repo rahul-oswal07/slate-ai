@@ -1294,6 +1294,39 @@ namespace SlateAi.Api.Data.Migrations
                     b.ToTable("ProcessedRequests");
                 });
 
+            modelBuilder.Entity("SlateAi.Api.Data.Entities.SendAlert", b =>
+                {
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("EmailTries")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("EmailedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("Missed")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("RaisedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Total")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Date", "Kind");
+
+                    b.ToTable("SendAlerts");
+                });
+
             modelBuilder.Entity("SlateAi.Api.Data.Entities.StoredCurriculum", b =>
                 {
                     b.Property<Guid>("Id")

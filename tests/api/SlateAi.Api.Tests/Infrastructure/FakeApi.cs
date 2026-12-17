@@ -48,6 +48,9 @@ public static class FakeApi
             all.AddSingleton<IHolidayStore>(new FakeHolidayStore());
             // The 6 pm job notes each run (T-162).
             all.AddSingleton<IJobRunStore>(new FakeJobRunStore());
+            // And then whether the evening's sends failed; no email leaves a test (T-201).
+            all.AddSingleton<ISendAlertStore>(new FakeSendAlertStore());
+            all.AddSingleton<IAlertSender>(new FakeAlertSender());
             // Every class follows the built-in curriculum (T-145) unless a test gives one a stored curriculum.
             all.AddSingleton<ICurriculumStore>(new FakeCurriculumStore());
             // Admin routes (D-131) open for a client from CreateAdminClient(); a test of the real check registers AdminAccess.

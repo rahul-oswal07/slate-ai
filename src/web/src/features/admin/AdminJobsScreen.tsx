@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { AdminPage, AdminQuery } from './AdminPage'
 import { adminTime, useAdminChildren } from './useAdmin'
 import { classLabel } from './useAdminRoster'
-import { type AdminJob, type AdminJobs, type JobOutcome, type Tonight, useJobs, useRunJob } from './useJobs'
+import { type AdminJob, type AdminJobs, type JobOutcome, type SendAlert, type Tonight, useJobs, useRunJob } from './useJobs'
 
 /**
  * /admin/jobs (T-162; admin only, D-131): what the background jobs last did and when they run next, where each class's
@@ -37,6 +37,7 @@ function Jobs({ data }: { data: AdminJobs }) {
           {t(data.running ? 'admin.jobs.stuck' : 'admin.jobs.off')}
         </p>
       )}
+      <Alerts alerts={data.alerts} byEmail={data.alertsByEmail} />
       <section aria-labelledby="tonight" className="flex flex-col gap-2">
         <h2 id="tonight" className="text-body-lg font-semibold">
           {t('admin.jobs.tonight')}
@@ -68,6 +69,48 @@ function Jobs({ data }: { data: AdminJobs }) {
         </ul>
       </section>
     </>
+  )
+}
+
+/** What the team was told about evenings whose sends failed (T-201), the last week's. */
+function Alerts({ alerts, byEmail }: { alerts: SendAlert[]; byEmail: boolean }) {
+  const { t, i18n } = useTranslation()
+  const emailed = (alert: SendAlert) => {
+    if (alert.emailedAt) {
+      return t('admin.jobs.alerts.emailed', { time: adminTime(alert.emailedAt, i18n.language) })
+    }
+    return t(alert.emailTries > 0 ? 'admin.jobs.alerts.emailFailed' : 'admin.jobs.alerts.notEmailed')
+  }
+
+  return (
+    <section aria-labelledby="alerts" className="flex flex-col gap-2">
+      <h2 id="alerts" className="text-body-lg font-semibold">
+        {t('admin.jobs.alerts.title')}
+      </h2>
+      {alerts.length === 0 ? (
+        <p className="text-body">{t('admin.jobs.alerts.none')}</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {alerts.map((alert) => (
+            <li
+              key={`${alert.date} ${alert.kind}`}
+              className="flex flex-col gap-1 rounded-card border-[1.5px] border-edge bg-surface p-3"
+            >
+              <span className="text-body">
+                {t(`admin.jobs.alerts.kind.${alert.kind}`, { missed: alert.missed, total: alert.total })}
+              </span>
+              <span className="text-caption text-ink-muted">
+                {[adminTime(alert.raisedAt, i18n.language), alert.error, emailed(alert)].filter(Boolean).join(' · ')}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!byEmail && <p className="text-caption text-ink-muted">{t('admin.jobs.alerts.noAddress')}</p>}
+      <Link to="/admin/deliveries" className="btn-link min-h-target self-start">
+        {t('admin.jobs.alerts.open')}
+      </Link>
+    </section>
   )
 }
 

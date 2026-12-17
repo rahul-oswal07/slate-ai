@@ -38,6 +38,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<CurriculumImportStep> CurriculumImportSteps => Set<CurriculumImportStep>();
     public DbSet<AppSetting> AppSettings => Set<AppSetting>();
     public DbSet<JobRun> JobRuns => Set<JobRun>();
+    public DbSet<SendAlert> SendAlerts => Set<SendAlert>();
     public DbSet<Holiday> Holidays => Set<Holiday>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -72,6 +73,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         {
             e.HasKey(j => j.Job);
             e.Property(j => j.Job).HasMaxLength(40);
+        });
+
+        modelBuilder.Entity<SendAlert>(e =>
+        {
+            e.HasKey(a => new { a.Date, a.Kind }); // one per evening and kind (T-201)
+            e.Property(a => a.Kind).HasMaxLength(20);
+            e.Property(a => a.Error).HasMaxLength(40);
         });
 
         modelBuilder.Entity<StoredCurriculum>(e =>

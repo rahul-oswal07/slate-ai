@@ -46,6 +46,8 @@ public sealed class JobEndpointTests
     private readonly FakeTodaysMessageStore _todays = new();
     private readonly FakeLessonAudioStore _lessonAudio = new();
     private readonly FakeJobRunStore _runs = new();
+    private readonly FakeSendAlertStore _alerts = new();
+    private readonly FakeAlertSender _email = new();
 
     public JobEndpointTests()
     {
@@ -185,6 +187,88 @@ public sealed class JobEndpointTests
     }
 
     [Fact]
+    public async Task A_failed_evening_is_emailed_once_and_shown_T201()
+    {
+        _alerts.Day = new DaySends(1, 0, 4, 0, "http-502");
+        await using var factory = Create(scheduler: true, email: true);
+        using var client = factory.CreateAdminClient();
+        var worker = factory.Services.GetRequiredService<EveningSendWorker>();
+
+        await worker.RunOnceAsync(Ct);
+        _clock.Now = Ist(18, 31);
+        _alerts.Day = new DaySends(1, 0, 9, 0, "http-502");
+        await worker.RunOnceAsync(Ct);
+
+        var email = Assert.Single(_email.Emails);
+        Assert.Equal("Tappida Paatha (test): 4 of 5 messages to families failed", email.Subject);
+        Assert.DoesNotContain(Asha.FirstName, email.Body);
+        var jobs = await JobsAsync(client);
+        Assert.True(jobs.AlertsByEmail);
+        Assert.Equal(
+            new AdminAlert(Today, SendAlertKind.ManyFailed, Ist(18, 30), 4, 5, "http-502", Ist(18, 30), 1), Assert.Single(jobs.Alerts));
+    }
+
+    [Fact]
+    public async Task After_the_tokens_refusal_nothing_else_is_said_that_evening()
+    {
+        _alerts.Day = new DaySends(0, 0, 1, 1, "graph-190");
+        await using var factory = Create(scheduler: true, email: true);
+        var worker = factory.Services.GetRequiredService<EveningSendWorker>();
+
+        await worker.RunOnceAsync(Ct);
+        _alerts.Day = new DaySends(0, 0, 5, 0, "graph-131026"); // the token's failures were tried again
+        await worker.RunOnceAsync(Ct);
+
+        Assert.Equal(SendAlertKind.TokenRefused, Assert.Single(_alerts.Alerts).Kind);
+        Assert.Single(_email.Emails);
+    }
+
+    [Fact]
+    public async Task Messages_the_job_could_not_make_raise_an_alert_but_a_class_that_waits_for_her_does_not()
+    {
+        await using var factory = Create(scheduler: true, email: true);
+        var worker = factory.Services.GetRequiredService<EveningSendWorker>();
+        await worker.RunOnceAsync(Ct); // wording not approved: hers to do, not an outage
+        Assert.Empty(_alerts.Alerts);
+
+        Approve();
+        _store.FailSends = true;
+        await worker.RunOnceAsync(Ct);
+
+        var alert = Assert.Single(_alerts.Alerts);
+        Assert.Equal((SendAlertKind.NothingSent, 1, null), (alert.Kind, alert.Missed, alert.Error));
+    }
+
+    [Fact]
+    public async Task An_email_that_fails_is_tried_three_times_and_without_an_address_none_is_sent()
+    {
+        _alerts.Day = new DaySends(0, 0, 3, 0, "http-502");
+        _email.Works = false;
+        await using (var factory = Create(scheduler: true, email: true))
+        {
+            var worker = factory.Services.GetRequiredService<EveningSendWorker>();
+            for (var i = 0; i < 5; i++)
+            {
+                await worker.RunOnceAsync(Ct);
+            }
+        }
+
+        Assert.Equal(3, _email.Emails.Count);
+        Assert.Null(Assert.Single(_alerts.Alerts).EmailedAt);
+
+        _alerts.Alerts.Clear();
+        _email.Emails.Clear();
+        await using var quiet = Create(scheduler: true);
+        await quiet.Services.GetRequiredService<EveningSendWorker>().RunOnceAsync(Ct);
+        using var client = quiet.CreateAdminClient();
+        var jobs = await JobsAsync(client);
+
+        Assert.Empty(_email.Emails);
+        Assert.False(jobs.AlertsByEmail);
+        Assert.Single(jobs.Alerts);
+    }
+
+    [Fact]
     public async Task An_unknown_job_is_404_and_a_missing_request_id_400()
     {
         await using var factory = Create();
@@ -224,7 +308,7 @@ public sealed class JobEndpointTests
         _store.ApproveAsync(ClassId, Guid.NewGuid(), Wording.Version, TeacherId, Ct).GetAwaiter().GetResult();
     }
 
-    private ApiFactory Create(bool scheduler = false, Action<IServiceCollection>? more = null) =>
+    private ApiFactory Create(bool scheduler = false, Action<IServiceCollection>? more = null, bool email = false) =>
         FakeApi.Create(
             services =>
             {
@@ -235,6 +319,8 @@ public sealed class JobEndpointTests
                 services.AddSingleton<IAttendanceSource>(new NotYetSource());
                 services.AddSingleton<ICatchUpStore>(new FakeCatchUpStore(ClassId));
                 services.AddSingleton<IJobRunStore>(_runs);
+                services.AddSingleton<ISendAlertStore>(_alerts);
+                services.AddSingleton<IAlertSender>(_email);
                 services.AddSingleton(new BuiltInCurriculum(new CurriculumGraph(
                 [
                     new Competency("M3.SUB.BORROW", "ವ್ಯವಕಲನ", "Subtraction", [], null, 5, 4, [], new TextbookPage("textbook", 2, 15)),
@@ -249,7 +335,16 @@ public sealed class JobEndpointTests
                     services.Remove(services.Single(d => d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
                         && d.ImplementationFactory?.Method.ReturnType == typeof(EveningSendWorker)));
                 }
-            });
+            },
+            settings: email
+                ? new Dictionary<string, string?>
+                {
+                    ["Alerts:To:0"] = "team@example.org",
+                    ["Alerts:From"] = "alerts@example.org",
+                    ["Alerts:Server"] = "test",
+                    ["Alerts:Smtp:Host"] = "mail.example.org",
+                }
+                : null);
 
     private sealed class EveryoneAwaySource : IAttendanceSource
     {

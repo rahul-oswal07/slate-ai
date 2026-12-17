@@ -80,7 +80,7 @@ builder.Services.AddCurriculumAdmin();
 builder.Services.AddAdminChildren();
 builder.Services.AddAdminApprovals();
 builder.Services.AddAdminAiCallLog();
-builder.Services.AddJobs();
+builder.Services.AddJobs(builder.Configuration);
 builder.Services.AddHolidays();
 builder.Services.AddAdminTeachers();
 builder.Services.AddAdminClasses();

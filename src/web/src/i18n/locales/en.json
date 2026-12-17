@@ -1616,6 +1616,20 @@
         "templateNotApproved": "Nothing goes: the teacher hasn’t approved the evening message.",
         "lessonNotConfirmed": "Nothing goes yet: today’s lesson isn’t confirmed.",
         "noAttendance": "Nothing goes yet: there is no register today."
+      },
+      "alerts": {
+        "title": "Alerts this week",
+        "none": "No evening went wrong.",
+        "emailed": "emailed {{time}}",
+        "emailFailed": "the email could not be sent",
+        "notEmailed": "not emailed",
+        "noAddress": "This server has no email address for alerts, so they only show here.",
+        "open": "Open the delivery log",
+        "kind": {
+          "tokenRefused": "WhatsApp refused our access token. Nothing can go until it is replaced on the server.",
+          "manyFailed": "{{missed}} of {{total}} messages failed.",
+          "nothingSent": "Nothing had gone to families by then. Waiting: {{missed}}."
+        }
       }
     },
     "calendar": {

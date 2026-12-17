@@ -36,6 +36,19 @@ export interface Tonight {
   sent: number
 }
 
+/** An alert to the team about an evening whose sends failed (T-201): counts and a code, never who. */
+export interface SendAlert {
+  date: string
+  kind: 'tokenRefused' | 'manyFailed' | 'nothingSent'
+  raisedAt: string
+  missed: number
+  total: number
+  /** The evening's first error code, e.g. "graph-131026". */
+  error: string | null
+  emailedAt: string | null
+  emailTries: number
+}
+
 /** `GET /api/admin/jobs` (T-162). */
 export interface AdminJobs {
   running: boolean
@@ -45,6 +58,10 @@ export interface AdminJobs {
   sendsAt: string
   jobs: AdminJob[]
   classes: { classId: string; tonight: Tonight }[]
+  /** The last week's, newest first. */
+  alerts: SendAlert[]
+  /** False: this server has no address to email them to. */
+  alertsByEmail: boolean
 }
 
 const jobsKey = ['admin', 'jobs'] as const
