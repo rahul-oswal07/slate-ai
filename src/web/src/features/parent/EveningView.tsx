@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { clock } from './clock'
 import { LessonAudioPlayer } from './LessonAudioPlayer'
+import { HelpControl } from './HelpControl'
 import { ParentHeader, StopControl, StoppedView } from './ParentParts'
 import { ReasonView } from './ReasonView'
 import { RecentLink } from './RecentLessons'
@@ -78,6 +79,7 @@ export function EveningView({ token, message }: { token: string; message: Parent
           </button>
         )}
         <RecentLink />
+        <HelpControl token={token} teacherName={message.teacherName} choice={message.help} />
         <StopControl token={token} childName={message.childName} />
       </div>
     </>

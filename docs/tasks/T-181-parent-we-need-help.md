@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Built, not merged |
 | Issue | #359 |
 | Owner | R |
 | Screens | P1-P4-catch-up, P5-todays-message, P0-evening-message, T1-today |
@@ -35,3 +35,8 @@ No free text and no voice, so nothing needs reading for safety and nothing goes 
 
 - 27 Nov 2026: proposed.
 - 17 Dec 2026: when this is built, also add it to the chat's fixed reply (`notRead` in `data/seed/whatsapp-chat.json`, T-207).
+- 17 Dec 2026: built. `POST /api/p/{token}/help` stores one choice per link on the message itself. Today lists these families first, and the child's history keeps the line after Today's window has passed.
+- 17 Dec 2026: the weekly star page has no **We need help**: it isn't in this task's screens, and two of the three choices are about a lesson.
+- 17 Dec 2026: there is no "I have called them" for the teacher; the line leaves Today by itself with the window (T-164).
+- 17 Dec 2026: the chat's fixed reply now points to it (`notRead`, version 4). When today's message goes inside the chat (T-106, off) the family may have no link to open.
+- 17 Dec 2026: tried in Chromium at 360 px against a local server: a tap on the evening page, then Today and the child's history. Left: axe, a phone. **Monika:** all strings in the five languages, and the changed chat reply, are new copy.

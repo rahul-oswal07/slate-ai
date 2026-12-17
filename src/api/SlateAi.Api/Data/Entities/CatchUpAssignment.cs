@@ -28,6 +28,15 @@ public sealed class CatchUpAssignment
     /// </summary>
     public bool? Helpful { get; set; }
 
+    /// <summary>
+    /// "We need help" (T-181): the family's latest choice on this link, one of <c>HelpChoice</c>, or null. The teacher sees
+    /// it; it never changes a level.
+    /// </summary>
+    public string? HelpChoice { get; set; }
+
+    /// <summary>When they last chose it.</summary>
+    public DateTimeOffset? HelpAt { get; set; }
+
     /// <summary>The parent link stops working after this (spec §4.4: 14 days).</summary>
     public DateTimeOffset? ExpiresAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

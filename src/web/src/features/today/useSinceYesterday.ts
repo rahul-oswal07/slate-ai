@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, NetworkError } from '../../api/client'
 import { db, saveSnapshot } from '../../offline/db'
-import type { ReasonCategory } from '../parent/types'
+import type { HelpChoice, ReasonCategory } from '../parent/types'
 import type { Level } from './useTodaysAnswers'
 
 /** One thing a family did (T-164). `date`: the message's day, the day away, or the day it happened. */
@@ -10,16 +10,20 @@ export type FamilyUpdate = {
   firstName: string
   date: string
   at: string
-  kind: 'picture' | 'catchUp' | 'reason' | 'stopped'
   /** For the two kinds of answer. */
   level?: Level | null
-  /** For a reason. */
-  category?: ReasonCategory | null
-}
+  /** For help: the lessons the message was about. */
+  competencyIds?: string[] | null
+} & (
+  | { kind: 'picture' | 'catchUp' | 'stopped' }
+  | { kind: 'reason'; category: ReasonCategory }
+  /** "We need help" (T-181). */
+  | { kind: 'help'; category: HelpChoice }
+)
 
 /**
- * GET …/since-yesterday (T-164, D-53): what families did since she last opened Today, the latest first; offline, the last
- * copy. Once it has loaded, the server notes that she opened Today for this class, which moves tomorrow's window only.
+ * GET …/since-yesterday (T-164, D-53): what families did since she last opened Today, those asking for help first,
+ * then the latest; offline, the last copy. Once it has loaded, the server notes that she opened Today for this class, which moves tomorrow's window only.
  */
 export function useSinceYesterday(classId: string, date: string) {
   const url = `/api/classes/${classId}/since-yesterday`

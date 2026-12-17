@@ -29,6 +29,8 @@ export type ParentCatchUp = {
   videoUrl?: string | null
   /** Their answer to "Was this helpful?" (T-182), or null. */
   helpful?: boolean | null
+  /** Their choice under "We need help" (T-181), or null. */
+  help?: HelpChoice | null
 }
 
 /** The 410 body for an old catch-up link. */
@@ -56,6 +58,8 @@ export type ParentEvening = {
   activityAudio?: ParentEvening['lessonAudio']
   /** Their answer to "Was this helpful?" (T-182), or null. */
   helpful?: boolean | null
+  /** Their choice under "We need help" (T-181), or null. */
+  help?: HelpChoice | null
 }
 
 /** A weekly star link (T-125, D-118): the texts she approved with the name filled in; none when the family stopped. */
@@ -113,3 +117,7 @@ export type RecentLesson = {
 /** The five picture buttons on the reason page (FR-21, D-23): a category, never a diagnosis. */
 export const REASON_CATEGORIES = ['unwell', 'travelOrWork', 'festival', 'neededAtHome', 'other'] as const
 export type ReasonCategory = (typeof REASON_CATEGORIES)[number]
+
+/** "We need help" (T-181): fixed choices only, no free text and no voice. */
+export const HELP_CHOICES = ['couldntDo', 'audioUnclear', 'callMe'] as const
+export type HelpChoice = (typeof HELP_CHOICES)[number]

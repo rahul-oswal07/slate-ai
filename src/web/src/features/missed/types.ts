@@ -8,7 +8,7 @@ export type MissedLesson = { lessonId: string; date: string; competencyIds: stri
 
 export type LedgerEvent = {
   date: string
-  kind: 'away' | 'reason' | 'catchUpSent' | 'answered' | 'stopped'
+  kind: 'away' | 'reason' | 'catchUpSent' | 'answered' | 'stopped' | 'help'
   competencyIds: string[] | null
   category: string | null
   language: string | null

@@ -29,6 +29,7 @@ public sealed record ParentCheck(string Question, string? Prompt, IReadOnlyList<
 /// <param name="Note">Her note as she typed it (T-103), unless she removed it.</param>
 /// <param name="VideoUrl">The lesson's video link (T-103), unless she removed it.</param>
 /// <param name="Helpful">Their answer to "Was this helpful?" on Done (T-182), or null.</param>
+/// <param name="Help">Their choice under "We need help" (T-181), or null.</param>
 public sealed record ParentCatchUpResponse(
     string Language,
     string ChildName,
@@ -45,7 +46,8 @@ public sealed record ParentCatchUpResponse(
     bool Locked = false,
     string? Note = null,
     string? VideoUrl = null,
-    bool? Helpful = null)
+    bool? Helpful = null,
+    string? Help = null)
 {
     public string Kind => "catchUp";
 }
@@ -88,6 +90,11 @@ public sealed record ReasonResponse(string Category);
 public sealed record HelpfulRequest(bool? Helpful, Guid ClientRequestId);
 
 public sealed record HelpfulResponse(bool Helpful);
+
+/// <param name="Choice">One of <see cref="HelpChoice"/>.</param>
+public sealed record HelpRequest(string? Choice, Guid ClientRequestId);
+
+public sealed record HelpResponse(string Choice);
 
 public sealed record StopRequest(Guid ClientRequestId);
 

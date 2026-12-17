@@ -11,7 +11,7 @@ const url = `/api/classes/${teacher.classId}/since-yesterday`
 
 const update = (firstName: string, overrides: Partial<FamilyUpdate> = {}): FamilyUpdate => ({
   childId: `id-${firstName}`, firstName, date: '2026-10-21', at: '2026-10-21T14:00:00Z', kind: 'stopped', ...overrides,
-})
+}) as FamilyUpdate
 
 /** Today, with its register, so the whole screen settles. */
 function setup(updates: FamilyUpdate[] | 'offline') {
@@ -59,6 +59,14 @@ describe('Since yesterday on Today (T-164)', () => {
     expect(within(card).getAllByRole('link')[0]).toHaveAttribute('href', '/missed/id-Ravi?week=2026-10-19')
     expect(within(card).queryByRole('button')).not.toBeInTheDocument()
     await waitFor(() => expect(calls.filter((c) => c.key === `POST ${url}/opened`)).toHaveLength(1))
+  })
+
+  it('names the lesson a family needs help with, never a number to call (T-181)', async () => {
+    setup([update('Ravi', { kind: 'help', category: 'callMe', competencyIds: ['M3.ADD.CARRY'] })])
+    renderApp('/')
+
+    const card = await screen.findByRole('region', { name: 'Since yesterday' })
+    expect(within(card).getByRole('link')).toHaveTextContent('Ravi: needs help: Please call meM3.ADD.CARRY')
   })
 
   it('shows four and the rest after See all', async () => {

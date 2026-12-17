@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SlateAi.Api.Data;
+using SlateAi.Api.Features.Attendance;
+using SlateAi.Api.Features.Parent;
 
 namespace SlateAi.Api.Features.Ledger;
 
@@ -26,13 +28,17 @@ public sealed record CatchUpRow(
 /// <summary>A reason the family gave for a day of absence (FR-21): category only.</summary>
 public sealed record ReasonRow(Guid ChildId, DateOnly Date, string Category);
 
+/// <summary>"We need help" from a family (T-181): the day they tapped it and what it was about. History only, never a level.</summary>
+public sealed record HelpRow(Guid ChildId, DateOnly Date, string Choice, IReadOnlyList<string> CompetencyIds);
+
 /// <summary>Everything the ledger is computed from, as plain rows.</summary>
 public sealed record LedgerData(
     IReadOnlyList<LedgerChildRow> Children,
     IReadOnlyList<RegisterRow> Register,
     IReadOnlyList<LessonRow> Lessons,
     IReadOnlyList<CatchUpRow>? CatchUps = null,
-    IReadOnlyList<ReasonRow>? Reasons = null);
+    IReadOnlyList<ReasonRow>? Reasons = null,
+    IReadOnlyList<HelpRow>? Help = null);
 
 /// <summary>Database side of the ledger, kept behind an interface so endpoint tests can use a fake.</summary>
 public interface ILedgerStore
@@ -77,6 +83,9 @@ public sealed class LedgerStore(AppDbContext db) : ILedgerStore
             .Where(r => r.ClassId == classId)
             .Select(r => new ReasonRow(r.ChildId, r.Date, r.Category))
             .ToListAsync(cancellationToken);
-        return new LedgerData(children, register, lessons, catchUps, reasons);
+        var help = (await HelpRequests.For(db, classId).ToListAsync(cancellationToken))
+            .Select(h => new HelpRow(h.ChildId, SchoolClock.DateOf(h.At), h.Choice, h.CompetencyIds))
+            .ToList();
+        return new LedgerData(children, register, lessons, catchUps, reasons, help);
     }
 }

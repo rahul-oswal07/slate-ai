@@ -131,7 +131,7 @@ export async function keepClips(token: string, page: Page) {
 }
 
 /** Answers where only the latest matters: an earlier one still waiting is replaced. */
-const LATEST_ONLY = ['reason', 'helpful']
+const LATEST_ONLY = ['reason', 'helpful', 'help']
 
 async function wait(tap: Omit<FamilyTap, 'createdAt'>): Promise<boolean> {
   return quietly(

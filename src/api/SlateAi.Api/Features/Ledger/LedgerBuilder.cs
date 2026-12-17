@@ -36,6 +36,7 @@ public static class LedgerBuilder
         var lessons = data.Lessons.OrderBy(l => l.Date).ToLookup(l => l.Date);
         var catchUps = (data.CatchUps ?? []).ToLookup(c => c.ChildId);
         var reasons = (data.Reasons ?? []).ToLookup(r => r.ChildId);
+        var help = (data.Help ?? []).ToLookup(h => h.ChildId);
 
         var allSpells = new List<AbsenceSpell>();
         var rows = data.Children.OrderBy(c => c.RollNo).Select(child =>
@@ -58,7 +59,7 @@ public static class LedgerBuilder
                 child.HomeLanguage,
                 Channel(child),
                 away.Count(d => ThisWeek(d.Date)),
-                History(child, away.Where(d => ThisWeek(d.Date)), lessons, catchUps[child.Id], reasons[child.Id], ThisWeek));
+                History(child, away.Where(d => ThisWeek(d.Date)), lessons, catchUps[child.Id], reasons[child.Id], help[child.Id], ThisWeek));
         }).ToList();
 
         var returnSpeed = latest is { } day ? AbsenceSpells.Summarise(allSpells, day) : null;
@@ -100,6 +101,7 @@ public static class LedgerBuilder
         ILookup<DateOnly, LessonRow> lessons,
         IEnumerable<CatchUpRow> catchUps,
         IEnumerable<ReasonRow> reasons,
+        IEnumerable<HelpRow> help,
         Func<DateOnly, bool> thisWeek)
     {
         var events = new List<(LedgerEvent Event, int Order)>();
@@ -127,9 +129,15 @@ public static class LedgerBuilder
             }
         }
 
+        foreach (var request in help.Where(h => thisWeek(h.Date)))
+        {
+            events.Add((new LedgerEvent(
+                request.Date, LedgerEventKind.Help, CompetencyIds: request.CompetencyIds, Category: request.Choice), 4));
+        }
+
         if (child.StoppedAt is { } stopped && thisWeek(SchoolClock.DateOf(stopped)))
         {
-            events.Add((new LedgerEvent(SchoolClock.DateOf(stopped), LedgerEventKind.Stopped), 4));
+            events.Add((new LedgerEvent(SchoolClock.DateOf(stopped), LedgerEventKind.Stopped), 5));
         }
 
         return events.OrderBy(e => e.Event.Date).ThenBy(e => e.Order).Select(e => e.Event).ToList();

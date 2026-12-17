@@ -125,7 +125,7 @@ export function TodayScreen() {
         <NextStepButton classId={classId} date={date} lessonStatus={lesson.data.lesson?.status ?? null} todays={todays} />
       )}
 
-      <SinceYesterdayCard classId={classId} date={date} />
+      <SinceYesterdayCard classId={classId} date={date} chapters={chapters} />
 
       {!holiday && <RecapCard classId={classId} date={date} chapters={chapters} />}
 

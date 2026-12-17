@@ -166,12 +166,23 @@ export function StopControl({ token, childName }: { token: string; childName: st
   )
 }
 
-function StopDialog({ token, childName, onClose }: { token: string; childName: string; onClose: () => void }) {
-  const { t } = useTranslation()
-  const announce = useAnnounce()
-  const stop = useStop(token)
+/** A question at the bottom of the page: `focusRef` has focus first; Esc and the backdrop close it, and focus goes back. */
+export function ParentSheet({
+  id,
+  title,
+  body,
+  focusRef,
+  onClose,
+  children,
+}: {
+  id: string
+  title: string
+  body: string
+  focusRef: RefObject<HTMLButtonElement | null>
+  onClose: () => void
+  children: ReactNode
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const cancelRef = useRef<HTMLButtonElement>(null)
   const onCloseRef = useRef(onClose)
   useEffect(() => {
     onCloseRef.current = onClose
@@ -188,7 +199,7 @@ function StopDialog({ token, childName, onClose }: { token: string; childName: s
         dialog.setAttribute('open', '')
       }
     }
-    cancelRef.current?.focus()
+    focusRef.current?.focus()
     const onBackdrop = (event: MouseEvent) => {
       if (event.target === dialog) {
         onCloseRef.current()
@@ -201,25 +212,43 @@ function StopDialog({ token, childName, onClose }: { token: string; childName: s
         opener.focus()
       }
     }
-  }, [])
+  }, [focusRef])
 
   return (
     <dialog
       ref={dialogRef}
-      aria-labelledby="stop-title"
-      aria-describedby="stop-body"
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-body`}
       onCancel={(event) => {
         event.preventDefault()
         onClose()
       }}
       className="slide-up fixed inset-x-0 bottom-0 top-auto m-0 mx-auto w-full max-w-md rounded-t-sheet border-2 border-b-0 border-border bg-surface p-4 pb-6 text-ink backdrop:bg-canvas/60"
     >
-      <h2 id="stop-title" className="text-title">
-        {t('parent.stop.title', { child: childName })}
+      <h2 id={`${id}-title`} className="text-title">
+        {title}
       </h2>
-      <p id="stop-body" className="mt-2 text-body text-ink-muted">
-        {t('parent.stop.body')}
+      <p id={`${id}-body`} className="mt-2 text-body text-ink-muted">
+        {body}
       </p>
+      {children}
+    </dialog>
+  )
+}
+
+function StopDialog({ token, childName, onClose }: { token: string; childName: string; onClose: () => void }) {
+  const { t } = useTranslation()
+  const announce = useAnnounce()
+  const stop = useStop(token)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  return (
+    <ParentSheet
+      id="stop"
+      title={t('parent.stop.title', { child: childName })}
+      body={t('parent.stop.body')}
+      focusRef={cancelRef}
+      onClose={onClose}
+    >
       {stop.isError && (
         <p role="alert" className="mt-3 border-l-4 border-l-error bg-error-bg p-3 text-body text-ink">
           {t('parent.stop.failed')}
@@ -245,7 +274,7 @@ function StopDialog({ token, childName, onClose }: { token: string; childName: s
           {t('parent.stop.cancel')}
         </button>
       </div>
-    </dialog>
+    </ParentSheet>
   )
 }
 

@@ -243,6 +243,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             // ">", "<" or "=", or a sum's chosen number up to 999 (D-116).
             e.Property(m => m.PictureFirst).HasMaxLength(3);
             e.Property(m => m.PictureSecond).HasMaxLength(3);
+            e.Property(m => m.HelpChoice).HasMaxLength(20);
             e.HasIndex(m => new { m.ChildId, m.Date }).IsUnique(); // one message per child per day: the send is idempotent
             e.HasIndex(m => m.Token).IsUnique();
             e.HasIndex(m => new { m.ClassId, m.Date });
@@ -270,6 +271,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         {
             e.Property(a => a.CompressionRationale).HasColumnType("jsonb");
             e.Property(a => a.Token).HasMaxLength(30);
+            e.Property(a => a.HelpChoice).HasMaxLength(20);
             e.HasOne<Class>().WithMany().HasForeignKey(a => a.ClassId);
             e.HasOne<Child>().WithMany().HasForeignKey(a => a.ChildId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<CatchUpPackage>().WithMany().HasForeignKey(a => a.PackageId).OnDelete(DeleteBehavior.Cascade);

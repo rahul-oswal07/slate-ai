@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SlateAi.Api.Data;
 using SlateAi.Api.Data.Entities;
 using SlateAi.Api.Features.Attendance;
+using SlateAi.Api.Features.Parent;
 using SlateAi.Api.Features.TodaysMessage;
 
 namespace SlateAi.Api.Features.SinceYesterday;
@@ -16,16 +17,21 @@ public static class UpdateKind
 
     public const string Reason = "reason";
     public const string Stopped = "stopped";
+
+    /// <summary>"We need help" (T-181).</summary>
+    public const string Help = "help";
 }
 
 /// <summary>One thing a family did.</summary>
-/// <param name="Kind">"picture", "catchUp", "reason" or "stopped".</param>
-/// <param name="Date">What it is about: the message's day, the day away, or for a catch-up and a stop the day it happened.</param>
+/// <param name="Kind">"picture", "catchUp", "reason", "stopped" or "help".</param>
+/// <param name="Date">What it is about: the message's day, the day away, or for the others the day it happened.</param>
 /// <param name="At">When the family did it.</param>
 /// <param name="Level">"gotIt" or "needsHelp" for the two kinds of answer, else null.</param>
-/// <param name="Category">The reason's category (FR-21), else null.</param>
+/// <param name="Category">The reason's category (FR-21) or the help they asked for (T-181), else null.</param>
+/// <param name="CompetencyIds">For help: the lessons the message was about.</param>
 public sealed record FamilyUpdate(
-    Guid ChildId, string FirstName, string Kind, DateOnly Date, DateTimeOffset At, string? Level = null, string? Category = null);
+    Guid ChildId, string FirstName, string Kind, DateOnly Date, DateTimeOffset At, string? Level = null, string? Category = null,
+    IReadOnlyList<string>? CompetencyIds = null);
 
 /// <summary>When a teacher opened Today for a class: the latest, and the latest on an earlier day.</summary>
 public sealed record TodayOpens(DateTimeOffset? OpenedAt, DateTimeOffset? OpenedBefore);
@@ -101,6 +107,10 @@ public sealed class SinceYesterdayStore(AppDbContext db) : ISinceYesterdayStore
                 join c in children on r.ChildId equals c.Id
                 select new { r.ChildId, c.FirstName, r.Date, r.UpdatedAt, r.Category })
             .ToListAsync(cancellationToken);
+        var help = await HelpRequests.For(db, classId)
+            .Where(h => h.At >= since && h.At <= until)
+            .Join(children, h => h.ChildId, c => c.Id, (h, c) => new { h.ChildId, c.FirstName, h.At, h.Choice, h.CompetencyIds })
+            .ToListAsync(cancellationToken);
         var stopped = await children
             .Where(c => c.ParentStoppedAt >= since && c.ParentStoppedAt <= until)
             .Select(c => new { c.Id, c.FirstName, At = c.ParentStoppedAt!.Value })
@@ -117,6 +127,9 @@ public sealed class SinceYesterdayStore(AppDbContext db) : ISinceYesterdayStore
                 a.Correct ? TodaysLevel.GotIt : TodaysLevel.NeedsHelp)),
             .. reasons.Select(r => new FamilyUpdate(
                 r.ChildId, r.FirstName, UpdateKind.Reason, r.Date, r.UpdatedAt, Category: r.Category)),
+            .. help.Select(h => new FamilyUpdate(
+                h.ChildId, h.FirstName, UpdateKind.Help, SchoolClock.DateOf(h.At), h.At, Category: h.Choice,
+                CompetencyIds: h.CompetencyIds)),
             .. stopped.Select(c => new FamilyUpdate(c.Id, c.FirstName, UpdateKind.Stopped, SchoolClock.DateOf(c.At), c.At)),
         ];
     }

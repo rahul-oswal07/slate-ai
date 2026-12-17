@@ -6,6 +6,7 @@ Spec: [`spec.md`](spec.md)
 
 ## Built
 
+- The child's history shows "asked for help" with what the family chose (T-181). It never changes a level.
 - **Missed lessons:** by child or by lesson, child history, and deleting a child's data (T-13, T-19).
 - It is the **Missed** tab, titled "Missed lessons" (D-117, T-129). By child has two filters: Absent this week, Everyone.
 - The old link `/missed?filter=back` opens Back today (T-129).

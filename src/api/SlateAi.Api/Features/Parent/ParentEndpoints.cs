@@ -85,6 +85,14 @@ public static class ParentEndpoints
                 "replaces it, and replaying the same clientRequestId changes nothing. 409 once the link expired, the family " +
                 "stopped messages or the catch-up isn't approved. Shown only as counts per lesson. Skipping sends nothing.");
 
+        group.MapPost("/help", HelpAsync)
+            .WithSummary("\"We need help\": one of three fixed choices (T-181)")
+            .WithDescription(
+                "Catch-up and evening links; 404 for a star. couldntDo, audioUnclear or callMe; anything else is 400. One " +
+                "choice per link: a later one replaces it, and replaying the same clientRequestId changes nothing. 410 once " +
+                "the link expired; 409 when the family stopped messages or the catch-up isn't approved. Her teacher sees it " +
+                "on Today and in the child's history; it never changes a level.");
+
         group.MapPost("/stop", StopAsync)
             .WithSummary("Stop these messages (FR-19, D-19)")
             .WithDescription(
@@ -165,7 +173,7 @@ public static class ParentEndpoints
             message.Stopped ? null : await LessonAudioAsync(token, message, message.LessonAudio, disclosure, cancellationToken),
             message.Stopped ? null : message.TodaysMessage,
             message.Stopped ? null : await LessonAudioAsync(token, message, message.ActivityAudio, disclosure, cancellationToken),
-            message.Helpful, message.ExpiresAt));
+            message.Helpful, message.ExpiresAt, message.Help));
     }
 
     /// <summary>
@@ -458,6 +466,55 @@ public static class ParentEndpoints
             : TypedResults.Conflict();
     }
 
+    private static async Task<Results<Ok<HelpResponse>, Conflict, NotFound, StatusCodeHttpResult, ValidationProblem>> HelpAsync(
+        string token,
+        HelpRequest request,
+        IParentStore parents,
+        IEveningStore evenings,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        if (request.ClientRequestId == Guid.Empty || request.Choice is not { } choice || !HelpChoice.All.Contains(choice))
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                [request.ClientRequestId == Guid.Empty ? "clientRequestId" : "choice"] =
+                    [request.ClientRequestId == Guid.Empty ? "Required." : $"Must be one of {string.Join(", ", HelpChoice.All)}."],
+            });
+        }
+
+        if (!LooksLikeToken(token))
+        {
+            return TypedResults.NotFound();
+        }
+
+        DateTimeOffset expiresAt;
+        bool open;
+        if (await parents.FindCatchUpAsync(token, cancellationToken) is { } record)
+        {
+            (expiresAt, open) = (record.ExpiresAt, Usable(record, clock));
+        }
+        else if (await evenings.FindByTokenAsync(token, cancellationToken) is { } message)
+        {
+            (expiresAt, open) = (message.ExpiresAt, !message.Stopped);
+        }
+        else
+        {
+            return TypedResults.NotFound();
+        }
+
+        var now = clock.GetUtcNow();
+        if (now >= expiresAt)
+        {
+            return TypedResults.StatusCode(StatusCodes.Status410Gone);
+        }
+
+        return open
+            ? TypedResults.Ok(new HelpResponse(
+                await parents.SaveHelpAsync(token, choice, request.ClientRequestId, now, cancellationToken)))
+            : TypedResults.Conflict();
+    }
+
     private static Task<Results<Ok<StopResponse>, NotFound, ValidationProblem>> StopAsync(
         string token, StopRequest request, IParentStore parents, TimeProvider clock, CancellationToken cancellationToken) =>
         SetStoppedAsync(token, request, stopped: true, parents, clock, cancellationToken);
@@ -516,7 +573,8 @@ public static class ParentEndpoints
             record.Locked,
             note,
             video,
-            record.Helpful);
+            record.Helpful,
+            record.Help);
     }
 
     /// <summary>The link may show its lesson and take an answer: approved, not expired, not stopped.</summary>

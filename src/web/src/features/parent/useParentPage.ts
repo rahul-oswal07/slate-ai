@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { api, ApiError, NetworkError } from '../../api/client'
 import { db } from '../../offline/db'
 import { forget, keepClips, keepPage, keptPage, loadClips, sendTap, sendWaiting } from './kept'
-import type { ParentCatchUp, ParentEvening, ParentWeeklyStar, PictureAnswer, ReasonCategory, RecentLesson } from './types'
+import type { HelpChoice, ParentCatchUp, ParentEvening, ParentWeeklyStar, PictureAnswer, ReasonCategory, RecentLesson } from './types'
 
 /** Every kind of page a family's link opens. */
 export type ParentPage = ParentCatchUp | ParentEvening | ParentWeeklyStar
@@ -185,6 +185,25 @@ export function useHelpful(token: string) {
     onSuccess: ({ helpful }) => {
       request.current = null
       update((page) => (page.kind === 'weeklyStar' ? page : { ...page, helpful }))
+    },
+  })
+}
+
+/** "We need help" (T-181): one choice per link, the latest counts. Without a network it waits on the phone (T-179). */
+export function useHelp(token: string) {
+  const update = usePageUpdate(token)
+  const request = useRef<{ choice: HelpChoice; id: string } | null>(null)
+  return useMutation({
+    networkMode,
+    mutationFn: (choice: HelpChoice) => {
+      if (request.current?.choice !== choice) {
+        request.current = { choice, id: crypto.randomUUID() }
+      }
+      return sendTap(token, 'help', { choice, clientRequestId: request.current.id }, { choice })
+    },
+    onSuccess: ({ choice }) => {
+      request.current = null
+      update((page) => (page.kind === 'weeklyStar' ? page : { ...page, help: choice }))
     },
   })
 }

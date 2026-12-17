@@ -186,4 +186,22 @@ public sealed class LedgerBuilderTests
 
     private static IEnumerable<RegisterRow> Day(DateOnly date, LedgerChildRow[] absent) =>
         new[] { Away, Back, Present }.Select(c => new RegisterRow(c.Id, date, !absent.Contains(c)));
+
+    [Fact]
+    public void We_need_help_is_in_that_weeks_history_and_changes_no_status_T181()
+    {
+        var child = new LedgerChildRow(Guid.NewGuid(), 1, "C1");
+        var lesson = new LessonRow(Guid.NewGuid(), Mon, ["M3.ADD.CARRY"]);
+        LedgerChild Build(IReadOnlyList<HelpRow> help) => LedgerBuilder.Build(
+            ClassId, new LedgerData([child], [new RegisterRow(child.Id, Mon, false)], [lesson], Help: help), Mon.AddDays(1)).Children[0];
+
+        var row = Build([
+            new HelpRow(child.Id, Mon.AddDays(1), "callMe", ["M3.ADD.CARRY"]),
+            new HelpRow(child.Id, Mon.AddDays(-3), "couldntDo", []),
+        ]);
+
+        var asked = Assert.Single(row.History, e => e.Kind == LedgerEventKind.Help);
+        Assert.Equal((Mon.AddDays(1), "callMe"), (asked.Date, asked.Category));
+        Assert.Equal(Build([]).MissedLessons[0].Status, row.MissedLessons[0].Status);
+    }
 }
