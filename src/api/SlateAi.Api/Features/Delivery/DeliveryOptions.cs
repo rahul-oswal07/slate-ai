@@ -37,6 +37,12 @@ public sealed class WhatsAppOptions
     public string? AccessToken { get; set; }
 
     /// <summary>
+    /// The WhatsApp Business Account the number belongs to: the setup check reads its templates' status (T-205). Not a
+    /// secret. Sending doesn't need it.
+    /// </summary>
+    public string? BusinessAccountId { get; set; }
+
+    /// <summary>
     /// The Meta app's secret (<b>secret</b>): the webhook checks <c>X-Hub-Signature-256</c> with it (T-106). Only from
     /// user-secrets or App Service settings. Without it every webhook POST is refused (401).
     /// </summary>

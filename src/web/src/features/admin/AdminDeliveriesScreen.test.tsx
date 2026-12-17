@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router'
 import { createQueryClient } from '../../app/queryClient'
 import { initI18n } from '../../i18n'
 import { AdminDeliveriesScreen } from './AdminDeliveriesScreen'
-import type { Delivery, DeliveryLog, WhatsAppSetup } from './useDeliveries'
+import type { Delivery, DeliveryLog, TemplateStatuses, WhatsAppSetup } from './useDeliveries'
 
 const i18n = initI18n()
 
@@ -28,11 +28,13 @@ const allSet: WhatsAppSetup = {
   ],
 }
 
+const notAsked: TemplateStatuses = { state: 'notSet', checkedAt: '2026-12-16T12:00:00Z', templates: [], others: [] }
+
 const noCost: DeliveryLog['cost'] = {
   currency: 'INR', day: { amount: 0, messages: 0, unpriced: 0 }, month: { amount: 0, messages: 0, unpriced: 0 },
 }
 
-function stubApi(deliveries: Delivery[], { retryStatus = 204, setup = allSet, cost = noCost } = {}) {
+function stubApi(deliveries: Delivery[], { retryStatus = 204, setup = allSet, cost = noCost, templates = notAsked } = {}) {
   let rows = deliveries
   const calls: { method: string; url: string; body: unknown }[] = []
   vi.stubGlobal(
@@ -51,6 +53,9 @@ function stubApi(deliveries: Delivery[], { retryStatus = 204, setup = allSet, co
       }
       if (url === '/api/admin/whatsapp/setup') {
         return Response.json(setup)
+      }
+      if (url === '/api/admin/whatsapp/templates') {
+        return Response.json(templates)
       }
       if (url === '/api/admin/children') {
         return Response.json({
@@ -196,5 +201,36 @@ describe('AdminDeliveriesScreen (T-154)', () => {
     expect(screen.getByText('App secret: not set. Delivery reports and replies from families are refused.')).toBeInTheDocument()
     expect(screen.getByText("Verify token: not set. WhatsApp can't connect replies to this server.")).toBeInTheDocument()
     expect(screen.getByText('No tap or reply from a family has come in yet.')).toBeInTheDocument()
+  })
+
+  it('says which templates WhatsApp has approved and flags the two kinds of mismatch (T-205)', async () => {
+    stubApi([], {
+      templates: {
+        state: 'ok', checkedAt: '2026-12-16T12:00:00Z', others: ['evening_absence_v1'],
+        templates: [{
+          kind: 'todays', name: 'todays_lesson_link_v1',
+          languages: [
+            { language: 'en', status: 'approved', sent: true, problem: null },
+            { language: 'kn', status: 'paused', sent: true, problem: 'notApproved' },
+            { language: 'mr', status: 'approved', sent: false, problem: 'unused' },
+            { language: 'ta', status: 'in_appeal', sent: false, problem: null },
+          ],
+        }],
+      },
+    })
+
+    expect(await screen.findByText(/^Approval checked with WhatsApp at 5:30.PM\.$/)).toBeInTheDocument()
+    expect(screen.getByText('English: approved.')).toBeInTheDocument()
+    expect(screen.getByText('Kannada: paused. The app sends it, so these messages fail.')).toBeInTheDocument()
+    expect(screen.getByText("mr: approved. The app doesn't send it.")).toBeInTheDocument()
+    expect(screen.getByText('Tamil: in_appeal.')).toBeInTheDocument()
+    expect(screen.getByText('Approved at WhatsApp but unknown to the app: evening_absence_v1')).toBeInTheDocument()
+  })
+
+  it('still lists the languages when WhatsApp refuses to show its templates (T-205)', async () => {
+    stubApi([], { templates: { ...notAsked, state: 'refused' } })
+
+    expect(await screen.findByText(/^WhatsApp refused to show the templates\./)).toBeInTheDocument()
+    expect(screen.getByText('English, Kannada')).toBeInTheDocument()
   })
 })

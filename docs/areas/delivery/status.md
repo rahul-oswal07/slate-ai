@@ -26,6 +26,7 @@ Spec: [`spec.md`](spec.md)
 
 ## Known gaps and drafts
 
+- No server has `WhatsApp:BusinessAccountId` set, so the setup check can't show the templates' approval yet (T-205).
 - No server has an email address for alerts yet, and no real email has been sent. An app that is down can't send one either: only a check from outside would notice that.
 - The prices in `WhatsApp:Prices` (utility ₹0.115, marketing ₹0.8631) come from third-party price lists: Meta's page has no rupee figures in its text. Check them against the rate card in Meta's WhatsApp Manager.
 - The webhook isn't connected at Meta for any server, so every message stays "Sent" in the log and STOP typed in the chat isn't seen. Steps in [`whatsapp-setup.md`](../../whatsapp-setup.md) §5.

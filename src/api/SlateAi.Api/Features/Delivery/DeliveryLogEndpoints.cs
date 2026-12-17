@@ -55,6 +55,7 @@ public static class DeliveryLogEndpoints
                 "consent, the family's stop and the link's expiry again. 409 unless it failed, 404 for an unknown delivery. " +
                 "A replayed clientRequestId sends nothing. Read the list again for the result. Admin only (D-131).");
         app.MapWhatsAppSetupEndpoint();
+        app.MapTemplateStatusEndpoint();
         return app;
     }
 

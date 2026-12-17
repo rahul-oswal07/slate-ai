@@ -38,6 +38,7 @@ Secrets go only in user-secrets (local) or App Service settings (staging), never
 |---|---|
 | `Delivery__Channel` | `whatsapp` (default `demo`: nothing leaves the server) |
 | `WhatsApp__PhoneNumberId` | from API Setup |
+| `WhatsApp__BusinessAccountId` | the WhatsApp Business account's ID, from API Setup. Only the setup check needs it, to show each template's approval (T-205). The token then also needs `whatsapp_business_management` for that account. Not a secret |
 | `WhatsApp__AccessToken` | the system-user token (**secret**) |
 | `WhatsApp__Todays__Name`, `WhatsApp__CatchUp__Name`, `WhatsApp__Evening__Name` | only if the approved names differ from `todays_lesson_link_v1` / `catchup_link_v1` / `evening_absence_v2` |
 | `WhatsApp__Evening__Languages__te` (etc.) | only to stop a language that isn't approved yet: remove it or point it elsewhere. A language missing from the map is skipped |

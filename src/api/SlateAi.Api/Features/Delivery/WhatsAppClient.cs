@@ -15,8 +15,12 @@ namespace SlateAi.Api.Features.Delivery;
 /// text, no numbers. The returned message ID is already hashed (<see cref="ProviderMessageIds"/>), because the raw wamid
 /// encodes the phone number.
 /// </summary>
-public sealed class WhatsAppClient(HttpClient http, IOptions<WhatsAppOptions> options, ILogger<WhatsAppClient> logger)
+public sealed class WhatsAppClient(
+    HttpClient http, IOptions<WhatsAppOptions> options, ILogger<WhatsAppClient> logger, TimeProvider clock)
 {
+    /// <summary>Far more than an account like ours has; a stop for a list that never ends.</summary>
+    private const int MaxTemplatePages = 10;
+
     /// <summary>Graph error codes worth trying again: rate limits (130429, 131048, 131056) and temporary errors (131000, 1, 2).</summary>
     private static readonly HashSet<int> RetryCodes = [1, 2, 4, 130429, 131000, 131048, 131056];
 
@@ -106,6 +110,58 @@ public sealed class WhatsAppClient(HttpClient http, IOptions<WhatsAppOptions> op
         var request = new HttpRequestMessage(HttpMethod.Post, Url(settings, "media")) { Content = form };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.AccessToken);
         return await SendAsync(request, $"media upload ({bytes.Length / 1024} KB)", media: true, cancellationToken);
+    }
+
+    /// <summary>
+    /// The account's templates with Meta's status (T-205): <c>GET /{business-account-id}/message_templates</c>. Reads only.
+    /// </summary>
+    public async Task<MetaTemplates> GetTemplatesAsync(CancellationToken cancellationToken)
+    {
+        var settings = options.Value;
+        if (string.IsNullOrWhiteSpace(settings.BusinessAccountId) || string.IsNullOrWhiteSpace(settings.AccessToken))
+        {
+            return new MetaTemplates(TemplateListState.NotSet, clock.GetUtcNow(), []);
+        }
+
+        var url = $"{settings.BaseUrl.TrimEnd('/')}/{settings.ApiVersion}/{Uri.EscapeDataString(settings.BusinessAccountId)}" +
+            "/message_templates?fields=name,language,status&limit=100";
+        List<MetaTemplate> templates = [];
+        string? after = null;
+        try
+        {
+            for (var page = 0; page < MaxTemplatePages; page++)
+            {
+                // The cursor, not Meta's "next" link: that one has the access token in it.
+                using var request = new HttpRequestMessage(
+                    HttpMethod.Get, after is null ? url : $"{url}&after={Uri.EscapeDataString(after)}");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.AccessToken);
+                using var response = await http.SendAsync(request, cancellationToken);
+                if (!response.IsSuccessStatusCode)
+                {
+                    logger.LogWarning("WhatsApp templates: HTTP {Status}", (int)response.StatusCode);
+                    var ours = (int)response.StatusCode is >= 400 and < 500 && response.StatusCode != HttpStatusCode.TooManyRequests;
+                    return new MetaTemplates(
+                        ours ? TemplateListState.Refused : TemplateListState.Unreachable, clock.GetUtcNow(), []);
+                }
+
+                var list = await response.Content.ReadFromJsonAsync<TemplateList>(Json, cancellationToken);
+                templates.AddRange((list?.Data ?? [])
+                    .Where(t => t is { Name: not null, Language: not null, Status: not null })
+                    .Select(t => new MetaTemplate(t.Name!, t.Language!, t.Status!.ToLowerInvariant())));
+                after = list?.Paging is { Next: not null, Cursors.After: { Length: > 0 } next } ? next : null;
+                if (after is null)
+                {
+                    break;
+                }
+            }
+
+            return new MetaTemplates(TemplateListState.Ok, clock.GetUtcNow(), templates);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException && !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("WhatsApp templates: {Error}", e.GetType().Name);
+            return new MetaTemplates(TemplateListState.Unreachable, clock.GetUtcNow(), []);
+        }
     }
 
     private Task<ChannelResult> PostAsync(SendRequest body, string what, CancellationToken cancellationToken)
@@ -243,6 +299,14 @@ public sealed class WhatsAppClient(HttpClient http, IOptions<WhatsAppOptions> op
     private sealed record SentMessage(string? Id);
 
     private sealed record GraphError(int Code);
+
+    private sealed record TemplateList(IReadOnlyList<TemplateRow>? Data, Paging? Paging);
+
+    private sealed record TemplateRow(string? Name, string? Language, string? Status);
+
+    private sealed record Paging(Cursors? Cursors, string? Next);
+
+    private sealed record Cursors(string? After);
 }
 
 /// <summary>A message sent inside the 24-hour window (T-106). Built by code from approved records only (guardrail 3).</summary>
