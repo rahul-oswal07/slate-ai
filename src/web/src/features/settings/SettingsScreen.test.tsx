@@ -144,4 +144,48 @@ describe('SettingsScreen (T-71)', () => {
 
     expect(await within(reset).findByRole('alert')).toHaveTextContent('Could not reset. Nothing was changed.')
   })
+
+  it('withdraws her voice consent after asking, and offers to record again from the same place (T-172)', async () => {
+    let me: object = withGreeting
+    const calls = fakeApi({
+      'GET /api/me': () => ({ status: 200, body: me }),
+      [templateUrl]: () => ({ status: 200, body: template('approved') }),
+      'POST /api/me/greeting/withdraw': () => {
+        me = { ...teacher, greeting: null, voiceWithdrawn: true }
+        return { status: 200, body: me }
+      },
+    })
+    renderApp('/settings')
+    const greeting = await card('My greeting')
+
+    await userEvent.click(within(greeting).getByRole('button', { name: 'Withdraw voice consent' }))
+    expect(calls.some((c) => c.key.endsWith('/withdraw'))).toBe(false)
+    expect(within(greeting).getByRole('button', { name: 'Keep' })).toHaveFocus()
+    await userEvent.click(within(greeting).getByRole('button', { name: 'Withdraw and delete' }))
+
+    expect(await within(greeting).findByText(/You withdrew your voice consent/)).toBeInTheDocument()
+    expect(within(greeting).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(greeting).getByRole('link', { name: 'Record my greeting' })).toHaveAttribute('href', '/settings/greeting')
+  })
+
+  it('keeps the greeting when she changes her mind, and says when withdrawing failed', async () => {
+    fakeApi({
+      'GET /api/me': () => ({ status: 200, body: withGreeting }),
+      [templateUrl]: () => ({ status: 200, body: template('approved') }),
+      'POST /api/me/greeting/withdraw': () => ({ status: 500, body: {} }),
+    })
+    renderApp('/settings')
+    const greeting = await card('My greeting')
+
+    await userEvent.click(within(greeting).getByRole('button', { name: 'Withdraw voice consent' }))
+    await userEvent.click(within(greeting).getByRole('button', { name: 'Withdraw and delete' }))
+    expect(await within(greeting).findByRole('alert')).toHaveTextContent('Could not withdraw it')
+    await userEvent.click(within(greeting).getByRole('button', { name: 'Keep' }))
+    await userEvent.click(within(greeting).getByRole('button', { name: 'Withdraw voice consent' }))
+    await userEvent.keyboard('{Escape}')
+    expect(within(greeting).getByRole('button', { name: 'Withdraw voice consent' })).toBeInTheDocument()
+
+    expect(within(greeting).getByText(/^Recorded · 8 s/)).toBeInTheDocument()
+    expect(within(greeting).queryByRole('alert')).not.toBeInTheDocument()
+  })
 })

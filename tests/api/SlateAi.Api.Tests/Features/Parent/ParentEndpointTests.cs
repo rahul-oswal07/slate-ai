@@ -176,6 +176,33 @@ public sealed class ParentEndpointTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/p/{Token}/audio/{_otherScript}", Ct)).StatusCode);
     }
 
+    [Fact]
+    public async Task A_greeting_she_deleted_leaves_the_catch_up_and_the_lesson_still_plays()
+    {
+        // T-172: the catch-up keeps the greeting it was made with. Once she withdraws or records again that clip is
+        // gone, and a player that starts with it would stop at a 404 before the lesson.
+        var greeting = _audio.AddGreeting(Guid.NewGuid(), ClassId, seconds: 8);
+        var segments = new AudioSegments(
+            [
+                new AudioSegment(AudioKind.Greeting, AudioSegments.Url(greeting.Id), 8),
+                new AudioSegment(AudioKind.Disclosure, AudioSegments.Url(_disclosure), 2),
+                new AudioSegment(AudioKind.Script, AudioSegments.Url(_script), 2),
+            ],
+            12, 1000, "disclosure");
+        _parents.CatchUps[Token] = Record() with { Audio = segments };
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+
+        var before = (await client.GetFromJsonAsync<ParentCatchUpResponse>($"/api/p/{Token}", Ct))!;
+        _audio.Clips.RemoveAll(c => c.Info.Id == greeting.Id);
+        var after = (await client.GetFromJsonAsync<ParentCatchUpResponse>($"/api/p/{Token}", Ct))!;
+
+        Assert.Equal(["greeting", "disclosure", "script"], before.Audio!.Segments.Select(s => s.Kind));
+        Assert.Equal(12, before.Audio.TotalSeconds);
+        Assert.Equal(["disclosure", "script"], after.Audio!.Segments.Select(s => s.Kind));
+        Assert.Equal(4, after.Audio.TotalSeconds);
+    }
+
     [Theory]
     [InlineData(1, true)]
     [InlineData(0, false)]

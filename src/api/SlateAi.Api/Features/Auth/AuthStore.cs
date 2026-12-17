@@ -73,7 +73,7 @@ public sealed class AuthStore(AppDbContext db) : IAuthStore
     {
         var teacher = await db.Teachers
             .Where(t => t.Id == teacherId && t.SwitchedOffAt == null)
-            .Select(t => new { t.Id, t.DisplayName, t.ConsentAt, t.Phone })
+            .Select(t => new { t.Id, t.DisplayName, t.ConsentAt, t.VoiceConsentWithdrawnAt, t.Phone })
             .SingleOrDefaultAsync(cancellationToken);
         if (teacher is null)
         {
@@ -101,20 +101,22 @@ public sealed class AuthStore(AppDbContext db) : IAuthStore
             teacher.Id,
             teacher.DisplayName,
             group?.Id,
-            teacher.ConsentAt is not null,
+            // She withdrew her voice, not her set-up (D-136): no Welcome again.
+            teacher.ConsentAt is not null || teacher.VoiceConsentWithdrawnAt is not null,
             greeting,
             PhoneLast4: PhoneMask.Last4(teacher.Phone),
             Grade: group?.Grade,
             Medium: group?.Medium,
             ClassTeacherName: group?.ClassTeacherName,
-            Classes: classes);
+            Classes: classes,
+            VoiceWithdrawn: teacher.VoiceConsentWithdrawnAt is not null);
     }
 
     public async Task<MeResponse?> MarkWelcomedAsync(Guid teacherId, DateTimeOffset at, CancellationToken cancellationToken)
     {
         // Only the first call sets it, so a replay keeps the original time.
         await db.Teachers
-            .Where(t => t.Id == teacherId && t.ConsentAt == null)
+            .Where(t => t.Id == teacherId && t.ConsentAt == null && t.VoiceConsentWithdrawnAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.ConsentAt, at), cancellationToken);
         return await GetMeAsync(teacherId, cancellationToken);
     }

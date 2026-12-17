@@ -15,18 +15,24 @@ public interface IGreetingStore
     /// </summary>
     Task SaveAsync(
         Guid teacherId, Guid clientRequestId, byte[] ogg, double seconds, DateTimeOffset at, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Withdraws her voice consent (T-172, D-44): her greeting recordings are deleted, <c>ConsentAt</c> is cleared and
+    /// <c>VoiceConsentWithdrawnAt</c> set. Without a consent, or for a replay, nothing changes.
+    /// </summary>
+    Task WithdrawAsync(Guid teacherId, Guid clientRequestId, DateTimeOffset at, CancellationToken cancellationToken);
 }
 
 public sealed class GreetingStore(AppDbContext db) : IGreetingStore
 {
     private const string Endpoint = "greeting";
+    private const string WithdrawEndpoint = "voice-withdraw";
 
     public async Task SaveAsync(
         Guid teacherId, Guid clientRequestId, byte[] ogg, double seconds, DateTimeOffset at, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.Database.ExecuteSqlAsync(
-            $"SELECT pg_advisory_xact_lock(hashtextextended({$"greeting:{teacherId}"}, 0))", cancellationToken);
+        await VoiceConsent.LockAsync(db, teacherId, cancellationToken);
         if (await db.ProcessedRequests.AnyAsync(r => r.ClientRequestId == clientRequestId, cancellationToken))
         {
             return;
@@ -53,7 +59,24 @@ public sealed class GreetingStore(AppDbContext db) : IGreetingStore
         db.AudioClips.Add(clip);
         teacher.GreetingAudioUrl = AudioSegments.Url(clip.Id);
         teacher.ConsentAt ??= at;
+        teacher.VoiceConsentWithdrawnAt = null;
         db.ProcessedRequests.Add(new ProcessedRequest { ClientRequestId = clientRequestId, Endpoint = Endpoint, CreatedAt = at });
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task WithdrawAsync(Guid teacherId, Guid clientRequestId, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await VoiceConsent.LockAsync(db, teacherId, cancellationToken);
+        if (await db.ProcessedRequests.AnyAsync(r => r.ClientRequestId == clientRequestId, cancellationToken)
+            || await db.Teachers.SingleOrDefaultAsync(t => t.Id == teacherId, cancellationToken) is not { ConsentAt: not null } teacher)
+        {
+            return;
+        }
+
+        await VoiceConsent.EndAsync(db, teacher, withdrawnAt: at, cancellationToken);
+        db.ProcessedRequests.Add(new ProcessedRequest { ClientRequestId = clientRequestId, Endpoint = WithdrawEndpoint, CreatedAt = at });
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }

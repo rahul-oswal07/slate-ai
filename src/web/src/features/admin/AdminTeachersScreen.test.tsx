@@ -18,8 +18,12 @@ const teachers: AdminTeacher[] = [
  * The admin API (admin only, D-131): GET lists the teachers; POST …/clear-consent clears one and POST …/pin sets her
  * PIN, or each fails with 500.
  */
-function stubApi({ clearFails = false, pinFails = false }: { clearFails?: boolean; pinFails?: boolean } = {}) {
-  const rows = new Map(teachers.map((t) => [t.id, t]))
+function stubApi({
+  clearFails = false,
+  pinFails = false,
+  people = teachers,
+}: { clearFails?: boolean; pinFails?: boolean; people?: AdminTeacher[] } = {}) {
+  const rows = new Map(people.map((t) => [t.id, t]))
   const calls: { method: string; url: string; body: { clientRequestId?: string; pin?: string } | null }[] = []
   vi.stubGlobal(
     'fetch',
@@ -191,5 +195,20 @@ describe('AdminTeachersScreen (T-133)', () => {
     await user.click(within(shobha).getByRole('button', { name: 'Set the new PIN' }))
 
     expect(await within(shobha).findByRole('alert')).toHaveTextContent('Could not set the PIN. Try again.')
+  })
+
+  it('says when a teacher withdrew her voice consent herself, with nothing to clear (T-172)', async () => {
+    stubApi({
+      people: [
+        { id: 't-asha', name: 'Asha', classLabel: null, consentAt: null, greetingSeconds: null, withdrawnAt: '2026-12-17T04:30:00Z' },
+      ],
+    })
+    renderAt()
+
+    const asha = await card('Asha')
+
+    expect(within(asha).getByText(/^She withdrew her voice consent/)).toBeInTheDocument()
+    expect(within(asha).queryByText(/^No voice consent/)).not.toBeInTheDocument()
+    expect(within(asha).queryByRole('button', { name: 'Clear consent for Asha' })).not.toBeInTheDocument()
   })
 })

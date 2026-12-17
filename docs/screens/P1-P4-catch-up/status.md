@@ -13,6 +13,7 @@ Spec: [`spec.md`](spec.md)
 - Every step has Back (but Listen) and its title in one row, then the teacher line; a reopened link starts at Listen; Back from Done opens the answer page (T-116).
 - Listen shows the teacher's note under the teacher line when she wrote one, as she typed it (T-103).
 - The activity page links the lesson's video when it has one, before Next (T-103).
+- When her greeting is gone (she withdrew her consent or recorded another one), Listen starts with the computer voice and the lesson (T-172).
 - The page carries only what she approved at its version; a section she removed (video, note) is not shown (T-103).
 
 ## Known gaps and drafts

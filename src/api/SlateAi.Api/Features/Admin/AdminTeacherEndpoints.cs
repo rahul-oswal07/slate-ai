@@ -12,6 +12,9 @@ namespace SlateAi.Api.Features.Admin;
 /// <param name="GreetingSeconds">Her greeting's length; null when she has none.</param>
 /// <param name="Phone">The 10-digit number she signs in with, or null.</param>
 /// <param name="SwitchedOffAt">When an admin switched her off (T-151); null: she can sign in.</param>
+/// <param name="WithdrawnAt">
+/// When she withdrew her voice consent herself (T-172); null: she didn't. She then doesn't see the Welcome again.
+/// </param>
 public sealed record AdminTeacher(
     Guid Id,
     string Name,
@@ -19,7 +22,8 @@ public sealed record AdminTeacher(
     DateTimeOffset? ConsentAt,
     double? GreetingSeconds,
     string? Phone = null,
-    DateTimeOffset? SwitchedOffAt = null);
+    DateTimeOffset? SwitchedOffAt = null,
+    DateTimeOffset? WithdrawnAt = null);
 
 /// <param name="ClientRequestId">Also the new teacher's ID, so a replay finds the teacher it added.</param>
 /// <param name="Pin">Her first PIN, 4 to 6 digits; only its hash is stored.</param>
@@ -319,5 +323,6 @@ public static class AdminTeacherEndpoints
         row.ConsentAt,
         row.GreetingSeconds,
         row.Phone,
-        row.SwitchedOffAt);
+        row.SwitchedOffAt,
+        row.WithdrawnAt);
 }

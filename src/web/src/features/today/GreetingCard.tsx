@@ -5,12 +5,13 @@ import { useMe } from '../auth/useMe'
 
 /**
  * Offered on Today until she has recorded her greeting (T0 step 1): families then hear her own voice first in every
- * message. For teachers who were set up before the greeting existed, or who continued without one (D-34).
+ * message. For teachers who were set up before the greeting existed, or who continued without one (D-34). Not for one who
+ * withdrew her voice consent (T-172): she isn't asked again, and can record from Settings.
  */
 export function GreetingCard() {
   const { t } = useTranslation()
   const me = useMe()
-  if (!me.data?.setupComplete || me.data.greeting) {
+  if (!me.data?.setupComplete || me.data.greeting || me.data.voiceWithdrawn) {
     return null
   }
 

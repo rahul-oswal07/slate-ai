@@ -109,6 +109,15 @@ describe('TodayScreen', () => {
     expect(within(card).getByRole('link', { name: 'Record' })).toHaveAttribute('href', '/setup/greeting')
   })
 
+  it('does not ask again after she withdrew her voice consent (T-172)', async () => {
+    today(day(), { 'GET /api/me': () => ({ status: 200, body: { ...teacher, greeting: null, voiceWithdrawn: true } }) })
+    renderApp('/')
+
+    await screen.findByRole('heading', { level: 1, name: /^Today, / })
+
+    expect(screen.queryByRole('region', { name: 'Record your greeting' })).not.toBeInTheDocument()
+  })
+
   it('does not offer it once her greeting is recorded', async () => {
     today(day(), { 'GET /api/me': () => ({ status: 200, body: { ...teacher, greeting: { url: '/api/audio/abc', seconds: 8 } } }) })
     renderApp('/')

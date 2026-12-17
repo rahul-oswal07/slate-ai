@@ -15,6 +15,13 @@ public sealed class Teacher
     /// </summary>
     public DateTimeOffset? ConsentAt { get; set; }
 
+    /// <summary>
+    /// When she withdrew her voice consent in Settings (T-172, D-136), or null. <c>ConsentAt</c> is then null and her
+    /// greeting recordings are deleted, but she stays set up: she keeps working without her voice. Recording a greeting
+    /// with her consent again clears it.
+    /// </summary>
+    public DateTimeOffset? VoiceConsentWithdrawnAt { get; set; }
+
     /// <summary>Wrong PINs since the last success or lockout.</summary>
     public int FailedPinAttempts { get; set; }
 
