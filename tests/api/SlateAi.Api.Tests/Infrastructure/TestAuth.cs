@@ -67,6 +67,8 @@ public static class TestAuth
     /// </summary>
     public sealed class TestAdminAccess : IAdminAccess
     {
+        public bool IsListed(string phone) => false;
+
         public Task<bool> IsAdminAsync(ClaimsPrincipal user, CancellationToken cancellationToken) =>
             Task.FromResult(user.HasClaim(AdminClaim, "true"));
     }

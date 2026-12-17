@@ -1311,6 +1311,9 @@ namespace SlateAi.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<DateTimeOffset?>("EditedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("FailedPinAttempts")
                         .HasColumnType("integer");
 
@@ -1331,6 +1334,9 @@ namespace SlateAi.Api.Data.Migrations
 
                     b.Property<int>("SessionVersion")
                         .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("SwitchedOffAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 

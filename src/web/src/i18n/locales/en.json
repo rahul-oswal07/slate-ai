@@ -1064,7 +1064,28 @@
       "savePin": "Set the new PIN",
       "pinSaved": "New PIN set",
       "pinDiffers": "The two PINs are different. Type the same PIN in both boxes.",
-      "pinFailed": "Could not set the PIN. Try again."
+      "pinFailed": "Could not set the PIN. Try again.",
+      "add": "Add teacher",
+      "firstPin": "First PIN",
+      "firstPinAgain": "First PIN again",
+      "phone": "Signs in with {{phone}}",
+      "edit": "Edit",
+      "editFor": "Edit {{name}}",
+      "off": "Switch off",
+      "offFor": "Switch off {{name}}",
+      "on": "Switch on",
+      "onFor": "Switch on {{name}}",
+      "confirmOff": "Switch off {{name}}? She can't sign in until you switch her on again. What she approved and recorded stays.",
+      "yesOff": "Yes, switch her off",
+      "switchedOff": "Switched off {{date}}: she can't sign in.",
+      "error": {
+        "name": "Type the teacher's name.",
+        "phoneTaken": "Another teacher signs in with this number. Use a different one, or change hers first.",
+        "ownPhone": "This number isn't an admin's, so you would lose these pages. Add it to the server's admin numbers first.",
+        "main": "She is the main teacher of {{classes}}. Choose another main teacher on the Classes page first.",
+        "self": "You can't switch yourself off.",
+        "failed": "Could not save it. Try again."
+      }
     },
     "demo": {
       "title": "Demo",

@@ -59,6 +59,8 @@ erDiagram
         int FailedPinAttempts
         timestamptz PinLockedUntil "nullable"
         int SessionVersion "raised to end her sessions, D-132"
+        timestamptz SwitchedOffAt "nullable: set = can't sign in, T-151"
+        timestamptz EditedAt "nullable: set = the demo seed leaves her name alone"
     }
     Classes {
         uuid Id PK
