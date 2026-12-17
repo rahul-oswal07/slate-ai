@@ -94,6 +94,75 @@ public sealed class CatchUpApprovalEndpointTests
     }
 
     [Fact]
+    public async Task Withdrawing_before_6_pm_makes_it_wait_for_her_again_and_the_job_sends_nothing()
+    {
+        await PostAsync("approve", new ApprovePackageRequest(Guid.NewGuid(), 2));
+
+        var response = await PostAsync("withdraw", new WithdrawPackageRequest(Guid.NewGuid()));
+        var view = (await response.Content.ReadFromJsonAsync<PackageView>(Ct))!;
+        _clock.Now = SchoolClock.At(Friday, new TimeOnly(18, 5));
+        var sent = await new CatchUpSender(_store, _clock, NullLogger<CatchUpSender>.Instance).SendApprovedAsync(ClassId, Friday, Ct);
+        var send = await PostAsync("send", new SendPackageRequest(Guid.NewGuid()));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal((PackageStatus.Ready, 2, null), (view.Status, view.ScriptVersion, view.ApprovedAt));
+        Assert.Equal(0, sent);
+        Assert.Equal(HttpStatusCode.Conflict, send.StatusCode);
+        var package = _store.Packages.Single();
+        Assert.Null(package.ApprovedByTeacherId);
+        Assert.Null(package.ApprovedScriptVersion);
+        Assert.Equal(0, (await _store.GetViewAsync(_packageId, Ct))!.FamiliesSent);
+
+        // Approved again, it goes.
+        await PostAsync("approve", new ApprovePackageRequest(Guid.NewGuid(), 2));
+        Assert.Equal(1, await new CatchUpSender(_store, _clock, NullLogger<CatchUpSender>.Instance).SendApprovedAsync(ClassId, Friday, Ct));
+    }
+
+    [Fact]
+    public async Task Withdrawing_after_it_was_sent_is_409_and_the_links_stay()
+    {
+        await PostAsync("approve", new ApprovePackageRequest(Guid.NewGuid(), 2, Send: true));
+
+        var response = await PostAsync("withdraw", new WithdrawPackageRequest(Guid.NewGuid()));
+        var latest = (await response.Content.ReadFromJsonAsync<PackageView>(Ct))!;
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(PackageStatus.Sent, latest.Status);
+        Assert.Equal(1, latest.FamiliesSent);
+    }
+
+    [Fact]
+    public async Task A_replayed_withdrawal_leaves_a_newer_approval_and_one_without_an_id_is_400()
+    {
+        await PostAsync("approve", new ApprovePackageRequest(Guid.NewGuid(), 2));
+        var request = new WithdrawPackageRequest(Guid.NewGuid());
+        await PostAsync("withdraw", request);
+        await PostAsync("approve", new ApprovePackageRequest(Guid.NewGuid(), 2));
+
+        var replay = await PostAsync("withdraw", request);
+        var withoutId = await PostAsync("withdraw", new WithdrawPackageRequest(Guid.Empty));
+
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, withoutId.StatusCode);
+        Assert.Equal(PackageStatus.Approved, _store.Packages.Single().Status);
+    }
+
+    [Theory]
+    [InlineData(PackageStatus.Ready)]
+    [InlineData(PackageStatus.NeedsReview)]
+    [InlineData(PackageStatus.Generating)]
+    [InlineData(PackageStatus.Failed)]
+    public async Task Only_an_approved_catch_up_can_be_withdrawn(string status)
+    {
+        _store.Packages.Single().Status = status;
+
+        var response = await PostAsync("withdraw", new WithdrawPackageRequest(Guid.NewGuid()));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(status, _store.Packages.Single().Status);
+    }
+
+    [Fact]
     public async Task Simpler_starts_a_new_version_and_queues_it_and_an_approved_one_cannot_be_regenerated()
     {
         var queue = new CatchUpQueue();

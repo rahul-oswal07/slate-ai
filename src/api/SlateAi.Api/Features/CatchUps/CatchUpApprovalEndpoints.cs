@@ -14,6 +14,8 @@ public sealed record ApprovePackageRequest(Guid ClientRequestId, int ScriptVersi
 /// <param name="Hint">"simpler", "shorter", or null for "Try again".</param>
 public sealed record RegeneratePackageRequest(Guid ClientRequestId, string? Hint);
 
+public sealed record WithdrawPackageRequest(Guid ClientRequestId);
+
 public sealed record SendPackageRequest(Guid ClientRequestId);
 
 /// <param name="ScriptVersion">The version she was editing; a newer one means 409 with the latest.</param>
@@ -25,7 +27,7 @@ public sealed record SetPackageSectionRequest(Guid ClientRequestId, bool Removed
 
 /// <summary>
 /// T3 Approve (FR-08, guardrail 3): one catch-up at a time, bound to the script version she ticked; Simpler /
-/// Shorter / Try again; and the send step that refuses anything not approved. Bulk approve and Withdraw are roadmap (D-70).
+/// Shorter / Try again; and the send step that refuses anything not approved. She can withdraw an approval until it is sent (T-167). Bulk approve is roadmap (D-70).
 /// </summary>
 public static class CatchUpApprovalEndpoints
 {
@@ -47,6 +49,15 @@ public static class CatchUpApprovalEndpoints
                 "generating, a newer version after Simpler/Shorter, already approved or sent). Replaying the same " +
                 "clientRequestId is a no-op. send: true (\"Approve and send now\", T-117) sends it at once, whatever the " +
                 "time, and it comes back as sent; send: false leaves it approved for the 6 pm job.");
+
+        app.MapPost("/api/packages/{id:guid}/withdraw", WithdrawAsync)
+            .RequireAuthorization()
+            .WithTags("Catch-ups")
+            .WithSummary("Withdraw her approval of a catch-up that hasn't gone yet (T-167, D-37)")
+            .WithDescription(
+                "Body { clientRequestId }. The catch-up is ready again at the same scriptVersion and isn't sent until she " +
+                "approves it again. 409 with the latest when it isn't approved, above all once it was sent. Replaying the " +
+                "same clientRequestId is a no-op.");
 
         app.MapPost("/api/packages/{id:guid}/regenerate", RegenerateAsync)
             .RequireAuthorization()
@@ -122,6 +133,28 @@ public static class CatchUpApprovalEndpoints
             await sendNow.RunAsync(ct => sender.SendAsync(id, ct), cancellationToken);
         }
 
+        var latest = (await store.GetViewAsync(id, cancellationToken))!;
+        return result == PackageChange.Conflict ? TypedResults.Conflict(latest) : TypedResults.Ok(latest);
+    }
+
+    private static async Task<Results<Ok<PackageView>, Conflict<PackageView>, NotFound, ValidationProblem>> WithdrawAsync(
+        Guid id,
+        WithdrawPackageRequest request,
+        HttpContext http,
+        ICatchUpStore store,
+        CancellationToken cancellationToken)
+    {
+        if (request.ClientRequestId == Guid.Empty)
+        {
+            return Required();
+        }
+
+        if (await OwnedAsync(id, http, store, cancellationToken) is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var result = await store.WithdrawAsync(id, request.ClientRequestId, cancellationToken);
         var latest = (await store.GetViewAsync(id, cancellationToken))!;
         return result == PackageChange.Conflict ? TypedResults.Conflict(latest) : TypedResults.Ok(latest);
     }

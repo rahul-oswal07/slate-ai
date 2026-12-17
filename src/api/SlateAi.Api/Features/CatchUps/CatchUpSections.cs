@@ -305,9 +305,7 @@ public static class CatchUpRevision
         var current = package.Review is null ? null : JsonSerializer.Deserialize<PackageReview>(package.Review, Json);
         var stillFailing = current is { Passed: false } || (current is null && package.Status == PackageStatus.NeedsReview);
         package.ScriptVersion++;
-        package.ApprovedAt = null;
-        package.ApprovedByTeacherId = null;
-        package.ApprovedScriptVersion = null;
+        ClearApproval(package);
         package.Status = voice ? PackageStatus.Generating : stillFailing ? PackageStatus.NeedsReview : PackageStatus.Ready;
         package.Hint = voice ? VoiceHint : package.Hint;
         if (voice)
@@ -316,6 +314,23 @@ public static class CatchUpRevision
         }
 
         package.UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// She takes her approval back before it goes (T-167): the same version is ready again, nothing in it changed.
+    /// </summary>
+    public static void WithdrawApproval(CatchUpPackage package, DateTimeOffset now)
+    {
+        ClearApproval(package);
+        package.Status = PackageStatus.Ready;
+        package.UpdatedAt = now;
+    }
+
+    private static void ClearApproval(CatchUpPackage package)
+    {
+        package.ApprovedAt = null;
+        package.ApprovedByTeacherId = null;
+        package.ApprovedScriptVersion = null;
     }
 
     /// <summary>

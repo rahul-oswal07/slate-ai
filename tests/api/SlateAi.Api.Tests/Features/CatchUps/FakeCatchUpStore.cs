@@ -153,6 +153,27 @@ public sealed class FakeCatchUpStore(Guid classId, TimeProvider? clock = null) :
         }
     }
 
+    public Task<PackageChange> WithdrawAsync(Guid packageId, Guid clientRequestId, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            if (_processed.Contains(clientRequestId))
+            {
+                return Task.FromResult(PackageChange.Replay);
+            }
+
+            var p = Packages.Single(x => x.Id == packageId);
+            if (p.Status != PackageStatus.Approved)
+            {
+                return Task.FromResult(PackageChange.Conflict);
+            }
+
+            _processed.Add(clientRequestId);
+            CatchUpRevision.WithdrawApproval(p, Now());
+            return Task.FromResult(PackageChange.Applied);
+        }
+    }
+
     public Task<PackageChange> ReviseAsync(
         Guid packageId, Guid clientRequestId, int? scriptVersion, PackageRevision revision, CancellationToken cancellationToken)
     {
