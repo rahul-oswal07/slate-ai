@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AccentTitle } from '../../components/AccentWord'
 import { StarGlyph } from '../../components/StarGlyph'
+import { HelpfulQuestion } from './HelpfulQuestion'
 import { PrimaryButton } from './ParentParts'
 import type { ParentCatchUp } from './types'
 
@@ -47,7 +48,7 @@ export function Celebration() {
 }
 
 /** P4 Done: "Well done" whatever the answer (D-20); the teacher sees it; bring the page. No score anywhere. */
-export function DoneStep({ page }: { page: ParentCatchUp }) {
+export function DoneStep({ token, page }: { token: string; page: ParentCatchUp }) {
   const { t } = useTranslation()
   const [finished, setFinished] = useState(false)
   return (
@@ -68,6 +69,7 @@ export function DoneStep({ page }: { page: ParentCatchUp }) {
           })}
         </p>
       )}
+      <HelpfulQuestion token={token} answer={page.helpful} />
       {finished ? (
         <output className="block text-body">{t('parent.done.closeHint')}</output>
       ) : (

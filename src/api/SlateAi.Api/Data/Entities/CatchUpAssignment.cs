@@ -22,6 +22,12 @@ public sealed class CatchUpAssignment
     public DateTimeOffset? SentAt { get; set; }
     public DateTimeOffset? OpenedAt { get; set; }
 
+    /// <summary>
+    /// "Was this helpful?" on Done (T-182): the family's latest yes or no; null when they didn't say. Shown only as counts
+    /// per lesson, never next to a family.
+    /// </summary>
+    public bool? Helpful { get; set; }
+
     /// <summary>The parent link stops working after this (spec §4.4: 14 days).</summary>
     public DateTimeOffset? ExpiresAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }

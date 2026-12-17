@@ -10,6 +10,7 @@ Spec: [`spec.md`](spec.md)
 - The catch-up page's title in Kannada is "{child} ಅವರ ಪಾಠ", with no suffix glued to the name (T-101).
 - Done tells the family the child earned a star for doing the catch-up (T-63). It is a picture only: nothing counts it (D-118, T-125).
 - The answer: choose, then "This one, send"; their choice comes back with Try again and Next; after the second send it is locked. The latest counts on the teacher's ledger; nothing says right or wrong (D-108).
+- Done asks **Was this helpful?** with Yes and No (T-182). It is optional, sent on the tap, and another tap changes it. The teacher and the team see only counts per lesson.
 - Every step has Back (but Listen) and its title in one row, then the teacher line; a reopened link starts at Listen; Back from Done opens the answer page (T-116).
 - The players (greeting, lesson, steps) share one player (T-177): after a dropped download it keeps its place and goes on from there, by itself once the phone is online or on the next tap. A slider shows how far it has played and can be moved; once it has started there are **Back 10 s** and **From the start**.
 - Listen shows the teacher's note under the teacher line when she wrote one, as she typed it (T-103).

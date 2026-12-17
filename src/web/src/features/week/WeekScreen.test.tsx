@@ -150,6 +150,30 @@ describe('WeekScreen (T6)', () => {
     expect(headline?.compareDocumentPosition(chart)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
+  it('helpful: yes and no per message, never who; no card when nobody answered (T-182)', async () => {
+    setup(() =>
+      week({
+        helpful: [
+          { kind: 'todays', date: '2026-10-20', competencyIds: ['M3.SUB.BORROW'], yes: 3, no: 1 },
+          { kind: 'catchUp', date: '2026-10-19', competencyIds: ['M3.ADD.CARRY'], yes: 0, no: 2 },
+        ],
+      }),
+    )
+    const { unmount } = renderApp('/week')
+
+    const card = await screen.findByRole('region', { name: 'Was it helpful? (from parents)' })
+    const rows = within(card).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent(/^Tue.+3 yes · 1 no$/)
+    expect(rows[1]).toHaveTextContent(/^Weekly catch-up.+0 yes · 2 no$/)
+    unmount()
+
+    setup(() => week({ helpful: [] }))
+    renderApp('/week')
+    await screen.findByText('10 of 12')
+    expect(screen.queryByRole('region', { name: /helpful/ })).not.toBeInTheDocument()
+  })
+
   it('headline: none without the ledger', async () => {
     setup(() => week())
     renderApp('/week')

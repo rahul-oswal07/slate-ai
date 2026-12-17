@@ -407,6 +407,61 @@ public sealed class ParentEndpointTests
     }
 
     [Fact]
+    public async Task Helpful_keeps_one_answer_per_link_the_latest_and_a_replay_changes_nothing_T182()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+        var url = $"/api/p/{Token}/helpful";
+        var yes = new HelpfulRequest(true, Guid.NewGuid());
+
+        Assert.Null((await client.GetFromJsonAsync<ParentCatchUpResponse>($"/api/p/{Token}", Ct))!.Helpful);
+        await client.PostAsJsonAsync(url, yes, Ct);
+        await client.PostAsJsonAsync(url, new HelpfulRequest(false, Guid.NewGuid()), Ct);
+        var replay = await client.PostAsJsonAsync(url, yes, Ct);
+
+        Assert.Equal("""{"helpful":false}""", await replay.Content.ReadAsStringAsync(Ct));
+        Assert.False((await client.GetFromJsonAsync<ParentCatchUpResponse>($"/api/p/{Token}", Ct))!.Helpful);
+        Assert.Empty(_parents.Answers); // it isn't the child's answer
+    }
+
+    [Fact]
+    public async Task Helpful_is_for_links_with_a_Done_page_and_needs_a_yes_or_no()
+    {
+        var withTodays = "TodaysTokenTodaysToken";
+        _evening.TodaysMessage = new ParentTodaysMessage("Place value", null, null, null, null);
+        _evening.Messages.Add((Friday, new NewEveningMessage(
+            Ravi, TemplateId, Guid.NewGuid(), "te", new SlotValues("", ""), withTodays, _clock.Now, _clock.Now.AddDays(14),
+            TodaysMessageId: Guid.NewGuid())));
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+        async Task<HttpStatusCode> Send(string token, HelpfulRequest request) =>
+            (await client.PostAsJsonAsync($"/api/p/{token}/helpful", request, Ct)).StatusCode;
+
+        Assert.Equal(HttpStatusCode.OK, await Send(withTodays, new(true, Guid.NewGuid())));
+        Assert.Equal(HttpStatusCode.NotFound, await Send(EveningToken, new(true, Guid.NewGuid()))); // the plain message
+        Assert.Equal(HttpStatusCode.NotFound, await Send("AAAAAAAAAAAAAAAAAAAAAA", new(true, Guid.NewGuid())));
+        Assert.Equal(HttpStatusCode.BadRequest, await Send(Token, new(null, Guid.NewGuid())));
+        Assert.Equal(HttpStatusCode.BadRequest, await Send(Token, new(true, Guid.Empty)));
+        Assert.Equal([withTodays], _parents.Helpful.Keys);
+    }
+
+    [Fact]
+    public async Task Helpful_is_refused_once_stopped_or_expired()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+        async Task<HttpStatusCode> Send() =>
+            (await client.PostAsJsonAsync($"/api/p/{Token}/helpful", new HelpfulRequest(true, Guid.NewGuid()), Ct)).StatusCode;
+
+        _parents.Stopped[Ravi] = _clock.Now;
+        Assert.Equal(HttpStatusCode.Conflict, await Send());
+        _parents.Stopped.Clear();
+        _clock.Now = _clock.Now.AddDays(15);
+        Assert.Equal(HttpStatusCode.Conflict, await Send());
+        Assert.Empty(_parents.Helpful);
+    }
+
+    [Fact]
     public async Task Reason_is_refused_once_expired_or_stopped()
     {
         await using var factory = Create();

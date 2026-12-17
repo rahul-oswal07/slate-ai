@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router'
 import { useAnnounce } from '../../components/useAnnounce'
 import { clock } from './clock'
 import { Celebration } from './DoneStep'
+import { HelpfulQuestion } from './HelpfulQuestion'
 import { LessonAudioPlayer } from './LessonAudioPlayer'
 import { ParentHeader, PrimaryButton, SecondaryButton, StepDots, StopControl } from './ParentParts'
 import { ReasonView } from './ReasonView'
@@ -173,6 +174,7 @@ export function TodaysPages({
                 teacher: message.teacherName,
               })}
             </p>
+            <HelpfulQuestion token={token} answer={message.helpful} />
             {message.reason ? (
               <p className="flex items-center justify-between gap-3 text-body">
                 {t('parent.reason.given')}

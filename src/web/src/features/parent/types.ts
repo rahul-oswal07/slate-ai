@@ -27,6 +27,8 @@ export type ParentCatchUp = {
   note?: string | null
   /** The lesson's video link (T-103), unless she removed it. */
   videoUrl?: string | null
+  /** Their answer to "Was this helpful?" (T-182), or null. */
+  helpful?: boolean | null
 }
 
 /** The 410 body for an old catch-up link. */
@@ -50,6 +52,8 @@ export type ParentEvening = {
   todaysMessage?: ParentTodaysMessage | null
   /** Today's activity steps, voiced (T-120): disclosure, then the steps; null when there is no clip or the activity was removed. */
   activityAudio?: ParentEvening['lessonAudio']
+  /** Their answer to "Was this helpful?" (T-182), or null. */
+  helpful?: boolean | null
 }
 
 /** A weekly star link (T-125, D-118): the texts she approved with the name filled in; none when the family stopped. */

@@ -28,6 +28,7 @@ public sealed record ParentCheck(string Question, string? Prompt, IReadOnlyList<
 /// <param name="Locked">Both submits used (D-108): the answer page shows their choice with Next only.</param>
 /// <param name="Note">Her note as she typed it (T-103), unless she removed it.</param>
 /// <param name="VideoUrl">The lesson's video link (T-103), unless she removed it.</param>
+/// <param name="Helpful">Their answer to "Was this helpful?" on Done (T-182), or null.</param>
 public sealed record ParentCatchUpResponse(
     string Language,
     string ChildName,
@@ -43,7 +44,8 @@ public sealed record ParentCatchUpResponse(
     int? ChoiceId = null,
     bool Locked = false,
     string? Note = null,
-    string? VideoUrl = null)
+    string? VideoUrl = null,
+    bool? Helpful = null)
 {
     public string Kind => "catchUp";
 }
@@ -81,6 +83,11 @@ public sealed record PictureAnswerResponse(int Attempt, bool Locked);
 public sealed record ReasonRequest(string Category, Guid ClientRequestId);
 
 public sealed record ReasonResponse(string Category);
+
+/// <summary>"Was this helpful?" on Done (T-182): yes or no.</summary>
+public sealed record HelpfulRequest(bool? Helpful, Guid ClientRequestId);
+
+public sealed record HelpfulResponse(bool Helpful);
 
 public sealed record StopRequest(Guid ClientRequestId);
 

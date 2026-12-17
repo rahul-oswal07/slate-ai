@@ -3,9 +3,11 @@ using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using SlateAi.Api.Curriculum;
 using SlateAi.Api.Features.Attendance;
+using SlateAi.Api.Features.Helpful;
 using SlateAi.Api.Features.Ledger;
 using SlateAi.Api.Features.Week;
 using SlateAi.Api.Tests.Features.Buddy;
+using SlateAi.Api.Tests.Features.Helpful;
 using SlateAi.Api.Tests.Infrastructure;
 
 namespace SlateAi.Api.Tests.Features.Week;
@@ -17,6 +19,7 @@ public sealed class WeekEndpointTests
     private static readonly DateOnly Mon = new(2026, 10, 19);
     private static readonly LessonRow Tue = new(Guid.NewGuid(), Mon.AddDays(1), ["M3.ADD.CARRY"]);
     private readonly FakeWeekStore _store = new();
+    private readonly FakeHelpfulStore _helpful = new();
     private readonly LedgerData _data;
 
     public WeekEndpointTests()
@@ -122,6 +125,25 @@ public sealed class WeekEndpointTests
     }
 
     [Fact]
+    public async Task The_week_carries_this_classs_yes_and_no_counts_and_names_no_family_T182()
+    {
+        _helpful.Rows.AddRange(
+        [
+            new(ClassId, HelpfulCounts.Todays, Tue.Date, Tue.CompetencyIds, true),
+            new(ClassId, HelpfulCounts.Todays, Tue.Date, Tue.CompetencyIds, false),
+            new(ClassId, HelpfulCounts.Todays, Mon.AddDays(-1), Tue.CompetencyIds, true), // the week before
+            new(Guid.NewGuid(), HelpfulCounts.Todays, Tue.Date, Tue.CompetencyIds, true), // another class
+        ]);
+        await using var factory = Create();
+        using var client = factory.CreateTeacherClient(ClassId);
+
+        var json = System.Text.Json.JsonDocument.Parse(await client.GetStringAsync(Url(Mon), Ct)).RootElement.GetProperty("helpful");
+
+        Assert.Equal(
+            """[{"kind":"todays","date":"2026-10-20","competencyIds":["M3.ADD.CARRY"],"yes":1,"no":1}]""", json.GetRawText());
+    }
+
+    [Fact]
     public async Task A_week_with_no_register_has_no_stars_and_the_pacing_reply_carries_them()
     {
         await using var factory = Create();
@@ -141,6 +163,7 @@ public sealed class WeekEndpointTests
         {
             services.AddSingleton<ILedgerStore>(new FakeLedger(ClassId, _data));
             services.AddSingleton<IWeekStore>(_store);
+            services.AddSingleton<IHelpfulStore>(_helpful);
             services.AddSingleton(new BuiltInCurriculum(BuddyCardBuilderTests.Book));
             services.AddSingleton<TimeProvider>(new FixedClock(SchoolClock.At(today ?? Mon.AddDays(4), new TimeOnly(15, 0))));
         });

@@ -43,6 +43,16 @@ export type WeekStars = {
   children: StarChild[]
 }
 
+/** Families' answers to "Was this helpful?" about one message (T-182): counts only. */
+export type HelpfulLesson = {
+  kind: 'todays' | 'catchUp'
+  /** The lesson's day; for a catch-up, the Monday of its week. */
+  date: string
+  competencyIds: string[]
+  yes: number
+  no: number
+}
+
 /** GET /api/classes/{id}/week/{date} */
 export type Week = {
   from: string
@@ -55,5 +65,7 @@ export type Week = {
   decision: 'recap' | 'skip' | null
   /** Null when the week has no register. Missing in a week saved before stars existed. */
   stars?: WeekStars | null
+  /** Missing in a week saved before T-182. */
+  helpful?: HelpfulLesson[] | null
   savedAt?: number
 }

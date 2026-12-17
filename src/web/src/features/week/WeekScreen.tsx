@@ -13,6 +13,7 @@ import { useSchoolToday } from '../today/schoolDate'
 import { usePastWeek } from '../today/usePastWeek'
 import { formatSchoolTime } from '../today/schoolTime'
 import type { ReturnSpeed, Week, WeekReasons } from './types'
+import { HelpfulCard } from './HelpfulCard'
 import { StarsCard } from './StarsCard'
 import { nudgeText, pastNudgeText } from './weekText'
 import { useDecide, useWeek } from './useWeek'
@@ -91,6 +92,7 @@ export function WeekScreen() {
             </>
           )}
           <StarsCard stars={week.stars} past={past !== null} />
+          <HelpfulCard lessons={week.helpful} chapters={chapters} />
           {past ? (
             <PastPacing week={week} chapters={chapters} />
           ) : (

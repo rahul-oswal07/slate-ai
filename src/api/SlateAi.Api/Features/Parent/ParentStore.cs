@@ -13,6 +13,7 @@ namespace SlateAi.Api.Features.Parent;
 /// <param name="VideoUrl">The lesson's video link (T-103), or null.</param>
 /// <param name="TeacherNote">Her note as she typed it (T-103), or null.</param>
 /// <param name="RemovedSections">The sections she removed: "video", "note".</param>
+/// <param name="Helpful">Their latest answer to "Was this helpful?" (T-182), or null.</param>
 public sealed record ParentCatchUpRecord(
     Guid AssignmentId,
     Guid ChildId,
@@ -35,7 +36,8 @@ public sealed record ParentCatchUpRecord(
     int? ChoiceId = null,
     string? VideoUrl = null,
     string? TeacherNote = null,
-    IReadOnlyList<string>? RemovedSections = null)
+    IReadOnlyList<string>? RemovedSections = null,
+    bool? Helpful = null)
 {
     /// <summary>At least one submit.</summary>
     public bool Answered => Attempts > 0;
@@ -71,6 +73,13 @@ public interface IParentStore
     /// </summary>
     Task SaveReasonAsync(AbsenceReason reason, Guid clientRequestId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Stores "Was this helpful?" on the catch-up or evening message behind the link (T-182); a later answer replaces it. A
+    /// replayed <paramref name="clientRequestId"/> changes nothing. Returns the answer now stored.
+    /// </summary>
+    Task<bool> SaveHelpfulAsync(
+        string token, bool helpful, Guid clientRequestId, DateTimeOffset now, CancellationToken cancellationToken);
+
     /// <summary>Sets or clears <see cref="Child.ParentStoppedAt"/> (D-19).</summary>
     Task SetStoppedAsync(Guid childId, bool stopped, DateTimeOffset now, CancellationToken cancellationToken);
 }
@@ -93,6 +102,7 @@ public sealed class ParentStore(AppDbContext db) : IParentStore
                     a.Id, a.ChildId, a.ClassId, c.FirstName, t.DisplayName, p.Language, p.Status, p.ScriptVersion,
                     p.ApprovedScriptVersion, p.TargetCompetencyIds, p.Script, p.KeyWordsKn, p.Activity, p.CheckItem,
                     p.AudioSegments, a.ExpiresAt, Stopped = c.ParentStoppedAt != null, p.VideoUrl, p.TeacherNote, p.RemovedSections,
+                    a.Helpful,
                     Attempts = db.CheckResponses.Where(r => r.AssignmentId == a.Id).Select(r => r.Attempts).FirstOrDefault(),
                     ChoiceId = db.CheckResponses.Where(r => r.AssignmentId == a.Id).Select(r => (int?)r.ChoiceId).FirstOrDefault(),
                 })
@@ -112,7 +122,8 @@ public sealed class ParentStore(AppDbContext db) : IParentStore
                 row.ChoiceId,
                 row.VideoUrl,
                 row.TeacherNote,
-                row.RemovedSections);
+                row.RemovedSections,
+                row.Helpful);
     }
 
     public async Task<Guid?> FindChildAsync(string token, CancellationToken cancellationToken) =>
@@ -201,6 +212,39 @@ public sealed class ParentStore(AppDbContext db) : IParentStore
         });
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task<bool> SaveHelpfulAsync(
+        string token, bool helpful, Guid clientRequestId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var key = $"helpful:{token}";
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+        var catchUp = await db.CatchUpAssignments.SingleOrDefaultAsync(a => a.Token == token, cancellationToken);
+        var evening = catchUp is null
+            ? await db.EveningMessages.SingleOrDefaultAsync(m => m.Token == token, cancellationToken)
+            : null;
+        if (await db.ProcessedRequests.AnyAsync(r => r.ClientRequestId == clientRequestId, cancellationToken))
+        {
+            return catchUp?.Helpful ?? evening?.Helpful ?? helpful;
+        }
+
+        if (catchUp is not null)
+        {
+            catchUp.Helpful = helpful;
+        }
+        else if (evening is not null)
+        {
+            evening.Helpful = helpful;
+        }
+
+        db.ProcessedRequests.Add(new ProcessedRequest
+        {
+            ClientRequestId = clientRequestId, Endpoint = "parent-helpful", CreatedAt = now,
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return helpful;
     }
 
     public async Task SetStoppedAsync(Guid childId, bool stopped, DateTimeOffset now, CancellationToken cancellationToken)
