@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built, not merged |
+| Status | Done (#399) |
 | Issue | #335 |
 | Owner | R |
 | Screens | admin, ai-pipeline |
