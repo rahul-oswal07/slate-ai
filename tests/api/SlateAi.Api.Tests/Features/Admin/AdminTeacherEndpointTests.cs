@@ -264,8 +264,8 @@ public sealed class AdminTeacherEndpointTests
     /// <summary>Only what a reset of her own PIN asks: her session version afterwards.</summary>
     private sealed class FakeSessionStore : IAuthStore
     {
-        public Task<int?> GetSessionVersionAsync(Guid teacherId, CancellationToken cancellationToken) =>
-            Task.FromResult<int?>(1);
+        public Task<TeacherSession?> GetSessionAsync(Guid teacherId, CancellationToken cancellationToken) =>
+            Task.FromResult<TeacherSession?>(new TeacherSession(1, []));
 
         public Task<string?> GetPhoneAsync(Guid teacherId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();

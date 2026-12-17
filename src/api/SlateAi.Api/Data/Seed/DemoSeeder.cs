@@ -28,6 +28,7 @@ public sealed class DemoSeeder(
     {
         var seed = await DemoSeedFile.LoadAsync(options.Value.SeedFile, cancellationToken);
         var added = 0;
+        var newTeachers = new HashSet<Guid>();
 
         // Two instances can start at once (e.g. a slot swap); the lock makes the existence checks below safe.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -38,6 +39,7 @@ public sealed class DemoSeeder(
         {
             teacher = new Teacher { Id = seed.Teacher.Id, DisplayName = seed.Teacher.DisplayName };
             db.Teachers.Add(teacher);
+            newTeachers.Add(teacher.Id);
             added++;
         }
 
@@ -53,6 +55,7 @@ public sealed class DemoSeeder(
             {
                 coTeacher = new Teacher { Id = co.Id, DisplayName = co.DisplayName };
                 db.Teachers.Add(coTeacher);
+                newTeachers.Add(coTeacher.Id);
                 added++;
             }
 
@@ -64,13 +67,13 @@ public sealed class DemoSeeder(
 
         added += await SeedClassAsync(
             seed.Class.Id, seed.Teacher.Id, seed.Class.Name, seed.Class.Grade, seed.Class.Medium, seed.Children,
-            coTeacherIds.Prepend(seed.Teacher.Id).ToList(), cancellationToken);
+            coTeacherIds.Prepend(seed.Teacher.Id).ToList(), newTeachers, cancellationToken);
         // More fictional classes (T-115), e.g. Monika's own 3B: she then signs in to two classes.
         foreach (var other in seed.OtherClasses ?? [])
         {
             added += await SeedClassAsync(
                 other.Id, other.TeacherId, other.Name, other.Grade, other.Medium, other.Children, [other.TeacherId],
-                cancellationToken);
+                newTeachers, cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -90,6 +93,7 @@ public sealed class DemoSeeder(
         string medium,
         IReadOnlyList<DemoSeedFile.SeedChild> children,
         IReadOnlyList<Guid> members,
+        IReadOnlySet<Guid> newTeachers,
         CancellationToken cancellationToken)
     {
         var added = 0;
@@ -141,10 +145,11 @@ public sealed class DemoSeeder(
             added++;
         }
 
-        // Who can sign in to the class: its main teacher and the co-teachers. Added even when the class already exists.
+        // Who can sign in to the class: its main teacher and the co-teachers. In a class that exists, only a teacher this
+        // run created is added: one removed on /admin/classes (T-150) must not come back on the next start or deploy.
         var current = await db.ClassTeachers.Where(m => m.ClassId == classId).Select(m => m.TeacherId)
             .ToListAsync(cancellationToken);
-        foreach (var teacherId in members.Except(current))
+        foreach (var teacherId in members.Except(current).Where(id => newClass || newTeachers.Contains(id)))
         {
             db.ClassTeachers.Add(new ClassTeacher { ClassId = classId, TeacherId = teacherId });
             added++;

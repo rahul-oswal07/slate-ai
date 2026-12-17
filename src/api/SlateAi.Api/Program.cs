@@ -77,6 +77,7 @@ builder.Services.AddTextbookImports();
 builder.Services.AddCurriculumAdmin();
 builder.Services.AddAdminChildren();
 builder.Services.AddAdminTeachers();
+builder.Services.AddAdminClasses();
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>();
 builder.Services.AddApiDocs(builder.Configuration);
 

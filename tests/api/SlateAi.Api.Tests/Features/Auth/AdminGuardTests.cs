@@ -132,7 +132,7 @@ public sealed partial class AdminGuardTests
         public Task<string?> GetPhoneAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(id == teacherId ? phone : null);
 
-        public Task<int?> GetSessionVersionAsync(Guid teacherId, CancellationToken cancellationToken) =>
+        public Task<TeacherSession?> GetSessionAsync(Guid teacherId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task<TeacherLogin?> FindByPhoneAsync(string phone, CancellationToken cancellationToken) =>

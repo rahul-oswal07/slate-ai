@@ -98,7 +98,7 @@ public static class AuthEndpoints
                 options.Cookie.SameSite = SameSiteMode.Strict;
                 options.ExpireTimeSpan = SessionLifetime;
                 options.SlidingExpiration = true;
-                options.Events.OnValidatePrincipal = EndOldSessionAsync;
+                options.Events.OnValidatePrincipal = CheckSessionAsync;
                 // An API: answer with status codes, never redirect to a login page.
                 options.Events.OnRedirectToLogin = context =>
                 {
@@ -135,7 +135,7 @@ public static class AuthEndpoints
             .WithDescription(
                 "setupComplete is false until the first-run welcome is done (Teacher.ConsentAt). greeting is her " +
                 "recorded greeting, or null. classes lists every class she belongs to (T-115), her default first; the " +
-                "session is refreshed when they changed since sign-in. isAdmin says whether she may open the admin pages " +
+                "session follows them on every request (T-150). isAdmin says whether she may open the admin pages " +
                 "(D-131: her phone is in Admin:Phones).");
 
         app.MapPost("/api/me/welcome", WelcomeAsync)
@@ -230,15 +230,28 @@ public static class AuthEndpoints
 
     /// <summary>
     /// Checked on every request with a session (D-132): one signed in at an older <c>Teacher.SessionVersion</c>, or of
-    /// a teacher who no longer exists, is ended, so the request goes on signed out.
+    /// a teacher who no longer exists, is ended, so the request goes on signed out. One whose classes changed since
+    /// (T-115, T-150) gets them as they are now, so a class she was removed from is closed at once.
     /// </summary>
-    private static async Task EndOldSessionAsync(CookieValidatePrincipalContext context)
+    private static async Task CheckSessionAsync(CookieValidatePrincipalContext context)
     {
         var store = context.HttpContext.RequestServices.GetRequiredService<IAuthStore>();
-        if (context.Principal?.GetTeacherId() is { } teacherId
-            && await store.GetSessionVersionAsync(teacherId, context.HttpContext.RequestAborted) is { } current
-            && current == context.Principal.GetSessionVersion())
+        if (context.Principal is { } user
+            && user.GetTeacherId() is { } teacherId
+            && await store.GetSessionAsync(teacherId, context.HttpContext.RequestAborted) is { } current
+            && current.Version == user.GetSessionVersion())
         {
+            if (!user.GetClassIds().ToHashSet().SetEquals(current.ClassIds))
+            {
+                context.ReplacePrincipal(AuthClaims.Teacher(
+                    teacherId,
+                    current.ClassIds,
+                    CookieAuthenticationDefaults.AuthenticationScheme,
+                    pinSession: user.IsPinSession(),
+                    sessionVersion: current.Version));
+                context.ShouldRenew = true;
+            }
+
             return;
         }
 
@@ -270,21 +283,6 @@ public static class AuthEndpoints
             // The teacher was deleted after the cookie was issued.
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return TypedResults.Unauthorized();
-        }
-
-        // A class added or left since sign-in (T-115): the cookie lists her classes as they are now.
-        if (http.User.Identity?.AuthenticationType == CookieAuthenticationDefaults.AuthenticationScheme
-            && !http.User.GetClassIds().ToHashSet().SetEquals(me.ClassIds))
-        {
-            await http.SignInAsync(
-                CookieAuthenticationDefaults.AuthenticationScheme,
-                AuthClaims.Teacher(
-                    me.TeacherId,
-                    me.ClassIds,
-                    CookieAuthenticationDefaults.AuthenticationScheme,
-                    pinSession: http.User.IsPinSession(),
-                    sessionVersion: http.User.GetSessionVersion()),
-                new AuthenticationProperties { IsPersistent = true });
         }
 
         Task<DemoFlags?> FlagsAsync(Guid? classId) => DemoVoiceNote.FlagsAsync(

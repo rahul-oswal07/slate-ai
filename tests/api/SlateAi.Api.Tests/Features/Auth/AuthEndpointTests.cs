@@ -91,22 +91,23 @@ public sealed class AuthEndpointTests
     }
 
     [Fact]
-    public async Task Me_refreshes_the_session_when_her_classes_changed_since_sign_in()
+    public async Task A_session_follows_her_classes_on_the_next_request_and_is_renewed()
     {
-        // T-115: a class added after sign-in opens once the app asks /api/me again; a class she left closes.
+        // T-150: a class she is given opens, and one she is taken off closes, at once and not only after /api/me (T-115).
         _store.Classes = [Class(_store.ClassId, "3A", "Shobha")];
         await using var factory = Create();
         using var client = factory.CreateHttpsClient();
         await SignInAsync(client, Phone, Pin);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(CurriculumUrl(_store.ClassId), Ct)).StatusCode);
         var added = Guid.NewGuid();
-        _store.Classes = [Class(added, "3B", "Monika")];
-
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(CurriculumUrl(added), Ct)).StatusCode);
-        var me = await client.GetAsync("/api/me", Ct);
 
-        Assert.Contains("slate.session=", Assert.Single(me.Headers.GetValues("Set-Cookie")));
+        _store.Classes = [Class(added, "3B", "Monika")];
+        var removed = await client.GetAsync(CurriculumUrl(_store.ClassId), Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, removed.StatusCode);
+        Assert.Contains("slate.session=", Assert.Single(removed.Headers.GetValues("Set-Cookie")));
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(CurriculumUrl(added), Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(CurriculumUrl(_store.ClassId), Ct)).StatusCode);
     }
 
     [Fact]
@@ -391,8 +392,10 @@ public sealed class AuthEndpointTests
         public Task<string?> GetPhoneAsync(Guid teacherId, CancellationToken cancellationToken) =>
             Task.FromResult(teacherId == TeacherId ? _phone : null);
 
-        public Task<int?> GetSessionVersionAsync(Guid teacherId, CancellationToken cancellationToken) =>
-            Task.FromResult(Exists && teacherId == TeacherId ? SessionVersion : (int?)null);
+        public Task<TeacherSession?> GetSessionAsync(Guid teacherId, CancellationToken cancellationToken) =>
+            Task.FromResult(Exists && teacherId == TeacherId
+                ? new TeacherSession(SessionVersion, Classes is { } classes ? [.. classes.Select(c => c.Id)] : [ClassId])
+                : null);
 
         public Task SetPinFailuresAsync(
             Guid teacherId, int failedAttempts, DateTimeOffset? lockedUntil, CancellationToken cancellationToken)

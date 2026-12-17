@@ -75,6 +75,7 @@ public static class AdminEndpoints
         app.MapCurriculumAdminEndpoints();
         app.MapAdminChildEndpoints();
         app.MapAdminTeacherEndpoints();
+        app.MapAdminClassEndpoints();
         app.MapAdminDemoEndpoints();
         return app;
     }

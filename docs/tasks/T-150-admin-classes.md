@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Done (#392) |
 | Issue | #328 |
 | Owner | R |
 | Screens | admin |
@@ -32,4 +32,5 @@ Classes and who can sign in to them come only from the seed. Add `/admin/classes
 
 ## Notes
 
+- 16 Dec 2026: built. `/admin/classes` over `GET/POST /api/admin/classes` and `PUT/DELETE /api/admin/classes/{id}`; rules in `ClassRules`, no migration. A session now follows `ClassTeachers` on every request (`CheckSessionAsync`), so a teacher taken off a class is refused at once and one added gets it without signing in again. The seeder adds co-teachers only to a class or for a teacher it creates, so one removed here doesn't come back on a restart. Not done: a run in the browser, screenshots and axe (Rahul tests later).
 - 27 Nov 2026: proposed.

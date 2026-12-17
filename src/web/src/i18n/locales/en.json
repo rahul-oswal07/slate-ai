@@ -925,7 +925,8 @@
       "teachers": "Teachers",
       "demo": "Demo",
       "underTheHood": "Under the hood",
-      "curriculum": "Curriculum"
+      "curriculum": "Curriculum",
+      "classes": "Classes"
     },
     "greetings": {
       "title": "Teacher greetings",
@@ -1008,7 +1009,8 @@
       "teachers": "Each teacher's voice consent and greeting; clear her consent so she records her greeting again.",
       "demo": "Switch on going back to a past day in the demo class, to make test data.",
       "underTheHood": "Every AI call in the demo since the last reset, on its own page.",
-      "curriculum": "Turn a class's textbook into a curriculum with Claude, check it, and choose the classes that follow it."
+      "curriculum": "Turn a class's textbook into a curriculum with Claude, check it, and choose the classes that follow it.",
+      "classes": "Create a class, rename it and choose the teachers who can open it."
     },
     "children": {
       "title": "Children and phone numbers",
@@ -1173,6 +1175,40 @@
     "gate": {
       "signInLead": "Sign in with an admin's phone number and PIN to open these pages.",
       "notAdmin": "This account can't open the admin pages. Log out, then sign in with an admin's phone number."
+    },
+    "classes": {
+      "title": "Classes",
+      "new": "New class",
+      "noName": "No name yet",
+      "intro": "A teacher can open only the classes she is chosen for. One you take off a class can't open it any more.",
+      "name": "Name",
+      "grade": "Grade",
+      "medium": "Medium",
+      "teachers": "Teachers",
+      "main": "Main teacher",
+      "mainHint": "Families see her name and hear her greeting.",
+      "childCount_one": "{{count}} child",
+      "childCount_other": "{{count}} children",
+      "teacherList": "Teachers: {{names}}",
+      "mainMark": "{{name}} (main teacher)",
+      "curriculum": "Curriculum: {{title}}.",
+      "builtIn": "built-in",
+      "changeCurriculum": "Change",
+      "changeCurriculumFor": "Change the curriculum of {{name}}",
+      "edit": "Edit",
+      "editFor": "Edit {{name}}",
+      "delete": "Delete",
+      "deleteFor": "Delete {{name}}",
+      "confirmDelete": "Delete {{name}}? This can't be undone.",
+      "yesDelete": "Yes, delete it",
+      "saved": "Saved",
+      "error": {
+        "name": "Give the class a name, e.g. 3A.",
+        "teachers": "Choose at least one teacher.",
+        "nameTaken": "Another class of this grade and medium has that name. Use a different one.",
+        "failed": "Could not save the class. Try again.",
+        "delete": "Could not delete it. A class with children or past lessons can't be deleted."
+      }
     }
   },
   "settings": {
