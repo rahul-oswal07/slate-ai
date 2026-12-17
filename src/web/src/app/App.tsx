@@ -5,6 +5,7 @@ import { AdminChildrenScreen } from '../features/admin/AdminChildrenScreen'
 import { CurriculumAdminScreen } from '../features/admin/CurriculumAdminScreen'
 import { CurriculumReviewScreen } from '../features/admin/CurriculumReviewScreen'
 import { AdminDeliveriesScreen } from '../features/admin/AdminDeliveriesScreen'
+import { AdminJobsScreen } from '../features/admin/AdminJobsScreen'
 import { AdminTeachersScreen } from '../features/admin/AdminTeachersScreen'
 import { AdminClassesScreen } from '../features/admin/AdminClassesScreen'
 import { AdminDemoScreen } from '../features/admin/AdminDemoScreen'
@@ -62,6 +63,7 @@ export function App() {
         <Route path="admin/teachers" element={<AdminTeachersScreen />} />
         <Route path="admin/approvals" element={<AdminApprovalsScreen />} />
         <Route path="admin/deliveries" element={<AdminDeliveriesScreen />} />
+        <Route path="admin/jobs" element={<AdminJobsScreen />} />
         <Route path="admin/ai-calls" element={<AdminAiCallsScreen />} />
         <Route path="admin/lesson-feedback" element={<LessonFeedbackScreen />} />
         <Route path="admin/prompts" element={<PromptsAdminScreen />} />

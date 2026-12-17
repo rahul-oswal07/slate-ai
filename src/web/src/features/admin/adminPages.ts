@@ -9,6 +9,7 @@ export const ADMIN_PAGES = [
   { path: '/admin/teachers', label: 'admin.nav.teachers', description: 'admin.index.teachers' },
   { path: '/admin/approvals', label: 'admin.nav.approvals', description: 'admin.index.approvals' },
   { path: '/admin/deliveries', label: 'admin.nav.deliveries', description: 'admin.index.deliveries' },
+  { path: '/admin/jobs', label: 'admin.nav.jobs', description: 'admin.index.jobs' },
   { path: '/admin/ai-calls', label: 'admin.nav.aiCalls', description: 'admin.index.aiCalls' },
   { path: '/admin/lesson-feedback', label: 'admin.nav.lessonFeedback', description: 'admin.index.lessonFeedback' },
   { path: '/admin/prompts', label: 'admin.nav.prompts', description: 'admin.index.prompts' },

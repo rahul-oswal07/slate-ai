@@ -16,6 +16,7 @@ Spec: [`spec.md`](spec.md)
 - After 6 pm the job holds a class's evening messages while today's message is being written, and for 5 minutes while it is ready and not approved; then the plain message goes (T-111, D-100).
 - **Step 2, today's message inside the chat (T-106): built behind `WhatsApp:ChatLesson:Enabled`, off by default.** When on, today's message goes as `todays_lesson_chat_v1` with "Send it here"; the tap reaches `/api/whatsapp/webhook` (signature checked with `WhatsApp:AppSecret`, each event once) and, from today's message approved at its version and within 24 hours of the tap, the family gets her greeting and the lesson (disclosure + concept as one voice note, D-127 proposed) as voice notes, one text, the picture question with reply buttons and the reason list. Taps land on Today like the family page's; `STOP` stops the family. Switch-on steps in T-106.
 
+- **Job log (T-162):** the worker's four jobs (`SendJobs`) run one at a time, by the minute timer or by Run now on `/admin/jobs`, through the same `EveningSendWorker.RunJobAsync`. Each run is noted in `JobRuns`; failing to note one never stops a send.
 - **Delivery log (T-154):** `/admin/deliveries` shows every row of the outbox for a day with why it was skipped or failed, and retries a failed one. `ParentDeliveries.LastTriedAt` is the time of the latest try.
 
 ## Known gaps and drafts

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using SlateAi.Api.Features.Jobs;
 
 namespace SlateAi.Api.Features.Delivery;
 
@@ -29,10 +30,17 @@ public sealed class DeliveryDispatcher(
     ILogger<DeliveryDispatcher> logger)
 {
     /// <summary>Returns how many deliveries were settled or retried in this run.</summary>
-    public async Task<int> RunOnceAsync(CancellationToken cancellationToken)
+    public async Task<int> RunOnceAsync(CancellationToken cancellationToken) =>
+        (await HandleAsync(cancellationToken)).Handled;
+
+    /// <summary>The same run, with what became of them (T-162); one to be tried again is in none of the counts.</summary>
+    public async Task<JobOutcome> RunAsync(CancellationToken cancellationToken) => (await HandleAsync(cancellationToken)).Outcome;
+
+    private async Task<(int Handled, JobOutcome Outcome)> HandleAsync(CancellationToken cancellationToken)
     {
         var settings = options.Value;
         var handled = 0;
+        var outcome = new JobOutcome();
         foreach (var pending in await store.GetPendingAsync(settings.BatchSize, cancellationToken))
         {
             if (!await store.TryClaimAsync(pending.Id, pending.Attempts, cancellationToken))
@@ -75,8 +83,15 @@ public sealed class DeliveryDispatcher(
                 pending.Id, pending.Message.Kind, pending.Message.ChildId, pending.Message.Recipient, channel.Name, status,
                 result.Error, attempts);
             handled++;
+            outcome += status switch
+            {
+                DeliveryStatus.Sent => new JobOutcome(Sent: 1),
+                DeliveryStatus.Skipped => new JobOutcome(Skipped: 1),
+                DeliveryStatus.Failed => new JobOutcome(Failed: 1),
+                _ => new JobOutcome(),
+            };
         }
 
-        return handled;
+        return (handled, outcome);
     }
 }

@@ -68,7 +68,8 @@ public static class EveningEndpoints
             Path.Combine(AppContext.BaseDirectory, sp.GetRequiredService<IOptions<EveningOptions>>().Value.WordingFile)));
         services.AddScoped<IEveningStore, EveningStore>();
         services.AddScoped<EveningSender>();
-        services.AddHostedService<EveningSendWorker>();
+        services.AddSingleton<EveningSendWorker>(); // Run now on /admin/jobs uses the same worker (T-162)
+        services.AddHostedService(sp => sp.GetRequiredService<EveningSendWorker>());
         return services;
     }
 

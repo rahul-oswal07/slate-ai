@@ -71,16 +71,20 @@ public sealed class EveningSender(
         (await BuildAsync(classId, date, cancellationToken))?.Previews.GetValueOrDefault(childId);
 
     /// <summary>Sends to every family due a message and not yet sent one that day. Safe to repeat.</summary>
-    public async Task<EveningDayResponse?> SendAsync(Guid classId, DateOnly date, CancellationToken cancellationToken)
+    public async Task<EveningDayResponse?> SendAsync(Guid classId, DateOnly date, CancellationToken cancellationToken) =>
+        (await RunAsync(classId, date, cancellationToken)).Day;
+
+    /// <summary><see cref="SendAsync"/>, with how many messages this run added (T-162).</summary>
+    public async Task<(EveningDayResponse? Day, int Added)> RunAsync(Guid classId, DateOnly date, CancellationToken cancellationToken)
     {
         if (await BuildAsync(classId, date, cancellationToken) is not { } plan)
         {
-            return null;
+            return (null, 0);
         }
 
         if (plan.Day.Blocked is not null || plan.Pending.Count == 0)
         {
-            return plan.Day;
+            return (plan.Day, 0);
         }
 
         var added = await store.AddMessagesAsync(classId, date, plan.Pending, cancellationToken);
@@ -90,13 +94,13 @@ public sealed class EveningSender(
         var children = plan.Day.Children
             .Select(c => c.Outcome == EveningOutcome.WillSend ? c with { Outcome = EveningOutcome.Sent } : c)
             .ToList();
-        return plan.Day with
+        return (plan.Day with
         {
             Children = children,
             Sent = children.Count(c => c.Outcome == EveningOutcome.Sent),
             SentAt = plan.Day.SentAt ?? plan.Pending.Min(p => p.SentAt),
             WithTodays = children.Any(c => c.Outcome == EveningOutcome.Sent && c.WithTodays),
-        };
+        }, added);
     }
 
     private async Task<Plan?> BuildAsync(Guid classId, DateOnly date, CancellationToken cancellationToken)
