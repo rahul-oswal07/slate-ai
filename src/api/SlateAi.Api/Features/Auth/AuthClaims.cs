@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 
 namespace SlateAi.Api.Features.Auth;
@@ -16,8 +17,15 @@ public static class AuthClaims
     /// </summary>
     public const string PinSession = "pin_session";
 
+    /// <summary><c>Teacher.SessionVersion</c> at sign-in (D-132). A session from before it existed reads as 0.</summary>
+    public const string SessionVersion = "session_version";
+
     public static ClaimsPrincipal Teacher(
-        Guid teacherId, IEnumerable<Guid> classIds, string authenticationType, bool pinSession = false)
+        Guid teacherId,
+        IEnumerable<Guid> classIds,
+        string authenticationType,
+        bool pinSession = false,
+        int sessionVersion = 0)
     {
         var claims = new List<Claim> { new(TeacherId, teacherId.ToString()) };
         claims.AddRange(classIds.Distinct().Select(id => new Claim(ClassId, id.ToString())));
@@ -26,8 +34,12 @@ public static class AuthClaims
             claims.Add(new Claim(PinSession, "true"));
         }
 
+        claims.Add(new Claim(SessionVersion, sessionVersion.ToString(CultureInfo.InvariantCulture)));
         return new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType));
     }
+
+    public static int GetSessionVersion(this ClaimsPrincipal user) =>
+        int.TryParse(user.FindFirstValue(SessionVersion), CultureInfo.InvariantCulture, out var version) ? version : 0;
 
     /// <summary>Whether she signed in with her PIN.</summary>
     public static bool IsPinSession(this ClaimsPrincipal user) => user.HasClaim(PinSession, "true");

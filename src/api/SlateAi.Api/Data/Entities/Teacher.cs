@@ -19,4 +19,10 @@ public sealed class Teacher
     public int FailedPinAttempts { get; set; }
 
     public DateTimeOffset? PinLockedUntil { get; set; }
+
+    /// <summary>
+    /// Raised when every open session of hers must end, e.g. her PIN was reset (T-149, D-132). Her session carries the
+    /// version it was signed in with; another one is refused.
+    /// </summary>
+    public int SessionVersion { get; set; }
 }

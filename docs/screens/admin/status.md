@@ -24,7 +24,8 @@ Spec: [`spec.md`](spec.md)
 - In the demo class, each child on the children page links to their simulated family phone, `/demo/family/<id>`. Other classes have no link, and with the demo off neither does the demo class (T-130).
 - The kn, te, ta and hi strings of the children page are drafts for Monika (T-118, T-122, T-130).
 - **Teachers** (`/admin/teachers`): each teacher's class, voice consent and greeting length. Clear consent asks first, then clears `Teacher.ConsentAt` and deletes her greeting (D-44): at her next visit she sees the Welcome and records it again (T-133).
-- The kn, te, ta and hi strings of the teachers page are drafts for Monika (T-133).
+- **Reset PIN** on each teacher: the new PIN (4 to 6 digits) typed twice. The old one stops working, a lockout is lifted and she is signed out on every phone; an admin who resets her own stays signed in on that browser (T-149, D-132).
+- The kn, te, ta and hi strings of the teachers page are drafts for Monika (T-133, T-149).
 - The kn, te, ta and hi strings of the Under the hood entry are drafts for Monika (T-142).
 - **Demo** (`/admin/demo`): one switch per server, off until switched on, that lets the demo teacher act as a past school day (T-134, D-120). It saves on change, shows when it last changed, and is disabled when the demo is off on this server. Its kn, te, ta and hi strings are drafts for Monika.
 - **Curriculum** (`/admin/curriculum`, T-146, T-147, D-125):

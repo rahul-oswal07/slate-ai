@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AdminPage, AdminQuery } from './AdminPage'
+import { ResetPin } from './ResetPin'
 import { type AdminTeacher, adminTime, useAdminTeachers, useClearConsent } from './useAdmin'
 
 /**
  * /admin/teachers (T-133; admin only, D-131): each teacher's voice consent and greeting. Clear consent deletes
  * her greeting (D-44) and clears Teacher.ConsentAt, so at her next visit she sees the first-run Welcome and records her
- * greeting with her consent again. It asks first.
+ * greeting with her consent again. It asks first. Reset PIN (T-149) gives her a new one.
  */
 export function AdminTeachersScreen() {
   const { t } = useTranslation()
@@ -112,6 +113,8 @@ function TeacherCard({ teacher }: { teacher: AdminTeacher }) {
             {t('admin.teachers.clear')}
           </button>
         ))}
+
+      <ResetPin teacher={teacher} />
     </li>
   )
 }

@@ -58,6 +58,7 @@ erDiagram
         timestamptz ConsentAt "nullable"
         int FailedPinAttempts
         timestamptz PinLockedUntil "nullable"
+        int SessionVersion "raised to end her sessions, D-132"
     }
     Classes {
         uuid Id PK

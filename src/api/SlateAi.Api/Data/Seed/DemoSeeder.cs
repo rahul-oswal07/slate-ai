@@ -161,7 +161,7 @@ public sealed class DemoSeeder(
             return;
         }
 
-        if (pin is { Length: >= 4 and <= 6 } && pin.All(char.IsAsciiDigit))
+        if (PinRules.IsValid(pin))
         {
             teacher.PinHash = hasher.HashPassword(teacher, pin);
         }

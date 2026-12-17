@@ -98,6 +98,7 @@ public static class AuthEndpoints
                 options.Cookie.SameSite = SameSiteMode.Strict;
                 options.ExpireTimeSpan = SessionLifetime;
                 options.SlidingExpiration = true;
+                options.Events.OnValidatePrincipal = EndOldSessionAsync;
                 // An API: answer with status codes, never redirect to a login page.
                 options.Events.OnRedirectToLogin = context =>
                 {
@@ -164,9 +165,9 @@ public static class AuthEndpoints
             errors["phone"] = ["Enter a 10-digit mobile number."];
         }
 
-        if (request.Pin is not { Length: >= 4 and <= 6 } || !request.Pin.All(char.IsAsciiDigit))
+        if (!PinRules.IsValid(request.Pin))
         {
-            errors["pin"] = ["The PIN is 4 to 6 digits."];
+            errors["pin"] = [PinRules.Message];
         }
 
         if (errors.Count > 0)
@@ -215,12 +216,34 @@ public static class AuthEndpoints
         }
 
         var principal = AuthClaims.Teacher(
-            me.TeacherId, me.ClassIds, CookieAuthenticationDefaults.AuthenticationScheme, pinSession: true);
+            me.TeacherId,
+            me.ClassIds,
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            pinSession: true,
+            sessionVersion: teacher.SessionVersion);
         await http.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
             principal,
             new AuthenticationProperties { IsPersistent = true });
         return TypedResults.Ok(me with { IsAdmin = await admin.IsAdminAsync(principal, cancellationToken) });
+    }
+
+    /// <summary>
+    /// Checked on every request with a session (D-132): one signed in at an older <c>Teacher.SessionVersion</c>, or of
+    /// a teacher who no longer exists, is ended, so the request goes on signed out.
+    /// </summary>
+    private static async Task EndOldSessionAsync(CookieValidatePrincipalContext context)
+    {
+        var store = context.HttpContext.RequestServices.GetRequiredService<IAuthStore>();
+        if (context.Principal?.GetTeacherId() is { } teacherId
+            && await store.GetSessionVersionAsync(teacherId, context.HttpContext.RequestAborted) is { } current
+            && current == context.Principal.GetSessionVersion())
+        {
+            return;
+        }
+
+        context.RejectPrincipal();
+        await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
     }
 
     private static async Task<NoContent> SignOutAsync(HttpContext http, CancellationToken cancellationToken)
@@ -259,7 +282,8 @@ public static class AuthEndpoints
                     me.TeacherId,
                     me.ClassIds,
                     CookieAuthenticationDefaults.AuthenticationScheme,
-                    pinSession: http.User.IsPinSession()),
+                    pinSession: http.User.IsPinSession(),
+                    sessionVersion: http.User.GetSessionVersion()),
                 new AuthenticationProperties { IsPersistent = true });
         }
 

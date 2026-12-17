@@ -306,6 +306,35 @@ public sealed class AuthEndpointTests
         Assert.Equal(HttpStatusCode.Unauthorized, admin.StatusCode);
     }
 
+    [Fact]
+    public async Task A_session_ends_when_her_session_version_is_raised_and_signing_in_again_works_D132()
+    {
+        await using var factory = Create(adminPhones: Phone);
+        using var client = factory.CreateHttpsClient();
+        await SignInAsync(client, Phone, Pin);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/me", Ct)).StatusCode);
+
+        _store.SessionVersion++;
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/me", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/admin/lesson-links", Ct)).StatusCode);
+
+        await SignInAsync(client, Phone, Pin);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/me", Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_session_of_a_teacher_who_no_longer_exists_ends_on_every_route_D132()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+        await SignInAsync(client, Phone, Pin);
+
+        _store.Exists = false;
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(CurriculumUrl(_store.ClassId), Ct)).StatusCode);
+    }
+
     private ApiFactory Create(string? adminPhones = null) =>
         FakeApi.Create(
             services =>
@@ -346,17 +375,24 @@ public sealed class AuthEndpointTests
         public int FailedPinAttempts { get; set; }
         public DateTimeOffset? PinLockedUntil { get; set; }
         public DateTimeOffset? ConsentAt { get; private set; }
+        public int SessionVersion { get; set; }
+
+        /// <summary>False: she was deleted after she signed in.</summary>
+        public bool Exists { get; set; } = true;
 
         /// <summary>Her classes (T-115), default first; null: the one class <see cref="ClassId"/>, as before T-115.</summary>
         public IReadOnlyList<MeClass>? Classes { get; set; }
 
         public Task<TeacherLogin?> FindByPhoneAsync(string phone, CancellationToken cancellationToken) =>
             Task.FromResult(phone == _phone
-                ? new TeacherLogin(TeacherId, PinHash, FailedPinAttempts, PinLockedUntil)
+                ? new TeacherLogin(TeacherId, PinHash, FailedPinAttempts, PinLockedUntil, SessionVersion)
                 : null);
 
         public Task<string?> GetPhoneAsync(Guid teacherId, CancellationToken cancellationToken) =>
             Task.FromResult(teacherId == TeacherId ? _phone : null);
+
+        public Task<int?> GetSessionVersionAsync(Guid teacherId, CancellationToken cancellationToken) =>
+            Task.FromResult(Exists && teacherId == TeacherId ? SessionVersion : (int?)null);
 
         public Task SetPinFailuresAsync(
             Guid teacherId, int failedAttempts, DateTimeOffset? lockedUntil, CancellationToken cancellationToken)

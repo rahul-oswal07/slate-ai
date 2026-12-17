@@ -1,7 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using SlateAi.Api.Data.Entities;
 using SlateAi.Api.Features.Admin;
+using SlateAi.Api.Features.Auth;
 using SlateAi.Api.Tests.Infrastructure;
 
 namespace SlateAi.Api.Tests.Features.Admin;
@@ -128,8 +131,87 @@ public sealed class AdminTeacherEndpointTests
         Assert.Equal(0, _store.Clears);
     }
 
+    [Fact]
+    public async Task Resetting_a_pin_saves_only_a_hash_that_the_new_pin_matches_and_never_returns_it()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+
+        var response = await client.PostAsJsonAsync($"{Url}/{Shobha}/pin", new { clientRequestId = Guid.NewGuid(), pin = "481516" }, Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        Assert.DoesNotContain("481516", body);
+        Assert.DoesNotContain("hash", body, StringComparison.OrdinalIgnoreCase);
+        var hasher = new PasswordHasher<Teacher>();
+        Assert.Equal(PasswordVerificationResult.Success, hasher.VerifyHashedPassword(null!, _store.PinHash!, "481516"));
+        Assert.Equal(PasswordVerificationResult.Failed, hasher.VerifyHashedPassword(null!, _store.PinHash!, "2468"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("123")]
+    [InlineData("1234567")]
+    [InlineData("12a4")]
+    [InlineData("१२३४")]
+    public async Task A_pin_that_is_not_4_to_6_digits_is_refused_and_changes_nothing(string? pin)
+    {
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+
+        var response = await client.PostAsJsonAsync($"{Url}/{Shobha}/pin", new ResetPinRequest(Guid.NewGuid(), pin), Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("The PIN is 4 to 6 digits.", await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(0, _store.Resets);
+    }
+
+    [Fact]
+    public async Task A_replayed_reset_applies_once_and_one_without_an_id_or_for_nobody_is_refused()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+        var request = new ResetPinRequest(Guid.NewGuid(), "4815");
+
+        await client.PostAsJsonAsync($"{Url}/{Shobha}/pin", request, Ct);
+        var replay = await client.PostAsJsonAsync($"{Url}/{Shobha}/pin", request, Ct);
+        var noId = await client.PostAsJsonAsync($"{Url}/{Shobha}/pin", new ResetPinRequest(Guid.Empty, "4815"), Ct);
+        var nobody = await client.PostAsJsonAsync($"{Url}/{Guid.NewGuid()}/pin", new ResetPinRequest(Guid.NewGuid(), "4815"), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, noId.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, nobody.StatusCode);
+        Assert.Equal(1, _store.Resets);
+    }
+
+    [Fact]
+    public async Task Only_an_admin_who_resets_her_own_pin_gets_a_new_session_D132()
+    {
+        await using var factory = Create();
+        using var admin = factory.CreateTeacherClient([], Shobha);
+        admin.DefaultRequestHeaders.Add(TestAuth.AdminHeader, "true");
+
+        var own = await admin.PostAsJsonAsync($"{Url}/{Shobha}/pin", new ResetPinRequest(Guid.NewGuid(), "4815"), Ct);
+        var other = await admin.PostAsJsonAsync($"{Url}/{Monika}/pin", new ResetPinRequest(Guid.NewGuid(), "4815"), Ct);
+
+        Assert.Contains("slate.session=", Assert.Single(own.Headers.GetValues("Set-Cookie")));
+        Assert.False(other.Headers.Contains("Set-Cookie"));
+    }
+
+    [Fact]
+    public void The_request_never_prints_its_pin() =>
+        Assert.DoesNotContain("4815", new ResetPinRequest(Guid.Empty, "4815").ToString());
+
     private ApiFactory Create(string environment = "Testing") =>
-        FakeApi.Create(services => services.AddSingleton<IAdminTeacherStore>(_store), environment: environment);
+        FakeApi.Create(
+            services =>
+            {
+                services.AddSingleton<IAdminTeacherStore>(_store);
+                services.AddSingleton<IAuthStore>(new FakeSessionStore());
+            },
+            environment: environment);
 
     private sealed class FakeAdminTeacherStore : IAdminTeacherStore
     {
@@ -139,6 +221,23 @@ public sealed class AdminTeacherEndpointTests
 
         /// <summary>How many times a clear was applied (not replayed).</summary>
         public int Clears { get; private set; }
+
+        /// <summary>How many PIN resets were applied (not replayed), and the last hash saved.</summary>
+        public int Resets { get; private set; }
+        public string? PinHash { get; private set; }
+
+        public Task<AdminTeacherRow?> ResetPinAsync(
+            Guid clientRequestId, Guid teacherId, string pinHash, DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            var row = Rows.SingleOrDefault(r => r.Id == teacherId);
+            if (row is not null && _applied.Add(clientRequestId))
+            {
+                PinHash = pinHash;
+                Resets++;
+            }
+
+            return Task.FromResult(row);
+        }
 
         public Task<IReadOnlyList<AdminTeacherRow>> ListAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<AdminTeacherRow>>([.. Rows.OrderBy(r => r.Name)]);
@@ -160,5 +259,27 @@ public sealed class AdminTeacherEndpointTests
 
             return Task.FromResult<AdminTeacherRow?>(Rows[index]);
         }
+    }
+
+    /// <summary>Only what a reset of her own PIN asks: her session version afterwards.</summary>
+    private sealed class FakeSessionStore : IAuthStore
+    {
+        public Task<int?> GetSessionVersionAsync(Guid teacherId, CancellationToken cancellationToken) =>
+            Task.FromResult<int?>(1);
+
+        public Task<string?> GetPhoneAsync(Guid teacherId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<TeacherLogin?> FindByPhoneAsync(string phone, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task SetPinFailuresAsync(Guid teacherId, int failedAttempts, DateTimeOffset? lockedUntil, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<MeResponse?> GetMeAsync(Guid teacherId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<MeResponse?> MarkWelcomedAsync(Guid teacherId, DateTimeOffset at, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 }
