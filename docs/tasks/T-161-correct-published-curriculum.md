@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Done (#403) |
 | Issue | #339 |
 | Owner | R |
 | Screens | admin, curriculum |
@@ -27,3 +27,4 @@ A published curriculum is read only (T-147), so fixing one typo means importing 
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 17 Dec 2026: built. `POST /api/admin/curricula/{id}/versions` and `DELETE /api/admin/curricula/{id}` (a new version's draft only; migration `CurriculumVersions`). The copy takes the descriptions as they are now, including edits made on the lesson links page after publishing, and drops the importer's notes on lessons. Changing a checked lesson sends it back to To check even with "Checked" ticked; saving it again unchanged marks it checked. One open version per book, so two admins don't correct two copies. D-125 has a note; no new decision. Left: a browser run with 360 px screenshots and axe; Monika's check of the kn, te, ta and hi drafts. Not in the Db suite (ask first): the copy on real Postgres was checked by hand.

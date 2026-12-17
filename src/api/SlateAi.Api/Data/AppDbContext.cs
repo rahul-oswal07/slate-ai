@@ -67,6 +67,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(c => c.Medium).HasMaxLength(5);
             e.Property(c => c.Status).HasMaxLength(20);
             e.Property(c => c.Chapters).HasColumnType("jsonb");
+            e.Property(c => c.Version).HasDefaultValue(1);
+            e.HasIndex(c => new { c.RootId, c.Version }).IsUnique(); // one version 2 per family (T-161)
         });
 
         modelBuilder.Entity<StoredCurriculumLesson>(e =>

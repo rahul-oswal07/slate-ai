@@ -4,7 +4,7 @@ namespace SlateAi.Api.Data.Entities;
 /// A curriculum kept in the database (T-145, D-125), e.g. one made from a textbook by the importer (T-146). A class whose
 /// <see cref="Class.CurriculumId"/> is null uses the built-in one from <c>data/curriculum/*.json</c>, which is not stored
 /// here. A <see cref="CurriculumStatuses.Published"/> curriculum never changes, so its graph can be cached by ID; a change
-/// is a new curriculum.
+/// is a new curriculum: a new version copied from it (T-161), or another import.
 /// </summary>
 public sealed class StoredCurriculum
 {
@@ -33,6 +33,15 @@ public sealed class StoredCurriculum
 
     /// <summary>The <see cref="CurriculumImport"/> that made it from a textbook (T-146), if any.</summary>
     public Guid? ImportId { get; set; }
+
+    /// <summary>1 for a curriculum made from a textbook; a new version is the highest of its family plus one (T-161).</summary>
+    public int Version { get; set; } = 1;
+
+    /// <summary>The version it was copied from; null for version 1.</summary>
+    public int? FromVersion { get; set; }
+
+    /// <summary>Version 1 of its family; null when it is version 1 itself.</summary>
+    public Guid? RootId { get; set; }
 }
 
 /// <summary>One lesson of a <see cref="StoredCurriculum"/>.</summary>

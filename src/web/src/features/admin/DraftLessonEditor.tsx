@@ -66,12 +66,12 @@ export function DraftLessonEditor({ lesson, view }: { lesson: AdminCurriculumLes
   const [pictures, setPictures] = useState<PictureNote[]>(extras?.pictures ?? [])
   const [reviewed, setReviewed] = useState(lesson.reviewStatus === 'reviewed')
   const [problem, setProblem] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
+  const [saved, setSaved] = useState<'saved' | 'checkAgain' | null>(null)
   const [confirmRemove, setConfirmRemove] = useState(false)
 
   async function submit() {
     setProblem(null)
-    setSaved(false)
+    setSaved(null)
     const edit: LessonEdit = {
       ...names,
       keyWordsKn: lines(keyWords),
@@ -97,8 +97,11 @@ export function DraftLessonEditor({ lesson, view }: { lesson: AdminCurriculumLes
       reviewed,
     }
     try {
-      await save.mutateAsync({ id: l.id, edit })
-      setSaved(true)
+      const after = await save.mutateAsync({ id: l.id, edit })
+      // In a new version, changing a checked lesson sends it back to be checked (T-161).
+      const isReviewed = after.lessons.find((other) => other.lesson.id === l.id)?.reviewStatus === 'reviewed'
+      setReviewed(isReviewed)
+      setSaved(reviewed && !isReviewed ? 'checkAgain' : 'saved')
     } catch (error) {
       setProblem(
         error instanceof ApiError && error.status === 400
@@ -292,7 +295,11 @@ export function DraftLessonEditor({ lesson, view }: { lesson: AdminCurriculumLes
         <button type="submit" disabled={save.isPending} className="btn-secondary w-auto">
           {t('admin.curriculum.save')}
         </button>
-        {saved && <output className="text-caption text-ink-muted">{t('admin.curriculum.saved')}</output>}
+        {saved && (
+          <output className="text-caption text-ink-muted">
+            {t(saved === 'checkAgain' ? 'admin.curriculum.savedCheckAgain' : 'admin.curriculum.saved')}
+          </output>
+        )}
         {confirmRemove ? (
           <button type="button" disabled={remove.isPending} onClick={() => remove.mutate(l.id)} className="btn-link min-h-target text-error">
             {t('admin.curriculum.removeLessonConfirm')}

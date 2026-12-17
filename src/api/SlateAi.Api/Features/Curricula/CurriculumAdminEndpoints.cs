@@ -8,6 +8,7 @@ namespace SlateAi.Api.Features.Curricula;
 
 /// <param name="NeedsReview">Lessons an admin hasn't checked yet.</param>
 /// <param name="Classes">How many classes follow it.</param>
+/// <param name="FromVersion">The version a new version was copied from (T-161); null for version 1.</param>
 public sealed record AdminCurriculumSummary(
     Guid Id,
     string Title,
@@ -21,7 +22,9 @@ public sealed record AdminCurriculumSummary(
     int Classes,
     Guid? ImportId,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? PublishedAt);
+    DateTimeOffset? PublishedAt,
+    int Version = 1,
+    int? FromVersion = null);
 
 /// <summary>The curricula page: every stored curriculum, every class and what it follows, and the built-in one.</summary>
 public sealed record AdminCurricula(
@@ -42,6 +45,12 @@ public sealed record AdminCurriculumView(
     IReadOnlyList<string> PublishProblems);
 
 public sealed record PublishCurriculumRequest(Guid ClientRequestId);
+
+/// <param name="ClientRequestId">Becomes the new draft's ID.</param>
+public sealed record NewCurriculumVersionRequest(Guid ClientRequestId);
+
+/// <param name="DraftId">The version already being edited; null when the curriculum is itself a draft.</param>
+public sealed record NewVersionConflict(Guid? DraftId);
 
 /// <param name="CurriculumId">A published curriculum, or null for the built-in one.</param>
 public sealed record SetClassCurriculumRequest(Guid ClientRequestId, Guid? CurriculumId);
@@ -98,6 +107,22 @@ public static class CurriculumAdminEndpoints
                 "Every lesson reviewed and the whole curriculum passing the curriculum file's rules; then it never changes " +
                 "again and classes can follow it. Its lessons' descriptions become what today's message is built on. 409 " +
                 "with the problems otherwise. Admin only (D-131).");
+
+        app.MapPost("/api/admin/curricula/{id:guid}/versions", CreateVersionAsync)
+            .WithTags("Admin")
+            .WithSummary("Start a new version of a published curriculum (T-161)")
+            .WithDescription(
+                "Copies its lessons (same IDs), descriptions and video links to a draft, every lesson already checked; one that " +
+                "is then changed goes back to be checked. The published one never changes and its classes stay on it. " +
+                "Idempotent per clientRequestId. 404 unknown, 409 a draft, or { draftId } of a version already being " +
+                "edited. Returns the new draft. Admin only (D-131).");
+
+        app.MapDelete("/api/admin/curricula/{id:guid}", DiscardVersionAsync)
+            .WithTags("Admin")
+            .WithSummary("Discard the draft of a new version (T-161)")
+            .WithDescription(
+                "?clientRequestId= makes it idempotent. 404 unknown, 409 published, or a book's first draft (discard its " +
+                "import instead). Admin only (D-131).");
 
         app.MapPut("/api/admin/classes/{classId:guid}/curriculum", SetClassCurriculumAsync)
             .WithTags("Admin")
@@ -198,6 +223,49 @@ public static class CurriculumAdminEndpoints
         };
     }
 
+    private static async Task<Results<Ok<AdminCurriculumView>, NotFound, Conflict<NewVersionConflict>, ValidationProblem>> CreateVersionAsync(
+        Guid id,
+        NewCurriculumVersionRequest request,
+        HttpContext http,
+        ICurriculumAdminStore store,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        if (request.ClientRequestId == Guid.Empty)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["clientRequestId"] = ["Required."] });
+        }
+
+        var result = await store.CreateVersionAsync(id, request.ClientRequestId, clock.GetUtcNow(), cancellationToken);
+        AdminEndpoints.NoStore(http);
+        return result.Change switch
+        {
+            NewVersionChange.NotFound => TypedResults.NotFound(),
+            NewVersionChange.NotPublished or NewVersionChange.DraftExists => TypedResults.Conflict(new NewVersionConflict(result.DraftId)),
+            _ => TypedResults.Ok(View((await store.GetAsync(result.DraftId!.Value, cancellationToken))!)),
+        };
+    }
+
+    private static async Task<Results<NoContent, NotFound, Conflict, ValidationProblem>> DiscardVersionAsync(
+        Guid id,
+        Guid? clientRequestId,
+        ICurriculumAdminStore store,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        if (clientRequestId is not { } requestId || requestId == Guid.Empty)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["clientRequestId"] = ["Required."] });
+        }
+
+        return await store.DiscardVersionAsync(id, requestId, clock.GetUtcNow(), cancellationToken) switch
+        {
+            DraftChange.NotFound => TypedResults.NotFound(),
+            DraftChange.NotDraft => TypedResults.Conflict(),
+            _ => TypedResults.NoContent(),
+        };
+    }
+
     private static async Task<Results<Ok<AdminClassChoice>, NotFound, Conflict<ClassCurriculumConflict>, ValidationProblem>>
         SetClassCurriculumAsync(
             Guid classId,
@@ -240,7 +308,9 @@ public static class CurriculumAdminEndpoints
         draft.ClassIds.Count,
         draft.Meta.ImportId,
         draft.Meta.CreatedAt,
-        draft.Meta.PublishedAt);
+        draft.Meta.PublishedAt,
+        draft.Meta.Version,
+        draft.Meta.FromVersion);
 
     internal static AdminCurriculumView View(CurriculumDraft draft) => new(
         Summary(draft),

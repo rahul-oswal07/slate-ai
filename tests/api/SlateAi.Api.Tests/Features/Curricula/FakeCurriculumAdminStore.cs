@@ -1,5 +1,6 @@
 using SlateAi.Api.Data.Entities;
 using SlateAi.Api.Features.Curricula;
+using SlateAi.Api.Features.LessonContents;
 
 namespace SlateAi.Api.Tests.Features.Curricula;
 
@@ -11,6 +12,9 @@ public sealed class FakeCurriculumAdminStore : ICurriculumAdminStore
     public Dictionary<Guid, CurriculumDraft> Drafts { get; } = [];
 
     public List<AdminClassChoice> Classes { get; } = [];
+
+    /// <summary>Descriptions as edited after publishing: curriculum ID → lesson ID → text.</summary>
+    public Dictionary<Guid, Dictionary<string, LessonContentText>> Contents { get; } = [];
 
     /// <summary>Lesson IDs each class has used.</summary>
     public Dictionary<Guid, List<string>> Used { get; } = [];
@@ -112,6 +116,57 @@ public sealed class FakeCurriculumAdminStore : ICurriculumAdminStore
             draft.Meta.Status = CurriculumStatuses.Published;
             draft.Meta.PublishedAt = now;
             return Task.FromResult(new DraftChangeResult(DraftChange.Applied));
+        }
+    }
+
+    public Task<NewVersionResult> CreateVersionAsync(Guid id, Guid clientRequestId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            if (!Drafts.TryGetValue(id, out var published))
+            {
+                return Task.FromResult(new NewVersionResult(NewVersionChange.NotFound));
+            }
+
+            if (Drafts.ContainsKey(clientRequestId))
+            {
+                return Task.FromResult(new NewVersionResult(NewVersionChange.Created, clientRequestId));
+            }
+
+            if (published.Meta.Status != CurriculumStatuses.Published)
+            {
+                return Task.FromResult(new NewVersionResult(NewVersionChange.NotPublished));
+            }
+
+            var root = published.Meta.RootId ?? id;
+            var family = Drafts.Values.Where(d => d.Meta.Id == root || d.Meta.RootId == root).ToList();
+            if (family.FirstOrDefault(d => d.Meta.Status == CurriculumStatuses.Draft) is { } open)
+            {
+                return Task.FromResult(new NewVersionResult(NewVersionChange.DraftExists, open.Meta.Id));
+            }
+
+            Drafts[clientRequestId] = DraftRules.NextVersion(
+                published, Contents.GetValueOrDefault(id) ?? [], clientRequestId, family.Max(d => d.Meta.Version) + 1, now);
+            return Task.FromResult(new NewVersionResult(NewVersionChange.Created, clientRequestId));
+        }
+    }
+
+    public Task<DraftChange> DiscardVersionAsync(Guid id, Guid clientRequestId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            if (!Drafts.TryGetValue(id, out var draft))
+            {
+                return Task.FromResult(DraftChange.NotFound);
+            }
+
+            if (draft.Meta.Status != CurriculumStatuses.Draft || draft.Meta.Version == 1)
+            {
+                return Task.FromResult(DraftChange.NotDraft);
+            }
+
+            Drafts.Remove(id);
+            return Task.FromResult(DraftChange.Applied);
         }
     }
 

@@ -10,6 +10,8 @@ export interface AdminClass {
   medium: string
   /** The published curriculum it follows; null: the built-in one. */
   curriculumTitle: string | null
+  /** Its version (T-161); absent from a response cached before it existed. */
+  curriculumVersion?: number | null
   children: number
   /** Only while it has no children and nothing recorded. */
   canDelete: boolean

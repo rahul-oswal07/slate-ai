@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SlateAi.Api.Curriculum;
 using SlateAi.Api.Data.Entities;
 using SlateAi.Api.Features.LessonContents;
@@ -61,7 +62,11 @@ public static class DraftRules
     private const int MaxPage = 2000;
     private static readonly string[] Positions = ["top", "middle", "bottom", "full"];
 
-    /// <summary>The lesson after the edit, or the errors by field (nothing changes then).</summary>
+    /// <summary>
+    /// The lesson after the edit, or the errors by field (nothing changes then). In a new version (T-161) every lesson
+    /// starts as checked, so changing one sends it back to be checked, whatever <c>Reviewed</c> says; saving it again as
+    /// it is marks it checked.
+    /// </summary>
     public static (DraftLessonRow? Lesson, Dictionary<string, string[]> Errors) Apply(
         CurriculumDraft draft, DraftLessonRow lesson, EditDraftLessonRequest edit)
     {
@@ -133,13 +138,57 @@ public static class DraftRules
             (edit.Pictures ?? [])
                 .Select(p => p with { Description = Clean(p.Description, MaxDescription) ?? "", Teaches = Clean(p.Teaches, MaxSummary) ?? "" })
                 .Where(p => p.Description.Length > 0).Take(MaxNotes).ToList());
+        var sentBack = draft.Meta.Version > 1
+            && lesson.ReviewStatus == CurriculumReviewStatuses.Reviewed
+            && (!Same(competency, current) || !Same(extras, lesson.Extras));
         return (lesson with
         {
             Competency = competency,
             Extras = extras,
-            ReviewStatus = edit.Reviewed ? CurriculumReviewStatuses.Reviewed : CurriculumReviewStatuses.NeedsReview,
+            ReviewStatus = edit.Reviewed && !sentBack ? CurriculumReviewStatuses.Reviewed : CurriculumReviewStatuses.NeedsReview,
         }, errors);
     }
+
+    /// <summary>Records holding lists compare by reference, so they are compared as they are stored.</summary>
+    private static bool Same<T>(T a, T b) => JsonSerializer.Serialize(a) == JsonSerializer.Serialize(b);
+
+    /// <summary>
+    /// A new draft version of a published curriculum (T-161): the same lessons, IDs, order and chapters, each already
+    /// checked, with the descriptions the curriculum has now (they can be edited after publishing, on the lesson links
+    /// page). The importer's notes on single lessons are dropped: they were dealt with before it was published.
+    /// </summary>
+    /// <param name="contents">The published curriculum's descriptions now: lesson ID → text.</param>
+    public static CurriculumDraft NextVersion(
+        CurriculumDraft published, IReadOnlyDictionary<string, LessonContentText> contents, Guid id, int version, DateTimeOffset now) =>
+        published with
+        {
+            Meta = new StoredCurriculum
+            {
+                Id = id,
+                Title = published.Meta.Title,
+                Grade = published.Meta.Grade,
+                Subject = published.Meta.Subject,
+                Medium = published.Meta.Medium,
+                Status = CurriculumStatuses.Draft,
+                Chapters = published.Meta.Chapters,
+                CreatedAt = now,
+                ImportId = published.Meta.ImportId,
+                Version = version,
+                FromVersion = published.Meta.Version,
+                RootId = published.Meta.RootId ?? published.Meta.Id,
+            },
+            Lessons = published.Lessons.Select(l => l with
+            {
+                Extras = (l.Extras ?? new LessonExtras([], [], null, [], [], [])) with
+                {
+                    Description = contents.GetValueOrDefault(l.Competency.Id)?.Description,
+                    Examples = contents.GetValueOrDefault(l.Competency.Id)?.Examples ?? [],
+                },
+                ReviewStatus = CurriculumReviewStatuses.Reviewed,
+                Flags = [],
+            }).ToList(),
+            ClassIds = [],
+        };
 
     /// <summary>
     /// Why the draft can't be published yet: lessons not reviewed, or a curriculum rule it breaks. Empty = it can.

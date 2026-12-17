@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { AdminPage, AdminQuery } from './AdminPage'
 import { ClassFormFields } from './ClassFormFields'
 import { type AdminClass, type AdminClasses, useAdminClasses, useDeleteClass } from './useAdminClasses'
+import { versionTitle } from './useCurricula'
 
 /**
  * /admin/classes (T-150; admin only, D-131): every class with its teachers; a new class, its name, medium and who can
@@ -85,7 +86,7 @@ function ClassCard({ cls, teachers }: { cls: AdminClass; teachers: AdminClasses[
             })}
           </p>
           <p className="text-body">
-            {t('admin.classes.curriculum', { title: cls.curriculumTitle ?? t('admin.classes.builtIn') })}{' '}
+            {t('admin.classes.curriculum', { title: cls.curriculumTitle ? versionTitle(t, { title: cls.curriculumTitle, version: cls.curriculumVersion }) : t('admin.classes.builtIn') })}{' '}
             <Link
               to="/admin/curriculum"
               aria-label={t('admin.classes.changeCurriculumFor', { name })}

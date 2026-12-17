@@ -109,6 +109,75 @@ public sealed class CurriculumAdminEndpointTests
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
     }
 
+    [Fact]
+    public async Task A_new_version_is_corrected_and_published_while_the_old_one_and_its_classes_stay_T161()
+    {
+        _store.Drafts[_id] = Published();
+        _store.Classes[0] = _store.Classes[0] with { CurriculumId = _id };
+        _store.Used[ClassId] = ["M3.ADD.CARRY"];
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+        var request = new NewCurriculumVersionRequest(Guid.NewGuid());
+
+        var created = await client.PostAsJsonAsync($"{Url}/{_id}/versions", request, Ct);
+        var draft = (await created.Content.ReadFromJsonAsync<AdminCurriculumView>(Ct))!;
+        var replay = await client.PostAsJsonAsync($"{Url}/{_id}/versions", request, Ct);
+        var second = await client.PostAsJsonAsync($"{Url}/{_id}/versions", new NewCurriculumVersionRequest(Guid.NewGuid()), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        Assert.Equal((CurriculumStatuses.Draft, 2, 1, 0), (draft.Summary.Status, draft.Summary.Version, draft.Summary.FromVersion, draft.Summary.NeedsReview));
+        Assert.Equal(draft.Summary.Id, (await replay.Content.ReadFromJsonAsync<AdminCurriculumView>(Ct))!.Summary.Id);
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Equal(draft.Summary.Id, (await second.Content.ReadFromJsonAsync<NewVersionConflict>(Ct))!.DraftId);
+
+        var lesson = $"{Url}/{draft.Summary.Id}/lessons/M3.ADD.CARRY";
+        var fix = DraftRulesTests.Edit() with { NameEn = "Adding with carrying", Reviewed = true };
+        var edited = (await (await client.PutAsJsonAsync(lesson, fix, Ct)).Content.ReadFromJsonAsync<AdminCurriculumView>(Ct))!;
+        Assert.Equal(["M3.ADD.CARRY: not reviewed yet."], edited.PublishProblems);
+        await client.PutAsJsonAsync(lesson, fix with { ClientRequestId = Guid.NewGuid() }, Ct);
+        var published = await client.PostAsJsonAsync($"{Url}/{draft.Summary.Id}/publish", new PublishCurriculumRequest(Guid.NewGuid()), Ct);
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+
+        var old = (await client.GetFromJsonAsync<AdminCurriculumView>($"{Url}/{_id}", Ct))!;
+        Assert.Equal((CurriculumStatuses.Published, 1, "Addition with carrying"), (old.Summary.Status, old.Summary.Classes, old.Lessons[1].Lesson.NameEn));
+
+        var moved = await client.PutAsJsonAsync(
+            $"/api/admin/classes/{ClassId}/curriculum", new SetClassCurriculumRequest(Guid.NewGuid(), draft.Summary.Id), Ct);
+        Assert.Equal(HttpStatusCode.OK, moved.StatusCode);
+
+        var third = await client.PostAsJsonAsync($"{Url}/{_id}/versions", new NewCurriculumVersionRequest(Guid.NewGuid()), Ct);
+        var summary = (await third.Content.ReadFromJsonAsync<AdminCurriculumView>(Ct))!.Summary;
+        Assert.Equal((3, 1), (summary.Version, summary.FromVersion));
+    }
+
+    [Fact]
+    public async Task Only_a_published_curriculum_gets_a_new_version_and_only_that_draft_can_be_discarded_T161()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+        var request = new NewCurriculumVersionRequest(Guid.NewGuid());
+
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync($"{Url}/{_id}/versions", request, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"{Url}/{_id}?clientRequestId={Guid.NewGuid()}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync($"{Url}/{Guid.NewGuid()}/versions", request, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"{Url}/{_id}/versions", new NewCurriculumVersionRequest(Guid.Empty), Ct)).StatusCode);
+
+        _store.Drafts[_id] = Published();
+        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"{Url}/{_id}?clientRequestId={Guid.NewGuid()}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync($"{Url}/{_id}/versions", request, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.DeleteAsync($"{Url}/{request.ClientRequestId}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"{Url}/{request.ClientRequestId}?clientRequestId={Guid.NewGuid()}", Ct)).StatusCode);
+        Assert.Equal([_id], _store.Drafts.Keys);
+    }
+
+    /// <summary>The test draft with every lesson checked, published under the same ID.</summary>
+    private CurriculumDraft Published()
+    {
+        var draft = _store.Drafts[_id];
+        draft.Meta.Status = CurriculumStatuses.Published;
+        return draft with { Lessons = draft.Lessons.Select(l => l with { ReviewStatus = CurriculumReviewStatuses.Reviewed }).ToList() };
+    }
+
     private ApiFactory Create() =>
         FakeApi.Create(services =>
         {

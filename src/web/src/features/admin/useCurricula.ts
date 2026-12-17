@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { TFunction } from 'i18next'
 import { api } from '../../api/client'
 
 /** A textbook being turned into a draft curriculum (T-146): `GET /api/admin/curriculum-imports`. */
@@ -85,7 +86,17 @@ export interface CurriculumSummary {
   needsReview: number
   flagged: number
   classes: number
+  /** 1, or higher for a new version (T-161); absent from a response cached before it existed. */
+  version?: number
+  /** The version it was copied from; null for version 1. */
+  fromVersion?: number | null
 }
+
+/** "KTBS Grade 3 maths · version 2"; version 1 is just the title. */
+export const versionTitle = (t: TFunction, curriculum: { title: string; version?: number | null }) =>
+  (curriculum.version ?? 1) > 1
+    ? t('admin.curriculum.versionTitle', { title: curriculum.title, version: curriculum.version })
+    : curriculum.title
 
 export interface CurriculumView {
   summary: CurriculumSummary
@@ -235,6 +246,32 @@ export function usePublishCurriculum(curriculumId: string) {
       queryClient.setQueryData(curriculumKey(curriculumId), view)
       void queryClient.invalidateQueries({ queryKey: curriculaKey, exact: true })
     },
+  })
+}
+
+/** Copies a published curriculum to a new draft; a 409 body has the `draftId` of a version already being edited (T-161). */
+export function useNewVersion(curriculumId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      api<CurriculumView>(`/api/admin/curricula/${curriculumId}/versions`, {
+        method: 'POST',
+        body: { clientRequestId: crypto.randomUUID() },
+      }),
+    onSuccess: (view) => {
+      queryClient.setQueryData(curriculumKey(view.summary.id), view)
+      void queryClient.invalidateQueries({ queryKey: curriculaKey, exact: true })
+    },
+  })
+}
+
+/** Deletes the draft of a new version; the published ones stay (T-161). */
+export function useDiscardVersion(curriculumId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      api<undefined>(`/api/admin/curricula/${curriculumId}?clientRequestId=${crypto.randomUUID()}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: curriculaKey, exact: true }),
   })
 }
 

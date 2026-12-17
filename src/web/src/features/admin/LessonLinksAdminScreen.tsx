@@ -8,7 +8,7 @@ import { AdminPage, AdminQuery } from './AdminPage'
 import { LessonContentEditor } from './LessonContentEditor'
 import { rememberLinksCurriculum, storedLinksCurriculum } from './linksCurriculum'
 import { type AdminLessonLink, type AdminLessonLinks, useAdminLessonLinks, useSetLessonLink } from './useAdmin'
-import { type Curricula, useCurricula } from './useCurricula'
+import { type Curricula, useCurricula, versionTitle } from './useCurricula'
 
 type Chapter = AdminLessonLinks['chapters'][number]
 
@@ -62,7 +62,7 @@ function OfCurriculum({ curricula }: { curricula: Curricula }) {
             <option value="">{t('admin.curriculum.builtInOption', { lessons: curricula.builtInLessons })}</option>
             {published.map((c) => (
               <option key={c.id} value={c.id}>
-                {t('admin.lessonLinks.curriculumOption', { title: c.title, lessons: c.lessons })}
+                {t('admin.lessonLinks.curriculumOption', { title: versionTitle(t, c), lessons: c.lessons })}
               </option>
             ))}
           </select>

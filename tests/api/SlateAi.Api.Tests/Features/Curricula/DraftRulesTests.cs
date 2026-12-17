@@ -1,6 +1,7 @@
 using SlateAi.Api.Curriculum;
 using SlateAi.Api.Data.Entities;
 using SlateAi.Api.Features.Curricula;
+using SlateAi.Api.Features.LessonContents;
 using SlateAi.Api.Features.TextbookImport;
 
 namespace SlateAi.Api.Tests.Features.Curricula;
@@ -71,6 +72,48 @@ public sealed class DraftRulesTests
         var noChapter = reviewed with { Chapters = [reviewed.Chapters[0]] };
         Assert.Contains(DraftRules.PublishProblems(noChapter), p => p.Contains("chapter 2 is not in this file's chapters"));
         Assert.Equal(["The curriculum has no lessons."], DraftRules.PublishProblems(draft with { Lessons = [] }));
+    }
+
+    [Fact]
+    public void A_new_version_keeps_every_lesson_checked_with_the_descriptions_of_today_T161()
+    {
+        var published = Draft();
+        published.Meta.Status = CurriculumStatuses.Published;
+        var now = DateTimeOffset.UnixEpoch;
+
+        var next = DraftRules.NextVersion(
+            published, new Dictionary<string, LessonContentText> { ["M3.ADD.CARRY"] = new("Edited later.", ["1 + 1"]) }, Guid.NewGuid(), 3, now);
+
+        Assert.Equal(
+            (CurriculumStatuses.Draft, 3, 1, published.Meta.Id, null),
+            (next.Meta.Status, next.Meta.Version, next.Meta.FromVersion, next.Meta.RootId, next.Meta.PublishedAt));
+        Assert.Equal(published.Lessons.Select(l => l.Competency), next.Lessons.Select(l => l.Competency));
+        Assert.All(next.Lessons, l => Assert.Equal(CurriculumReviewStatuses.Reviewed, l.ReviewStatus));
+        Assert.All(next.Lessons, l => Assert.Empty(l.Flags));
+        Assert.Equal([null, "Edited later."], next.Lessons.Select(l => l.Extras!.Description));
+        Assert.Equal([7], next.Lessons[1].Extras!.Pages);
+        Assert.Empty(DraftRules.PublishProblems(next));
+
+        next.Meta.Status = CurriculumStatuses.Published;
+        Assert.Equal(published.Meta.Id, DraftRules.NextVersion(next, new Dictionary<string, LessonContentText>(), Guid.NewGuid(), 4, now).Meta.RootId);
+    }
+
+    [Fact]
+    public void Changing_a_checked_lesson_of_a_new_version_sends_it_back_until_it_is_saved_as_it_is_T161()
+    {
+        var published = Draft();
+        var next = DraftRules.NextVersion(published, new Dictionary<string, LessonContentText>(), Guid.NewGuid(), 2, DateTimeOffset.UnixEpoch);
+        var edit = Edit() with { Reviewed = true };
+
+        var (changed, _) = DraftRules.Apply(next, next.Lessons[1], edit);
+        var (again, _) = DraftRules.Apply(next, changed!, edit);
+        var (kept, _) = DraftRules.Apply(next, again!, edit);
+        var (firstVersion, _) = DraftRules.Apply(published, published.Lessons[1] with { ReviewStatus = CurriculumReviewStatuses.Reviewed }, edit);
+
+        Assert.Equal(CurriculumReviewStatuses.NeedsReview, changed!.ReviewStatus);
+        Assert.Equal(CurriculumReviewStatuses.Reviewed, again!.ReviewStatus);
+        Assert.Equal(CurriculumReviewStatuses.Reviewed, kept!.ReviewStatus);
+        Assert.Equal(CurriculumReviewStatuses.Reviewed, firstVersion!.ReviewStatus);
     }
 
     [Fact]
