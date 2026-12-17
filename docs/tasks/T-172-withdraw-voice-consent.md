@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built, not merged |
+| Status | Done (#408) |
 | Issue | #350 |
 | Owner | R |
 | Screens | T10-settings, T0-setup |
