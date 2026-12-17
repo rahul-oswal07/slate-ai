@@ -928,7 +928,8 @@
       "curriculum": "Curriculum",
       "classes": "Classes",
       "deliveries": "Delivery log",
-      "approvals": "Approvals"
+      "approvals": "Approvals",
+      "aiCalls": "AI calls"
     },
     "greetings": {
       "title": "Teacher greetings",
@@ -1014,7 +1015,8 @@
       "curriculum": "Turn a class's textbook into a curriculum with Claude, check it, and choose the classes that follow it.",
       "classes": "Create a class, rename it and choose the teachers who can open it.",
       "deliveries": "Every message to families on a day: sent, skipped or failed, and why.",
-      "approvals": "What each teacher has approved, and what waits for her. Read only."
+      "approvals": "What each teacher has approved, and what waits for her. Read only.",
+      "aiCalls": "Every call to Claude and Sarvam: what it cost, how long it took and what failed."
     },
     "children": {
       "title": "Children and phone numbers",
@@ -1396,6 +1398,42 @@
         "catchUps_one": "{{count}} catch-up",
         "catchUps_other": "{{count}} catch-ups"
       }
+    },
+    "aiCalls": {
+      "title": "AI calls",
+      "intro": "Every call to Claude and Sarvam. The cost is an estimate from Claude's price list, in US dollars. Prompts, transcripts and names are never logged.",
+      "from": "From",
+      "to": "To",
+      "classHint": "Only calls about this class's children. Lesson recordings and curriculum calls belong to no class.",
+      "purpose": "What for",
+      "resultLabel": "Result",
+      "all": "All",
+      "none": "No AI calls match.",
+      "result": {
+        "ok": "Worked",
+        "fallback": "Output not used",
+        "checkFailed": "Check turned the script down",
+        "failed": "Call failed"
+      },
+      "calls_one": "{{count}} call",
+      "calls_other": "{{count}} calls",
+      "failedCount": "{{n}} failed",
+      "fallbackCount": "{{n}} not used",
+      "noPrice": "no price",
+      "unpriced_one": "The cost leaves out {{count}} call to a model without a price.",
+      "unpriced_other": "The cost leaves out {{count}} calls to models without a price.",
+      "perDay": "Per day",
+      "perPurpose": "By what for",
+      "day": "Day",
+      "list": "Calls",
+      "newest": "The newest {{n}}. The totals count them all.",
+      "column": {
+        "calls": "Calls",
+        "failed": "Failed",
+        "fallbacks": "Not used",
+        "cost": "Cost"
+      },
+      "tokens": "{{input}} tokens in, {{output}} out"
     }
   },
   "settings": {

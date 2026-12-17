@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Done (#399) |
 | Issue | #335 |
 | Owner | R |
 | Screens | admin, ai-pipeline |
@@ -32,3 +32,4 @@ Tokens and cost: record them in `AiCalls` if not there yet (migration); prices c
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 16 Dec 2026: built. `GET /api/admin/ai-calls` and the page; a pure builder for cost and totals. Tokens were already logged except prompt-cache writes, which cost 1.25 times plain input, so those are now kept (migration `AiCallCacheWriteTokens`; older rows count 0, so their cost is a little low). A truncated call's tokens are kept too. Prices are in `Ai:Prices`, from Anthropic's price list on 16 Dec 2026, Haiku 5.5's higher price past 100,000 prompt tokens included. Sarvam bills by length, not tokens, so it has no price. The class filter goes by the children a call was about, as `AiCalls` has no class. Left: checking it in a browser, 360 px screenshots, axe, Monika's review of the strings.

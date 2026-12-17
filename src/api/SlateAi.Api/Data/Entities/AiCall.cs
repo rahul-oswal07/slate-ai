@@ -18,6 +18,9 @@ public sealed class AiCall
     public int InputTokens { get; set; }
     public int OutputTokens { get; set; }
     public int CacheReadTokens { get; set; }
+
+    /// <summary>Input written to the prompt cache, billed above plain input (T-157); 0 for calls before it was kept.</summary>
+    public int CacheWriteTokens { get; set; }
     public int LatencyMs { get; set; }
 
     /// <summary>Set by the caller after validating the output, e.g. "valid" or "fallback:low-confidence".</summary>

@@ -4,7 +4,7 @@ Pages to play teachers' greetings and a day's lesson audio, set each lesson's vi
 
 | | |
 |---|---|
-| Route | `/admin`, `/admin/greetings`, `/admin/lesson-audio`, `/admin/lesson-links`, `/admin/curriculum`, `/admin/curriculum/:id` (T-147), `/admin/children`, `/admin/teachers`, `/admin/approvals` (T-155), `/admin/deliveries` (T-154), `/admin/demo`; `/admin` also links to the demo's `/demo/ai` (T-142) |
+| Route | `/admin`, `/admin/greetings`, `/admin/lesson-audio`, `/admin/lesson-links`, `/admin/curriculum`, `/admin/curriculum/:id` (T-147), `/admin/children`, `/admin/teachers`, `/admin/approvals` (T-155), `/admin/deliveries` (T-154), `/admin/ai-calls` (T-157), `/admin/demo`; `/admin` also links to the demo's `/demo/ai` (T-142) |
 | Web | `features/admin/` |
 | API | `Features/Admin/`, `Features/TextbookImport/` (textbook imports, T-146), `Features/Curricula/` (review and publish, T-147) |
 | Design card (Monika) | none yet |

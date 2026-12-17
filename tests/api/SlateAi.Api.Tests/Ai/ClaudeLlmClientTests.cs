@@ -27,7 +27,7 @@ public sealed class ClaudeLlmClientTests
 
         Assert.Equal("""{"ids":["M3.ADD.CARRY"]}""", response.Json);
         Assert.Equal("claude-sonnet-5-5", response.Model);
-        Assert.Equal(new LlmUsage(120, 30, 100), response.Usage);
+        Assert.Equal(new LlmUsage(120, 30, 100, 40), response.Usage);
 
         var (request, body) = Assert.Single(handler.Requests);
         Assert.EndsWith("/v1/messages", request.RequestUri!.AbsolutePath);
@@ -104,6 +104,17 @@ public sealed class ClaudeLlmClientTests
     }
 
     [Fact]
+    public async Task A_truncated_call_still_says_what_it_used()
+    {
+        var handler = new StubHttpHandler(() => StubHttpHandler.Json(Message("""{"ids":[""", "max_tokens")));
+
+        var error = await Assert.ThrowsAsync<LlmException>(() => Client(handler).CompleteJsonAsync(
+            new LlmRequest(Prompt, "x", Schema), TestContext.Current.CancellationToken));
+
+        Assert.Equal(new LlmUsage(120, 30, 100, 40), error.Usage);
+    }
+
+    [Fact]
     public async Task A_server_error_means_unavailable()
     {
         var handler = new StubHttpHandler(() => StubHttpHandler.Json(
@@ -153,6 +164,6 @@ public sealed class ClaudeLlmClientTests
         content = new[] { new { type = "text", text } },
         stop_reason = stopReason,
         stop_sequence = (string?)null,
-        usage = new { input_tokens = 120, output_tokens = 30, cache_read_input_tokens = 100, cache_creation_input_tokens = 0 },
+        usage = new { input_tokens = 120, output_tokens = 30, cache_read_input_tokens = 100, cache_creation_input_tokens = 40 },
     });
 }

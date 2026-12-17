@@ -39,21 +39,18 @@ public sealed class ClaudeLlmClient(AnthropicClient client, IOptions<AiOptions> 
             throw new LlmException(LlmFailure.Refused, "Claude declined the request.");
         }
 
+        var usage = new LlmUsage(
+            (int)response.Usage.InputTokens,
+            (int)response.Usage.OutputTokens,
+            (int)(response.Usage.CacheReadInputTokens ?? 0),
+            (int)(response.Usage.CacheCreationInputTokens ?? 0));
         if (stopReason == "max_tokens")
         {
-            throw new LlmException(LlmFailure.Truncated, $"Output reached {request.MaxTokens} tokens.");
+            throw new LlmException(LlmFailure.Truncated, $"Output reached {request.MaxTokens} tokens.", usage: usage);
         }
 
         var json = string.Concat(response.Content.Select(b => b.Value).OfType<TextBlock>().Select(t => t.Text));
-        var usage = response.Usage;
-        return new LlmResponse(
-            json,
-            model,
-            new LlmUsage(
-                (int)usage.InputTokens,
-                (int)usage.OutputTokens,
-                (int)(usage.CacheReadInputTokens ?? 0)),
-            Guid.Empty);
+        return new LlmResponse(json, model, usage, Guid.Empty);
     }
 
     internal static MessageCreateParams BuildParams(LlmRequest request, string model)
