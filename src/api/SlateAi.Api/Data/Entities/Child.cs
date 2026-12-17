@@ -40,7 +40,11 @@ public sealed class Child
     /// </summary>
     public string Consent { get; set; } = "no";
 
+    /// <summary>When <see cref="Consent"/> was set on the admin page (T-153); null while it is the seed's.</summary>
     public DateTimeOffset? ConsentChangedAt { get; set; }
+
+    /// <summary>The admin (a teacher, D-131) who set <see cref="Consent"/>.</summary>
+    public Guid? ConsentChangedBy { get; set; }
 
     /// <summary>
     /// The family tapped "Stop these messages" (D-19). Separate from <see cref="Consent"/>; restarting clears it.

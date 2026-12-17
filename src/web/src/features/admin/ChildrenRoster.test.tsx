@@ -60,7 +60,7 @@ describe('Children roster (T-152)', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Add a child to 4B · Monika · Grade 4' }))
     expect(screen.getByLabelText('Roll number')).toHaveFocus()
-    expect(screen.getByText('Nothing is sent to the family until their consent is recorded.')).toBeInTheDocument()
+    expect(screen.getByText('Nothing is sent to the family until you mark their consent as Yes.')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Roll number'), '7')
     await user.type(screen.getByLabelText('First name'), 'Asha')
     await user.selectOptions(screen.getByLabelText('Home language'), 'te')
@@ -157,5 +157,40 @@ describe('Children roster (T-152)', () => {
 
     expect(await within(panel).findByRole('alert')).toHaveTextContent('No children found in this file')
     expect(within(panel).queryByRole('button', { name: /^Add/ })).not.toBeInTheDocument()
+  })
+
+  it('marks the family consent as soon as it is tapped, with when and who (T-153)', async () => {
+    const user = userEvent.setup()
+    const { calls } = stubApi((_, body) =>
+      Response.json({
+        ...child('c4', 4, 'Ravi'),
+        consent: body?.consent,
+        consentChangedAt: '2026-12-16T10:00:00Z',
+        consentChangedBy: 'Shobha',
+      }),
+    )
+
+    const group = await screen.findByRole('group', { name: "Ravi's family's consent form" })
+    expect(within(group).getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(group).getByRole('button', { name: 'Yes' }))
+    expect(calls).toHaveLength(0)
+    await user.click(within(group).getByRole('button', { name: 'No phone' }))
+
+    expect(await screen.findByText('Marked Dec 16, 2026 by Shobha')).toBeInTheDocument()
+    expect(within(group).getByRole('button', { name: 'No phone' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('No consent: nothing is sent')).toBeInTheDocument()
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toMatchObject({ method: 'PUT', url: '/api/admin/children/c4/consent', body: { consent: 'nophone' } })
+  })
+
+  it('says when the consent could not be saved and keeps the old one', async () => {
+    const user = userEvent.setup()
+    stubApi(() => new Response(null, { status: 500 }))
+
+    const group = await screen.findByRole('group', { name: "Ravi's family's consent form" })
+    await user.click(within(group).getByRole('button', { name: 'No' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save. Nothing was changed. Try again.')
+    expect(within(group).getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true')
   })
 })

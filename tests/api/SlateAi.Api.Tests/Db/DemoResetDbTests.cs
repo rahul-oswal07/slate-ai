@@ -147,13 +147,15 @@ public sealed class DemoResetDbTests(PostgresFixture postgres)
         Assert.True(response.IsSuccessStatusCode);
         Assert.True(body!.PreMade);
 
-        // The seed's 36 children, with the deleted one back and the stop and consent change undone.
+        // The seed's 36 children, with the deleted one back and the stop undone. A consent marked on the admin page stays
+        // (T-153, D-133), or a family marked No would get messages again at its saved number.
         Assert.Equal(36, await api.QueryAsync(db => db.Children.CountAsync(c => c.ClassId == api.ClassId, DemoClassApi.Ct)));
         // Monika's 3B (T-115) is not the demo class: Reset leaves its children alone.
         Assert.Equal(6, await api.QueryAsync(db => db.Children.CountAsync(c => c.ClassId != api.ClassId, DemoClassApi.Ct)));
         var restored = await api.QueryAsync(db => db.Children.SingleAsync(c => c.Id == bhavana, DemoClassApi.Ct));
         Assert.Null(restored.ParentStoppedAt);
-        Assert.Equal("yes", restored.Consent);
+        Assert.Equal("no", restored.Consent);
+        Assert.NotNull(restored.ConsentChangedAt);
         Assert.True(await api.QueryAsync(db => db.Children.AnyAsync(c => c.Id == ananya, DemoClassApi.Ct)));
         var kept = await api.QueryAsync(db => db.Children.SingleAsync(c => c.Id == manjunath, DemoClassApi.Ct));
         Assert.Equal(("+447700900123", (DateTimeOffset?)savedAt), (kept.ParentPhone, kept.ParentPhoneSetAt));

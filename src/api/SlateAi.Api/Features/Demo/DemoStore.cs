@@ -170,6 +170,13 @@ public sealed class DemoStore(AppDbContext db) : IDemoStore
                 .Select(c => new { c.Id, c.HomeLanguage, SetAt = c.HomeLanguageSetAt!.Value })
                 .ToListAsync(cancellationToken))
             .ToDictionary(c => c.Id, c => new SavedLanguage(c.HomeLanguage, c.SetAt));
+
+        // And the consent set there (T-153, D-133): a family marked No must not get messages again after a Reset.
+        var consents = (await db.Children.AsNoTracking()
+                .Where(c => (c.ClassId == classId || seedIds.Contains(c.Id)) && c.ConsentChangedAt != null)
+                .Select(c => new { c.Id, c.Consent, ChangedAt = c.ConsentChangedAt!.Value, c.ConsentChangedBy })
+                .ToListAsync(cancellationToken))
+            .ToDictionary(c => c.Id, c => new SavedConsent(c.Consent, c.ChangedAt, c.ConsentChangedBy));
         await db.PacingDecisions.Where(d => d.ClassId == classId).ExecuteDeleteAsync(cancellationToken);
         await db.Children.Where(c => c.ClassId == classId || seedIds.Contains(c.Id)).ExecuteDeleteAsync(cancellationToken);
         await db.CatchUpPackages.Where(p => p.ClassId == classId).ExecuteDeleteAsync(cancellationToken);
@@ -181,6 +188,7 @@ public sealed class DemoStore(AppDbContext db) : IDemoStore
         var children = reset.Seed.Children.Select(c => c.ToEntity(classId)).ToList();
         SavedPhones.Apply(children, saved);
         SavedLanguages.Apply(children, languages);
+        SavedConsents.Apply(children, consents);
         db.Children.AddRange(children);
         foreach (var day in reset.Days)
         {

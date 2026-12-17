@@ -1050,7 +1050,7 @@
       "optionalNumber": "Number {{slot}} (optional)",
       "inClass": "Class",
       "moveHint": "Moves at once. Past attendance and messages stay with the old class.",
-      "consentHint": "Nothing is sent to the family until their consent is recorded.",
+      "consentHint": "Nothing is sent to the family until you mark their consent as Yes.",
       "editChild": "Edit child",
       "editChildFor": "Edit {{name}}",
       "remove": "Remove",
@@ -1078,7 +1078,14 @@
         "add_other": "Add {{count}} children",
         "addGood": "Add {{good}}, leave out {{bad}}",
         "unreadable": "No children found in this file, or more than 200 rows. Choose a CSV file."
-      }
+      },
+      "consentLabel": "{{name}}'s family's consent form",
+      "consent": {
+        "yes": "Yes",
+        "no": "No",
+        "nophone": "No phone"
+      },
+      "consentChanged": "Marked {{date}} by {{name}}"
     },
     "teachers": {
       "title": "Teachers and voice consent",

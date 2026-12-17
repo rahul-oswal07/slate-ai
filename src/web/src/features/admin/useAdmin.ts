@@ -162,6 +162,9 @@ export interface AdminChild {
   phone2?: string | null
   /** The home language was changed on this page (T-122, D-113): it stays after a demo Reset. */
   languageChanged: boolean
+  /** When and by whom the consent was set on this page (T-153); null while it is the seed's. */
+  consentChangedAt?: string | null
+  consentChangedBy?: string | null
 }
 
 /**
@@ -212,6 +215,19 @@ export function useSetParentPhone() {
       api<AdminChild>(`/api/admin/children/${encodeURIComponent(id)}/phone`, {
         method: 'PUT',
         body: { clientRequestId: crypto.randomUUID(), phone, slot },
+      }),
+    onSuccess: replaceChild,
+  })
+}
+
+/** Records what the family's paper consent form says (T-153, D-133). */
+export function useSetConsent() {
+  const replaceChild = useReplaceChild()
+  return useMutation({
+    mutationFn: ({ id, consent }: { id: string; consent: AdminChild['consent'] }) =>
+      api<AdminChild>(`/api/admin/children/${encodeURIComponent(id)}/consent`, {
+        method: 'PUT',
+        body: { clientRequestId: crypto.randomUUID(), consent },
       }),
     onSuccess: replaceChild,
   })

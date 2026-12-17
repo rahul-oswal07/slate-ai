@@ -124,6 +124,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(c => c.ParentPhone2).HasMaxLength(20);
             e.Property(c => c.Consent).HasMaxLength(10).HasDefaultValue("no");
             e.HasOne<Class>().WithMany().HasForeignKey(c => c.ClassId);
+            e.HasOne<Teacher>().WithMany().HasForeignKey(c => c.ConsentChangedBy).OnDelete(DeleteBehavior.SetNull);
             e.HasIndex(c => new { c.ClassId, c.RollNo }).IsUnique();
         });
 
