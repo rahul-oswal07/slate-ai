@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built, not merged |
+| Status | Done (#397) |
 | Issue | #333 |
 | Owner | R |
 | Screens | admin, P0-evening-message, P5-todays-message, P6-weekly-star, T3-approve |
