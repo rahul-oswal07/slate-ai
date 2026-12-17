@@ -35,7 +35,8 @@ public sealed class FakeWhatsAppChatStore : IWhatsAppChatStore
         Task.FromResult(Lessons.GetValueOrDefault(token));
 
     public Task<IReadOnlyList<ChatChild>> FindByPhoneAsync(string phone, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<ChatChild>>(ByPhone.GetValueOrDefault(phone) ?? []);
+        Task.FromResult<IReadOnlyList<ChatChild>>(
+            (ByPhone.GetValueOrDefault(phone) ?? []).Select(c => c with { Stopped = StoppedAt.ContainsKey(c.Id) }).ToList());
 
     public Task<(byte[] Bytes, string ContentType)?> GetClipAsync(Guid clipId, CancellationToken cancellationToken) =>
         Task.FromResult(Clips.TryGetValue(clipId, out var clip) ? clip : ((byte[], string)?)null);

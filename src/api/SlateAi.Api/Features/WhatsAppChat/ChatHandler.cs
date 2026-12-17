@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
+using SlateAi.Api.Features.Attendance;
 using SlateAi.Api.Features.Delivery;
 using SlateAi.Api.Features.Parent;
 using SlateAi.Api.Speech;
@@ -20,6 +21,8 @@ public static class ChatOutcome
 
     /// <summary>START from a family that isn't sent anything: no consent, or it stopped again after that START.</summary>
     public const string StartRefused = "start-refused";
+    /// <summary>They wrote something nobody reads, and were told so (T-207).</summary>
+    public const string NotReadSaid = "not-read-said";
     public const string UnknownToken = "unknown-token";
     public const string UnknownSender = "unknown-sender";
     public const string NotApproved = "not-approved";
@@ -49,7 +52,7 @@ public sealed class WhatsAppMediaCache
 /// Handles one family message from the webhook (T-106). Each event is handled once (by its wamid). "Send it here" sends
 /// today's message into the chat, only when it is approved at its current version (guardrail 3), consent is yes, the
 /// family hasn't stopped and the link hasn't expired; a picture tap or reason is saved as on the family page; STOP stops
-/// the family's messages and START undoes it. Only a tap from one of the family's saved numbers counts. Nothing is sent once the 24-hour
+/// the family's messages and START undoes it; anything else they write gets one fixed reply a day (T-207). Only a tap from one of the family's saved numbers counts. Nothing is sent once the 24-hour
 /// window has closed. Logs IDs and codes only: never a name, number or text.
 /// </summary>
 public sealed class ChatHandler(
@@ -83,6 +86,7 @@ public sealed class ChatHandler(
         {
             outcome = wording.IsStop(inbound.Text) ? await StopAsync(inbound, eventId, cancellationToken)
                 : wording.IsStart(inbound.Text) ? await StartAsync(inbound, eventId, cancellationToken)
+                : inbound.Written ? await NotReadAsync(inbound, eventId, cancellationToken)
                 : ChatOutcome.Ignored;
         }
 
@@ -243,6 +247,31 @@ public sealed class ChatHandler(
 
         await ReplyAsync(inbound, started, w => w.Started, eventId, cancellationToken);
         return ChatOutcome.StartSaved;
+    }
+
+    /// <summary>
+    /// Anything else a family writes or records (T-207): one fixed reply a day that nobody reads this number. What they
+    /// sent is not read, kept or logged, and no AI sees it. Nothing to a family that stopped or hasn't consented.
+    /// </summary>
+    private async Task<string> NotReadAsync(InboundMessage inbound, string eventId, CancellationToken cancellationToken)
+    {
+        var children = (await store.FindByPhoneAsync("+" + inbound.From, cancellationToken))
+            .Where(c => c.Consent == "yes" && !c.Stopped).ToList();
+        if (children.Count == 0)
+        {
+            return ChatOutcome.UnknownSender;
+        }
+
+        // Once per family and school day: the key is a child, never the number, whose hash could be guessed.
+        var now = clock.GetUtcNow();
+        var family = EventGuid($"not-read:{SchoolClock.DateOf(now):yyyy-MM-dd}", children.Min(c => c.Id).ToString());
+        if (!ChatLessonPlan.WindowOpen(inbound.Timestamp, now) || !await store.TryRecordEventAsync(family, now, cancellationToken))
+        {
+            return ChatOutcome.Ignored;
+        }
+
+        await ReplyAsync(inbound, children, w => w.NotRead, eventId, cancellationToken);
+        return ChatOutcome.NotReadSaid;
     }
 
     /// <summary>One text with the line in each of the children's languages.</summary>

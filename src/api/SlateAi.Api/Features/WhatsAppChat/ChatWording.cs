@@ -4,7 +4,7 @@ namespace SlateAi.Api.Features.WhatsAppChat;
 
 /// <summary>
 /// The fixed lines of one language in the chat (T-106): section titles, the picture question's prompt and replies, the
-/// reason list, and the replies to STOP and START. Code fills <c>{child}</c>, <c>{page}</c> and <c>{choice}</c>; nothing says right or
+/// reason list, and the replies to STOP, START and to anything else a family writes (T-207). Code fills <c>{child}</c>, <c>{page}</c> and <c>{choice}</c>; nothing says right or
 /// wrong (D-108).
 /// </summary>
 public sealed record ChatWords(
@@ -25,7 +25,8 @@ public sealed record ChatWords(
     string StartHint,
     IReadOnlyList<string> StopWords,
     string Started,
-    IReadOnlyList<string> StartWords);
+    IReadOnlyList<string> StartWords,
+    string NotRead);
 
 /// <summary>The chat's fixed lines per language (<c>data/seed/whatsapp-chat.json</c>).</summary>
 public sealed record ChatWording(string Version, IReadOnlyDictionary<string, ChatWords> Languages)

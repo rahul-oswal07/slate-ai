@@ -13,7 +13,9 @@ namespace SlateAi.Api.Features.WhatsAppChat;
 /// <param name="Id">WhatsApp's message ID (wamid): the key that makes a repeated event count once.</param>
 /// <param name="ReplyId">The payload of a quick reply, or the ID of a reply button or list row we sent; null for text.</param>
 /// <param name="Text">A typed message's text (a STOP reply), or null.</param>
-public sealed record InboundMessage(string Id, string From, DateTimeOffset Timestamp, string? ReplyId, string? Text);
+/// <param name="Written">They wrote or recorded something themselves: text, a voice note, a photo. Not a tap or a reaction.</param>
+public sealed record InboundMessage(
+    string Id, string From, DateTimeOffset Timestamp, string? ReplyId, string? Text, bool Written = false);
 
 /// <summary>Meta's webhook POST: the signature check, and the messages and delivery statuses in it. Pure.</summary>
 public static class WebhookPayload
@@ -68,7 +70,8 @@ public static class WebhookPayload
                 continue;
             }
 
-            var (replyId, text) = String(message, "type") switch
+            var type = String(message, "type");
+            var (replyId, text) = type switch
             {
                 "button" => (Object(message, "button") is { } button ? String(button, "payload") : null, null),
                 "interactive" => (Object(message, "interactive") is { } interactive
@@ -77,7 +80,9 @@ public static class WebhookPayload
                 "text" => ((string?)null, Object(message, "text") is { } body ? String(body, "body") : null),
                 _ => (null, null),
             };
-            messages.Add(new InboundMessage(id, from, at, replyId, text));
+            messages.Add(new InboundMessage(
+                id, from, at, replyId, text,
+                Written: type is "text" or "audio" or "image" or "video" or "document" or "sticker" or "location" or "contacts"));
         }
 
         return messages;

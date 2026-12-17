@@ -10,7 +10,8 @@ namespace SlateAi.Api.Features.WhatsAppChat;
 
 /// <summary>A child whose family's saved number sent a message (for STOP and START).</summary>
 /// <param name="Consent">The school's record (yes, no, noPhone): START never changes it.</param>
-public sealed record ChatChild(Guid Id, string Language, string Consent);
+/// <param name="Stopped">The family has stopped the messages (FR-19).</param>
+public sealed record ChatChild(Guid Id, string Language, string Consent, bool Stopped = false);
 
 /// <summary>
 /// Database side of the chat (T-106), behind an interface so the webhook can be tested with a fake. Reads and writes go
@@ -108,7 +109,7 @@ public sealed class WhatsAppChatStore(
     public async Task<IReadOnlyList<ChatChild>> FindByPhoneAsync(string phone, CancellationToken cancellationToken) =>
         await db.Children.AsNoTracking()
             .Where(c => (c.ParentPhoneSetAt != null && c.ParentPhone == phone) || (c.ParentPhone2SetAt != null && c.ParentPhone2 == phone))
-            .Select(c => new ChatChild(c.Id, c.HomeLanguage, c.Consent))
+            .Select(c => new ChatChild(c.Id, c.HomeLanguage, c.Consent, c.ParentStoppedAt != null))
             .ToListAsync(cancellationToken);
 
     public async Task<(byte[] Bytes, string ContentType)?> GetClipAsync(Guid clipId, CancellationToken cancellationToken) =>

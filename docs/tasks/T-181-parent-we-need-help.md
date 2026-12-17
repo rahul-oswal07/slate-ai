@@ -34,3 +34,4 @@ No free text and no voice, so nothing needs reading for safety and nothing goes 
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 17 Dec 2026: when this is built, also add it to the chat's fixed reply (`notRead` in `data/seed/whatsapp-chat.json`, T-207).
