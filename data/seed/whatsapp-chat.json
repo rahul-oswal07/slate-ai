@@ -1,7 +1,7 @@
 {
   "_note": "Fixed lines of today's message inside the WhatsApp chat (T-106, step 2). Code fills {child}, {page} and {choice}; everything else in the chat is from the approved today's message. Lines marked in _new are new copy; the rest are copied from the family pages (src/web/src/i18n/locales, parent.*). kn, te, ta and hi of the new lines are drafts for Monika and native review (T-26). List rows and the list button are 24 and 20 characters at most (Meta), so the Tamil travelOrWork row is shortened to 'travel or work'. Nothing here says right or wrong (D-108).",
-  "version": "1",
-  "_new": ["pictureCompare", "pictureSum", "pictureAgain", "pictureDone", "stopWords"],
+  "version": "2",
+  "_new": ["pictureCompare", "pictureSum", "pictureAgain", "pictureDone", "stopWords", "startHint", "started", "startWords"],
   "languages": {
     "en": {
       "activity": "Try this at home",
@@ -24,7 +24,10 @@
       },
       "reasonThanks": "Thank you for telling us.",
       "stopped": "Messages stopped",
-      "stopWords": ["stop"]
+      "startHint": "To get them again, send START.",
+      "stopWords": ["stop"],
+      "started": "Messages started again.",
+      "startWords": ["start"]
     },
     "kn": {
       "activity": "ಮನೆಯಲ್ಲಿ ಇದನ್ನು ಮಾಡಿ",
@@ -47,7 +50,10 @@
       },
       "reasonThanks": "ತಿಳಿಸಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದ.",
       "stopped": "ಸಂದೇಶಗಳನ್ನು ನಿಲ್ಲಿಸಲಾಗಿದೆ",
-      "stopWords": ["ನಿಲ್ಲಿಸಿ"]
+      "startHint": "ಮತ್ತೆ ಬೇಕಾದರೆ START ಅಥವಾ ಆರಂಭಿಸಿ ಎಂದು ಕಳುಹಿಸಿ.",
+      "stopWords": ["ನಿಲ್ಲಿಸಿ"],
+      "started": "ಸಂದೇಶಗಳು ಮತ್ತೆ ಆರಂಭವಾಗಿವೆ.",
+      "startWords": ["ಆರಂಭಿಸಿ", "ಮತ್ತೆ ಆರಂಭಿಸಿ", "ಪ್ರಾರಂಭಿಸಿ"]
     },
     "te": {
       "activity": "ఇంట్లో ఇది చేయండి",
@@ -70,7 +76,10 @@
       },
       "reasonThanks": "చెప్పినందుకు ధన్యవాదాలు.",
       "stopped": "సందేశాలు ఆపేశాం",
-      "stopWords": ["ఆపండి", "ఆపు"]
+      "startHint": "మళ్ళీ కావాలంటే START లేదా మొదలుపెట్టండి అని పంపండి.",
+      "stopWords": ["ఆపండి", "ఆపు"],
+      "started": "సందేశాలు మళ్ళీ మొదలయ్యాయి.",
+      "startWords": ["మొదలుపెట్టండి", "మళ్ళీ మొదలుపెట్టండి", "ప్రారంభించండి"]
     },
     "ta": {
       "activity": "வீட்டில் இதைச் செய்யுங்கள்",
@@ -93,7 +102,10 @@
       },
       "reasonThanks": "சொன்னதற்கு நன்றி.",
       "stopped": "செய்திகள் நிறுத்தப்பட்டன",
-      "stopWords": ["நிறுத்து", "நிறுத்தவும்"]
+      "startHint": "மீண்டும் வேண்டுமென்றால் START அல்லது தொடங்கு என்று அனுப்பவும்.",
+      "stopWords": ["நிறுத்து", "நிறுத்தவும்"],
+      "started": "செய்திகள் மீண்டும் தொடங்கின.",
+      "startWords": ["தொடங்கு", "தொடங்கவும்", "மீண்டும் தொடங்கு"]
     },
     "hi": {
       "activity": "घर पर यह करें",
@@ -116,7 +128,10 @@
       },
       "reasonThanks": "बताने के लिए धन्यवाद।",
       "stopped": "संदेश बंद हो गए",
-      "stopWords": ["रोकें", "बंद करें", "बंद"]
+      "startHint": "फिर से पाने के लिए START या शुरू करें लिखकर भेजें।",
+      "stopWords": ["रोकें", "बंद करें", "बंद"],
+      "started": "संदेश फिर शुरू हुए।",
+      "startWords": ["शुरू करें", "फिर शुरू करें", "शुरू", "शुरु करें", "शुरु"]
     }
   }
 }

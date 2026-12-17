@@ -8,8 +8,9 @@ using SlateAi.Api.Features.TodaysMessage;
 
 namespace SlateAi.Api.Features.WhatsAppChat;
 
-/// <summary>A child whose family's saved number sent a message (for STOP).</summary>
-public sealed record ChatChild(Guid Id, string Language);
+/// <summary>A child whose family's saved number sent a message (for STOP and START).</summary>
+/// <param name="Consent">The school's record (yes, no, noPhone): START never changes it.</param>
+public sealed record ChatChild(Guid Id, string Language, string Consent);
 
 /// <summary>
 /// Database side of the chat (T-106), behind an interface so the webhook can be tested with a fake. Reads and writes go
@@ -38,7 +39,13 @@ public interface IWhatsAppChatStore
     Task SaveReasonAsync(ChatLesson lesson, string category, Guid requestId, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>Sets <see cref="Child.ParentStoppedAt"/> (FR-19, D-19).</summary>
-    Task SetStoppedAsync(Guid childId, DateTimeOffset now, CancellationToken cancellationToken);
+    Task SetStoppedAsync(Guid childId, DateTimeOffset sentAt, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Clears the family's stop if they made it by <paramref name="sentAt"/>, when they sent START (T-206). True when the
+    /// child isn't stopped afterwards; false when they stopped again later.
+    /// </summary>
+    Task<bool> RestartAsync(Guid childId, DateTimeOffset sentAt, CancellationToken cancellationToken);
 }
 
 public sealed class WhatsAppChatStore(
@@ -101,7 +108,7 @@ public sealed class WhatsAppChatStore(
     public async Task<IReadOnlyList<ChatChild>> FindByPhoneAsync(string phone, CancellationToken cancellationToken) =>
         await db.Children.AsNoTracking()
             .Where(c => (c.ParentPhoneSetAt != null && c.ParentPhone == phone) || (c.ParentPhone2SetAt != null && c.ParentPhone2 == phone))
-            .Select(c => new ChatChild(c.Id, c.HomeLanguage))
+            .Select(c => new ChatChild(c.Id, c.HomeLanguage, c.Consent))
             .ToListAsync(cancellationToken);
 
     public async Task<(byte[] Bytes, string ContentType)?> GetClipAsync(Guid clipId, CancellationToken cancellationToken) =>
@@ -129,6 +136,14 @@ public sealed class WhatsAppChatStore(
             requestId,
             cancellationToken);
 
-    public Task SetStoppedAsync(Guid childId, DateTimeOffset now, CancellationToken cancellationToken) =>
-        parents.SetStoppedAsync(childId, stopped: true, now, cancellationToken);
+    public Task SetStoppedAsync(Guid childId, DateTimeOffset sentAt, CancellationToken cancellationToken) =>
+        parents.SetStoppedAsync(childId, stopped: true, sentAt, cancellationToken);
+
+    public async Task<bool> RestartAsync(Guid childId, DateTimeOffset sentAt, CancellationToken cancellationToken)
+    {
+        var at = sentAt.ToUniversalTime();
+        await db.Children.Where(c => c.Id == childId && c.ParentStoppedAt <= at)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.ParentStoppedAt, (DateTimeOffset?)null), cancellationToken);
+        return await db.Children.AnyAsync(c => c.Id == childId && c.ParentStoppedAt == null, cancellationToken);
+    }
 }

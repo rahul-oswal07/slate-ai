@@ -4,7 +4,7 @@ namespace SlateAi.Api.Features.WhatsAppChat;
 
 /// <summary>
 /// The fixed lines of one language in the chat (T-106): section titles, the picture question's prompt and replies, the
-/// reason list and the stop reply. Code fills <c>{child}</c>, <c>{page}</c> and <c>{choice}</c>; nothing says right or
+/// reason list, and the replies to STOP and START. Code fills <c>{child}</c>, <c>{page}</c> and <c>{choice}</c>; nothing says right or
 /// wrong (D-108).
 /// </summary>
 public sealed record ChatWords(
@@ -22,7 +22,10 @@ public sealed record ChatWords(
     IReadOnlyDictionary<string, string> Reasons,
     string ReasonThanks,
     string Stopped,
-    IReadOnlyList<string> StopWords);
+    string StartHint,
+    IReadOnlyList<string> StopWords,
+    string Started,
+    IReadOnlyList<string> StartWords);
 
 /// <summary>The chat's fixed lines per language (<c>data/seed/whatsapp-chat.json</c>).</summary>
 public sealed record ChatWording(string Version, IReadOnlyDictionary<string, ChatWords> Languages)
@@ -42,11 +45,16 @@ public sealed record ChatWording(string Version, IReadOnlyDictionary<string, Cha
     /// A reply that asks to stop (FR-19, D-19): "STOP" or the word in any of our languages, alone, any case, with
     /// punctuation around it ignored. A family may type English whatever their home language.
     /// </summary>
-    public bool IsStop(string? text)
+    public bool IsStop(string? text) => IsWord(text, l => l.StopWords);
+
+    /// <summary>A reply that asks for the messages again (T-206, D-30): "START" or the word in any of our languages, alone.</summary>
+    public bool IsStart(string? text) => IsWord(text, l => l.StartWords);
+
+    private bool IsWord(string? text, Func<ChatWords, IReadOnlyList<string>> words)
     {
-        var word = text?.Trim().Trim('.', '!', '।', ' ').ToLowerInvariant();
+        var word = text?.Trim().Trim('.', '!', '।', ' ');
         return !string.IsNullOrEmpty(word)
-            && Languages.Values.Any(l => l.StopWords.Any(w => string.Equals(w, word, StringComparison.OrdinalIgnoreCase)));
+            && Languages.Values.Any(l => words(l).Any(w => string.Equals(w, word, StringComparison.OrdinalIgnoreCase)));
     }
 
     /// <summary>Fills <c>{name}</c> slots; a slot without a value stays as it is.</summary>

@@ -44,7 +44,7 @@ public sealed class WhatsAppWebhookEndpointTests
             _store.Clips[clip] = (ogg, OpusEncoding.ContentType);
         }
 
-        _store.ByPhone[Phone] = [new ChatChild(Child, "te")];
+        _store.ByPhone[Phone] = [new ChatChild(Child, "te", "yes")];
     }
 
     [Fact]
@@ -241,9 +241,11 @@ public sealed class WhatsAppWebhookEndpointTests
 
         await PostAsync(client, Event(Text("wamid.1", text)));
 
-        Assert.Equal([Child], _store.Stopped);
+        Assert.Equal([Child], _store.StoppedAt.Keys);
         var reply = JsonDocument.Parse(Assert.Single(_http.Requests).Body).RootElement;
-        Assert.Equal("సందేశాలు ఆపేశాం", reply.GetProperty("text").GetProperty("body").GetString());
+        Assert.Equal(
+            "సందేశాలు ఆపేశాం\nమళ్ళీ కావాలంటే START లేదా మొదలుపెట్టండి అని పంపండి.",
+            reply.GetProperty("text").GetProperty("body").GetString());
     }
 
     [Fact]
@@ -254,8 +256,87 @@ public sealed class WhatsAppWebhookEndpointTests
 
         await PostAsync(client, Event(Text("wamid.1", "STOP", at: Now.AddDays(-2))));
 
-        Assert.Equal([Child], _store.Stopped);
+        Assert.Equal([Child], _store.StoppedAt.Keys);
         Assert.Empty(_http.Requests);
+    }
+
+    [Theory]
+    [InlineData("START")]
+    [InlineData(" start! ")]
+    [InlineData("మొదలుపెట్టండి")]
+    [InlineData("शुरू करें।")]
+    public async Task Start_undoes_the_familys_own_stop_and_confirms(string text)
+    {
+        _store.StoppedAt[Child] = Now.AddHours(-5);
+        await using var factory = Create();
+        using var client = factory.CreateClient();
+
+        await PostAsync(client, Event(Text("wamid.1", text)));
+
+        Assert.Empty(_store.StoppedAt);
+        var reply = JsonDocument.Parse(Assert.Single(_http.Requests).Body).RootElement;
+        Assert.Equal("సందేశాలు మళ్ళీ మొదలయ్యాయి.", reply.GetProperty("text").GetProperty("body").GetString());
+    }
+
+    [Theory]
+    [InlineData("When does school start?")]
+    [InlineData("start stop")]
+    public async Task Start_inside_a_sentence_changes_nothing(string text)
+    {
+        _store.StoppedAt[Child] = Now.AddHours(-5);
+        await using var factory = Create();
+        using var client = factory.CreateClient();
+
+        await PostAsync(client, Event(Text("wamid.1", text)));
+
+        Assert.Single(_store.StoppedAt);
+        Assert.Empty(_http.Requests);
+    }
+
+    [Theory]
+    [InlineData("no")]
+    [InlineData("noPhone")]
+    public async Task Start_never_promises_messages_to_a_family_without_consent(string consent)
+    {
+        _store.ByPhone[Phone] = [new ChatChild(Child, "te", consent)];
+        _store.StoppedAt[Child] = Now.AddHours(-5);
+        await using var factory = Create();
+        using var client = factory.CreateClient();
+
+        await PostAsync(client, Event(Text("wamid.1", "START")));
+
+        Assert.Empty(_store.StoppedAt); // their own stop is undone; the school's consent record still blocks every send
+        Assert.Empty(_http.Requests);
+    }
+
+    [Fact]
+    public async Task A_start_that_arrives_after_a_newer_stop_does_not_undo_it()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateClient();
+
+        await PostAsync(client, Event(Text("wamid.2", "STOP", at: Now.AddMinutes(-1))));
+        await PostAsync(client, Event(Text("wamid.1", "START", at: Now.AddMinutes(-3))));
+
+        Assert.Equal([Child], _store.StoppedAt.Keys);
+        Assert.Single(_http.Requests); // only STOP's reply
+    }
+
+    [Fact]
+    public async Task The_same_start_again_does_not_undo_a_later_stop_and_an_unknown_number_gets_nothing()
+    {
+        _store.StoppedAt[Child] = Now.AddHours(-5);
+        await using var factory = Create();
+        using var client = factory.CreateClient();
+        await PostAsync(client, Event(Text("wamid.1", "START")));
+        _store.StoppedAt[Child] = Now;
+
+        await PostAsync(client, Event(Text("wamid.1", "START")));
+        _store.ByPhone.Clear();
+        await PostAsync(client, Event(Text("wamid.3", "START")));
+
+        Assert.Single(_store.StoppedAt);
+        Assert.Single(_http.Requests);
     }
 
     private static ChatLesson Lesson() => new(

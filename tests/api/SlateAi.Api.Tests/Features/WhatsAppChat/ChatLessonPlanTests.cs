@@ -133,9 +133,12 @@ public sealed class ChatLessonPlanTests
             Assert.All(words.Reasons.Values, title => Assert.True(title.Length <= 24, $"{language}: '{title}' is over 24"));
             Assert.True(words.ReasonButton.Length <= 20, language);
             Assert.NotEmpty(words.StopWords);
+            Assert.NotEmpty(words.StartWords);
+            Assert.DoesNotContain(words.StartWords, Wording.IsStop); // one word never means both
             Assert.All(
                 new[] { words.Activity, words.Homework, words.Video, words.VideoData, words.PictureTitle, words.PictureCompare,
-                    words.PictureSum, words.PictureAgain, words.PictureDone, words.ReasonQuestion, words.ReasonThanks, words.Stopped },
+                    words.PictureSum, words.PictureAgain, words.PictureDone, words.ReasonQuestion, words.ReasonThanks, words.Stopped,
+                    words.StartHint, words.Started },
                 line => Assert.False(string.IsNullOrWhiteSpace(line), language));
         }
     }
