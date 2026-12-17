@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built, not merged |
+| Status | Done (#427) |
 | Issue | #342 |
 | Owner | R |
 | Screens | T1-today |
