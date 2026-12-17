@@ -33,6 +33,7 @@ public sealed class WhatsAppWebhookEndpointTests
         () => StubHttpHandler.Json("""{"id":"media-1","messages":[{"id":"wamid.OUT"}]}"""));
 
     private readonly FakeWhatsAppChatStore _store = new();
+    private readonly FakeDeliveryStatusStore _statuses = new();
     private readonly LogCapture _logs = new();
 
     public WhatsAppWebhookEndpointTests()
@@ -47,10 +48,12 @@ public sealed class WhatsAppWebhookEndpointTests
         _store.ByPhone[Phone] = [new ChatChild(Child, "te", "yes")];
     }
 
-    [Fact]
-    public async Task Off_by_default_the_webhook_is_not_there()
+    [Theory]
+    [InlineData("WhatsApp:AppSecret")]
+    [InlineData("WhatsApp:VerifyToken")]
+    public async Task Until_the_secret_and_the_verify_token_are_set_the_webhook_is_not_there(string missing)
     {
-        await using var factory = Create(enabled: false);
+        await using var factory = Create(enabled: false, without: missing);
         using var client = factory.CreateClient();
 
         var verify = await client.GetAsync($"{Url}?hub.mode=subscribe&hub.verify_token=verify-me&hub.challenge=42", Ct);
@@ -339,6 +342,205 @@ public sealed class WhatsAppWebhookEndpointTests
         Assert.Single(_http.Requests);
     }
 
+    // T-200: what became of the messages we sent. The chat lesson is off in these, as it is everywhere today.
+
+    [Fact]
+    public async Task With_the_chat_lesson_off_a_tap_gets_no_lesson_but_a_stop_still_stops()
+    {
+        await using var factory = Create(enabled: false);
+        using var client = factory.CreateClient();
+
+        var tap = await PostAsync(client, Event(Tap("wamid.1", ChatReplyIds.ForLesson(Token))));
+        Assert.Equal(HttpStatusCode.OK, tap.StatusCode);
+        Assert.Empty(_http.Requests);
+
+        await PostAsync(client, Event(Text("wamid.2", "STOP")));
+        Assert.Equal([Child], _store.StoppedAt.Keys);
+    }
+
+    [Fact]
+    public async Task A_delivered_status_marks_the_message_delivered_at_Metas_time()
+    {
+        var sent = Sent("wamid.A");
+        await using var factory = Create(enabled: false);
+        using var client = factory.CreateClient();
+
+        var response = await PostAsync(client, Status("wamid.A", "delivered", 1765976520, sent.Id));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(sent with { DeliveredAt = DateTimeOffset.FromUnixTimeSeconds(1765976520) }, Assert.Single(_statuses.Rows));
+        Assert.Equal(sent.Id, Assert.Single(_statuses.Events).DeliveryId);
+        // The wamid holds the family's number, and the event says it outright: neither is logged (NFR-05).
+        Assert.DoesNotContain(_logs.Lines, l => l.Contains("wamid") || l.Contains("9812345678"));
+    }
+
+    [Fact]
+    public async Task A_failed_status_keeps_Metas_code_and_not_its_text()
+    {
+        var sent = Sent("wamid.A");
+        await using var factory = Create(enabled: false);
+        using var client = factory.CreateClient();
+
+        await PostAsync(client, Status("wamid.A", "failed", 1765976520, sent.Id, code: 131026));
+
+        Assert.Equal(sent with { Status = DeliveryStatus.Failed, Error = "graph-131026" }, Assert.Single(_statuses.Rows));
+        Assert.DoesNotContain(_logs.Lines, l => l.Contains("Message undeliverable"));
+    }
+
+    [Fact]
+    public async Task The_same_status_again_changes_nothing()
+    {
+        var sent = Sent("wamid.A");
+        await using var factory = Create(enabled: false);
+        using var client = factory.CreateClient();
+        var body = Status("wamid.A", "delivered", 1765976520, sent.Id);
+
+        await PostAsync(client, body);
+        var after = Assert.Single(_statuses.Rows);
+        var again = await PostAsync(client, body);
+
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(after, Assert.Single(_statuses.Rows));
+    }
+
+    [Theory]
+    [InlineData("failed", "delivered")]
+    [InlineData("delivered", "failed")]
+    public async Task Delivered_wins_over_failed_whichever_comes_first(string first, string second)
+    {
+        var sent = Sent("wamid.A");
+        await using var factory = Create(enabled: false);
+        using var client = factory.CreateClient();
+
+        await PostAsync(client, Status("wamid.A", first, 1765976520, sent.Id));
+        await PostAsync(client, Status("wamid.A", second, 1765976530, sent.Id));
+
+        var row = Assert.Single(_statuses.Rows);
+        Assert.Equal((DeliveryStatus.Sent, null), (row.Status, row.Error));
+        Assert.NotNull(row.DeliveredAt);
+    }
+
+    [Fact]
+    public async Task Read_says_only_that_it_arrived_and_sent_says_nothing_new()
+    {
+        Sent("wamid.A");
+        await using var factory = Create(enabled: false);
+        using var client = factory.CreateClient();
+
+        await PostAsync(client, Status("wamid.A", "sent", 1765976500));
+        Assert.Empty(_statuses.Events);
+
+        await PostAsync(client, Status("wamid.A", "read", 1765976520));
+        Assert.NotNull(Assert.Single(_statuses.Rows).DeliveredAt);
+        Assert.DoesNotContain(_logs.Lines, l => l.Contains("WhatsApp status") && l.Contains("read", StringComparison.OrdinalIgnoreCase)); // D-20
+    }
+
+    [Fact]
+    public async Task A_status_quicker_than_our_own_write_settles_the_row_or_is_asked_for_again()
+    {
+        var waiting = new FakeDeliveryStatusStore.Row(Guid.NewGuid(), DeliveryStatus.Pending, null);
+        _statuses.Rows.Add(waiting);
+        await using var factory = Create(enabled: false);
+        using var client = factory.CreateClient();
+
+        // Failed: Meta sends it again after a 500, and by then the row has its message ID.
+        var early = await PostAsync(client, Status("wamid.A", "failed", 1765976520, waiting.Id));
+        Assert.Equal(HttpStatusCode.InternalServerError, early.StatusCode);
+        Assert.Equal(waiting, Assert.Single(_statuses.Rows));
+
+        // Delivered: it must not be sent a second time.
+        await PostAsync(client, Status("wamid.A", "delivered", 1765976521, waiting.Id));
+        Assert.Equal(DeliveryStatus.Sent, Assert.Single(_statuses.Rows).Status);
+    }
+
+    [Fact]
+    public async Task A_status_that_is_not_ours_or_for_another_number_is_ignored_with_200()
+    {
+        var sent = Sent("wamid.A");
+        await using var factory = Create(enabled: false);
+        using var client = factory.CreateClient();
+
+        var unknown = await PostAsync(client, Status("wamid.OTHER", "delivered", 1765976520));
+        var elsewhere = await PostAsync(client, Status("wamid.A", "delivered", 1765976520, sent.Id, phoneNumberId: "999"));
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (unknown.StatusCode, elsewhere.StatusCode));
+        Assert.Equal(sent, Assert.Single(_statuses.Rows));
+    }
+
+    [Fact]
+    public async Task A_status_with_a_bad_signature_changes_nothing_and_a_store_error_asks_for_it_again()
+    {
+        var sent = Sent("wamid.A");
+        await using var factory = Create(enabled: false);
+        using var client = factory.CreateClient();
+        var body = Status("wamid.A", "delivered", 1765976520, sent.Id);
+
+        var forged = await PostAsync(client, body, WebhookPayload.Sign(Encoding.UTF8.GetBytes(body), "another-secret"));
+        Assert.Equal(HttpStatusCode.Unauthorized, forged.StatusCode);
+        Assert.Empty(_statuses.Events);
+
+        _statuses.Throw = true;
+        Assert.Equal(HttpStatusCode.InternalServerError, (await PostAsync(client, body)).StatusCode);
+    }
+
+    private FakeDeliveryStatusStore.Row Sent(string wamid)
+    {
+        var row = new FakeDeliveryStatusStore.Row(Guid.NewGuid(), DeliveryStatus.Sent, ProviderMessageIds.Hash(wamid));
+        _statuses.Rows.Add(row);
+        return row;
+    }
+
+    /// <summary>A status event in the shape of Meta's webhook reference, with made-up IDs and number.</summary>
+    private static string Status(
+        string wamid, string status, long at, Guid? delivery = null, int code = 131026, string phoneNumberId = "1234567890")
+    {
+        var body = new Dictionary<string, object>
+        {
+            ["id"] = wamid,
+            ["status"] = status,
+            ["timestamp"] = at.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["recipient_id"] = From,
+        };
+        if (delivery is { } id)
+        {
+            body["biz_opaque_callback_data"] = id.ToString();
+        }
+
+        if (status == "failed")
+        {
+            body["errors"] = new[] { new { code, title = "Message undeliverable", message = "Message undeliverable" } };
+        }
+        else
+        {
+            body["pricing"] = new { billable = true, pricing_model = "PMP", category = "utility" };
+        }
+
+        return JsonSerializer.Serialize(new
+        {
+            @object = "whatsapp_business_account",
+            entry = new[]
+            {
+                new
+                {
+                    id = "WABA",
+                    changes = new[]
+                    {
+                        new
+                        {
+                            field = "messages",
+                            value = new
+                            {
+                                messaging_product = "whatsapp",
+                                metadata = new { display_phone_number = "15550000000", phone_number_id = phoneNumberId },
+                                statuses = new[] { body },
+                            },
+                        },
+                    },
+                },
+            },
+        });
+    }
+
     private static ChatLesson Lesson() => new(
         Child, Guid.NewGuid(), new DateOnly(2026, 11, 20), "te", ChildName, "yes", false, Now.AddDays(14), [Phone], true,
         new SlotValues("పది తీసుకుని తీసివేత", "నలికలి గణితం భాగం 1, పేజీ 4"),
@@ -346,11 +548,12 @@ public sealed class WhatsAppWebhookEndpointTests
             "ఈ రోజు పాఠం ఒక ఆలోచన.", ["పుల్లలు తీసుకోండి.", "కట్టలు కట్టండి."], new ParentPicture(47, 52), null, null),
         ">", null, Greeting, Disclosure, Concept);
 
-    private ApiFactory Create(bool enabled = true) => FakeApi.Create(
+    private ApiFactory Create(bool enabled = true, string? without = null) => FakeApi.Create(
         services =>
         {
             services.AddHttpClient<WhatsAppClient>().ConfigurePrimaryHttpMessageHandler(() => _http);
             services.AddSingleton<IWhatsAppChatStore>(_store);
+            services.AddSingleton<IDeliveryStatusStore>(_statuses);
             services.AddSingleton<TimeProvider>(new FixedClock(Now));
             services.AddSingleton<ILoggerProvider>(_logs);
         },
@@ -361,7 +564,7 @@ public sealed class WhatsAppWebhookEndpointTests
             ["WhatsApp:AppSecret"] = Secret,
             ["WhatsApp:VerifyToken"] = "verify-me",
             ["WhatsApp:ChatLesson:Enabled"] = enabled ? "true" : "false",
-        });
+        }.ToDictionary(s => s.Key, s => s.Key == without ? "" : s.Value));
 
     private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string json, string? signature = null)
     {

@@ -20,7 +20,8 @@ public static class DeliveryLogKind
 /// <param name="Phone">That number if it is saved on the admin page; a seeded one never counts (D-114).</param>
 public sealed record DeliveryLogEntry(
     Guid Id, Guid ClassId, string Kind, Guid ChildId, int RollNo, string FirstName, int Slot, string? Phone, string Status,
-    string? Channel, string? Error, int Attempts, DateTimeOffset QueuedAt, DateTimeOffset? LastTriedAt, DateTimeOffset? SentAt);
+    string? Channel, string? Error, int Attempts, DateTimeOffset QueuedAt, DateTimeOffset? LastTriedAt, DateTimeOffset? SentAt,
+    DateTimeOffset? DeliveredAt = null);
 
 public enum DeliveryRetry
 {
@@ -75,7 +76,7 @@ public sealed class DeliveryLogStore(AppDbContext db) : IDeliveryLogStore
                     d.Recipient == 2
                         ? (c.ParentPhone2SetAt != null ? c.ParentPhone2 : null)
                         : (c.ParentPhoneSetAt != null ? c.ParentPhone : null),
-                    d.Status, d.Channel, d.LastError, d.Attempts, d.CreatedAt, d.LastTriedAt, d.SentAt))
+                    d.Status, d.Channel, d.LastError, d.Attempts, d.CreatedAt, d.LastTriedAt, d.SentAt, d.DeliveredAt))
             .ToListAsync(cancellationToken);
     }
 

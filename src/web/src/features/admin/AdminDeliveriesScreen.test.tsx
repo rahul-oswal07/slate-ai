@@ -12,7 +12,7 @@ const i18n = initI18n()
 const delivery = (id: string, over: Partial<Delivery>): Delivery => ({
   id, classId: 'k1', kind: 'evening', childId: id, rollNo: 4, firstName: 'Ravi', slot: 1, phone: '98•••••644', status: 'sent',
   channel: 'whatsapp', error: null, attempts: 1, queuedAt: '2026-12-16T12:30:00Z', lastTriedAt: '2026-12-16T12:31:00Z',
-  sentAt: '2026-12-16T12:31:00Z', ...over,
+  sentAt: '2026-12-16T12:31:00Z', deliveredAt: null, ...over,
 })
 
 const child = (id: string, firstName: string, phone: string | null) => ({
@@ -73,18 +73,31 @@ describe('AdminDeliveriesScreen (T-154)', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
+  it('says when Meta delivered it, and in words why a phone did not get it (T-200)', async () => {
+    stubApi([
+      delivery('d1', { deliveredAt: '2026-12-16T12:32:00Z' }),
+      delivery('d2', { slot: 2 }),
+      delivery('d3', { firstName: 'Meena', status: 'failed', error: 'graph-131026' }),
+    ])
+
+    expect(await screen.findByText('2 sent · 1 delivered · 0 waiting · 0 skipped · 1 failed')).toBeInTheDocument()
+    expect(screen.getByText(/^Delivered 6:02.PM$/)).toBeInTheDocument()
+    expect(screen.getByText('Sent')).toBeInTheDocument()
+    expect(screen.getByText("Failed: this number can't get WhatsApp messages (131026)")).toBeInTheDocument()
+  })
+
   it('shows what became of each message, with the reason in words or the code of Meta', async () => {
     stubApi([
       delivery('d1', {}),
       delivery('d2', { slot: 2, phone: null, status: 'skipped', error: 'no-recipient' }),
-      delivery('d3', { firstName: 'Meena', kind: 'catchUp', status: 'failed', error: 'graph-131026', attempts: 3 }),
+      delivery('d3', { firstName: 'Meena', kind: 'catchUp', status: 'failed', error: 'graph-131047', attempts: 3 }),
     ])
 
     expect(await screen.findByText('1 sent · 0 waiting · 1 skipped · 1 failed')).toBeInTheDocument()
     expect(screen.getByLabelText('Day')).toHaveValue('2026-12-16')
     expect(screen.getByText('Skipped: no number saved')).toBeInTheDocument()
     const failed = screen.getByText('4 · Meena · Catch-up').closest('li') as HTMLElement
-    expect(within(failed).getByText('Failed: graph-131026')).toBeInTheDocument()
+    expect(within(failed).getByText('Failed: graph-131047')).toBeInTheDocument()
     expect(within(failed).getByText(/Queued 6:00.PM · tried 3 times, last 6:01.PM · by WhatsApp/)).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /^Retry/ })).toHaveLength(1)
   })
@@ -158,7 +171,7 @@ describe('AdminDeliveriesScreen (T-154)', () => {
 
     expect(await screen.findByText('Demo mode: nothing goes to phones.')).toBeInTheDocument()
     expect(screen.getByText('Access token: not set. No message can be sent.')).toBeInTheDocument()
-    expect(screen.getByText('App secret: not set. Taps and replies in the chat are refused.')).toBeInTheDocument()
+    expect(screen.getByText('App secret: not set. Delivery reports and replies from families are refused.')).toBeInTheDocument()
     expect(screen.getByText("Verify token: not set. WhatsApp can't connect replies to this server.")).toBeInTheDocument()
     expect(screen.getByText('No tap or reply from a family has come in yet.')).toBeInTheDocument()
   })

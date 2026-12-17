@@ -1353,7 +1353,8 @@
         "sent": "{{n}} sent",
         "pending": "{{n}} waiting",
         "skipped": "{{n}} skipped",
-        "failed": "{{n}} failed"
+        "failed": "{{n}} failed",
+        "delivered": "{{n}} delivered"
       },
       "status": {
         "sent": "Sent",
@@ -1382,7 +1383,9 @@
         "demo": "demo mode sends nothing to phones",
         "not-configured": "WhatsApp is not set up on this server",
         "timeout": "WhatsApp did not answer in time",
-        "network": "WhatsApp could not be reached"
+        "network": "WhatsApp could not be reached",
+        "graph-131026": "this number can't get WhatsApp messages (131026)",
+        "graph-131049": "WhatsApp held it back to limit messages to this phone (131049)"
       },
       "queued": "Queued {{time}}",
       "tried_one": "tried once, {{time}}",
@@ -1415,7 +1418,7 @@
         },
         "appSecret": {
           "set": "App secret: set",
-          "missing": "App secret: not set. Taps and replies in the chat are refused."
+          "missing": "App secret: not set. Delivery reports and replies from families are refused."
         },
         "verifyToken": {
           "set": "Verify token: set",
@@ -1430,7 +1433,8 @@
         "templates": "Languages each message is sent in",
         "chatTemplate": "Today's lesson inside the chat",
         "notSent": "Not sent by WhatsApp yet"
-      }
+      },
+      "delivered": "Delivered {{time}}"
     },
     "approvals": {
       "title": "Approvals",

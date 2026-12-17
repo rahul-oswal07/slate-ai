@@ -71,7 +71,8 @@ public sealed class ChatHandler(
         }
         else if (ChatReplyIds.Parse(inbound.ReplyId) is { } reply)
         {
-            outcome = reply.Kind switch
+            // Switched off (T-200: the webhook also runs for statuses), only STOP and START count.
+            outcome = !options.Value.ChatLesson.Enabled ? ChatOutcome.Ignored : reply.Kind switch
             {
                 ChatReplyIds.Lesson => await LessonAsync(inbound, reply.Token, eventId, cancellationToken),
                 ChatReplyIds.Picture => await PictureAsync(inbound, reply.Token, reply.Value, eventId, cancellationToken),

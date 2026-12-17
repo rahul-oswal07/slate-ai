@@ -36,6 +36,19 @@ public sealed class DeliveryLogEndpointTests
     }
 
     [Fact]
+    public async Task Says_when_Meta_delivered_it_T200()
+    {
+        var at = new DateTimeOffset(2026, 12, 15, 12, 32, 0, TimeSpan.Zero);
+        _log.Entries.Add(Entry(DeliveryStatus.Sent, null) with { DeliveredAt = at });
+        await using var factory = Create();
+        using var client = factory.CreateAdminClient();
+
+        var log = (await client.GetFromJsonAsync<DeliveryLogResponse>($"{Url}?date=2026-12-15", Ct))!;
+
+        Assert.Equal(at, Assert.Single(log.Deliveries).DeliveredAt);
+    }
+
+    [Fact]
     public async Task Without_a_date_it_is_today()
     {
         await using var factory = Create();

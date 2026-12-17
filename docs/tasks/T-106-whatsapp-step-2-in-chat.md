@@ -22,7 +22,7 @@ Endpoint tests over `FakeApi` (signature, unknown token, duplicate event, window
 
 ## Switching it on
 
-Built behind `WhatsApp:ChatLesson:Enabled` (default `false`): until then today's message goes as `todays_lesson_link_v1` and the webhook answers 404. Secrets only in user-secrets or App Service settings, never in the repo.
+Built behind `WhatsApp:ChatLesson:Enabled` (default `false`): until then today's message goes as `todays_lesson_link_v1` and the webhook sends no lesson (since T-200 it takes statuses, STOP and START once its two secrets are set). Secrets only in user-secrets or App Service settings, never in the repo.
 
 1. **Meta (Monika or Rahul):** check that `todays_lesson_chat_v1` is approved in the family languages in the account that owns the sending number, with the quick reply **first** (button 0) and the URL button second (button 1). Fix its URL button as for the other templates (`…/p/` + Dynamic, no typed `{{1}}`).
 2. **App settings** (App Service → Configuration, or `dotnet user-secrets set` locally):

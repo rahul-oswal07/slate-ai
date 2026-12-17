@@ -17,11 +17,14 @@ Spec: [`spec.md`](spec.md)
 - **Step 2, today's message inside the chat (T-106): built behind `WhatsApp:ChatLesson:Enabled`, off by default.** When on, today's message goes as `todays_lesson_chat_v1` with "Send it here"; the tap reaches `/api/whatsapp/webhook` (signature checked with `WhatsApp:AppSecret`, each event once) and, from today's message approved at its version and within 24 hours of the tap, the family gets her greeting and the lesson (disclosure + concept as one voice note, D-127 proposed) as voice notes, one text, the picture question with reply buttons and the reason list. Taps land on Today like the family page's; `STOP` stops the family. Switch-on steps in T-106.
 
 - **Job log (T-162):** the worker's four jobs (`SendJobs`) run one at a time, by the minute timer or by Run now on `/admin/jobs`, through the same `EveningSendWorker.RunJobAsync`. Each run is noted in `JobRuns`; failing to note one never stops a send.
-- **START in the chat (T-206):** undoes the family's own STOP for every child of that number and confirms; consent No or No phone stays and gets no confirmation. Needs the chat webhook, like STOP.
+- **Delivery statuses (T-200):** Meta's webhook marks a sent message delivered (with Meta's time) or failed (with Meta's code), and the delivery log shows it. Delivered wins over failed, and a repeated or late status changes nothing. Read isn't stored (D-20). It works with the chat lesson off.
+- **The webhook answers once `WhatsApp:AppSecret` and `WhatsApp:VerifyToken` are set** (404 until then). With the chat lesson off it takes statuses, STOP and START; other taps do nothing.
+- **START in the chat (T-206):** undoes the family's own STOP for every child of that number and confirms; consent No or No phone stays and gets no confirmation. Needs the webhook, like STOP.
 - **Delivery log (T-154):** `/admin/deliveries` shows every row of the outbox for a day with why it was skipped or failed, and retries a failed one. `ParentDeliveries.LastTriedAt` is the time of the latest try.
 
 ## Known gaps and drafts
 
+- The webhook isn't connected at Meta for any server, so every message stays "Sent" in the log and STOP typed in the chat isn't seen. Steps in [`whatsapp-setup.md`](../../whatsapp-setup.md) §5.
 - WhatsApp is simulated unless `Delivery:Channel=whatsapp` (T-40).
 - Step 2 (T-106) isn't switched on anywhere and hasn't been tried on a phone: it needs `todays_lesson_chat_v1` live at Meta, the app secret, the verify token and the webhook set up. In the chat the picture question is written ("47 ? 52"), not drawn.
 - The plain evening message has no approved template, so it isn't sent over WhatsApp; those families keep the demo chat (D-107).

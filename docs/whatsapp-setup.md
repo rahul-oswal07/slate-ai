@@ -181,9 +181,19 @@ What a skipped or failed delivery means (`ParentDeliveries.LastError`):
 | `graph-132001` | the template name or language doesn't exist or isn't approved |
 | `graph-131030` | the number isn't on the test number's recipient list |
 | `graph-190` | the token expired or is wrong |
+| `graph-131026` | Meta accepted it, then couldn't deliver it: the number has no WhatsApp, or an old version (needs §5) |
+| `graph-131049` | Meta held it back to limit how many messages this phone gets (needs §5) |
 | `http-5xx`, `graph-131048`, `timeout`, … | temporary; tried again each minute, 3 tries in all |
 
-## 5. Next (step 2, T-106)
+## 5. Delivery statuses (T-200)
+
+"Sent" means Meta accepted the message. To see whether it reached the phone, and for STOP and START typed in the chat to count, connect Meta's webhook. This doesn't need the chat lesson (T-106) switched on.
+
+1. Set `WhatsApp__AppSecret` and `WhatsApp__VerifyToken` on the server (both secret; T-106 says where they come from). Until both are set the webhook answers 404.
+2. At Meta: the app → WhatsApp → Configuration → Webhook: callback URL `https://{host}/api/whatsapp/webhook`, the same verify token, Verify and save, then subscribe to `messages`.
+3. Send a message. `/admin/deliveries` says "Delivered" with the time, or why it failed.
+
+## 6. Next (step 2, T-106)
 
 The full list is in T-106 (`tasks/T-106-whatsapp-step-2-in-chat.md`): after "Send it here" on `todays_lesson_chat_v1`, the teacher's greeting and the lesson audio as voice notes, one text with the concept, activity, page and video link, the picture question with > < = buttons, and the reason for absence as a list message.
 

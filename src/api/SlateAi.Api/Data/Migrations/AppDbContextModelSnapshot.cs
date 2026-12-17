@@ -1213,6 +1213,9 @@ namespace SlateAi.Api.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("EveningMessageId")
                         .HasColumnType("uuid");
 
@@ -1248,6 +1251,8 @@ namespace SlateAi.Api.Data.Migrations
                     b.HasIndex("ChildId");
 
                     b.HasIndex("ClassId");
+
+                    b.HasIndex("ProviderMessageId");
 
                     b.HasIndex("Status");
 

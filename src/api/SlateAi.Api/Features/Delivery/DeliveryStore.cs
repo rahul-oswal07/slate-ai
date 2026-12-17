@@ -147,7 +147,8 @@ public sealed class DeliveryStore(AppDbContext db, ICurriculumProvider curricula
 
     public Task MarkAsync(DeliveryUpdate update, CancellationToken cancellationToken) =>
         db.ParentDeliveries
-            .Where(d => d.Id == update.Id)
+            // Already delivered (T-200: Meta's webhook was quicker, or answered a send that timed out): keep that.
+            .Where(d => d.Id == update.Id && d.DeliveredAt == null)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(d => d.Status, update.Status)
                 .SetProperty(d => d.Channel, update.Channel)

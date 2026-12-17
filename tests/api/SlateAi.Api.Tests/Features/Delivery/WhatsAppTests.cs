@@ -73,6 +73,18 @@ public sealed class WhatsAppTests
     }
 
     [Fact]
+    public async Task A_delivery_carries_our_own_id_which_Meta_gives_back_with_its_statuses_T200()
+    {
+        var (channel, http) = Create();
+        var message = Evening(Ravi);
+
+        await channel.SendAsync(message, Ct);
+
+        using var json = JsonDocument.Parse(Assert.Single(http.Requests).Body);
+        Assert.Equal(message.DeliveryId.ToString(), json.RootElement.GetProperty("biz_opaque_callback_data").GetString());
+    }
+
+    [Fact]
     public async Task The_wamid_is_kept_only_as_a_hash_because_it_encodes_the_number()
     {
         // Shaped like a real wamid: base64 that contains the recipient's number (here the fictional 919812345678).

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using SlateAi.Api.Features.Delivery;
 
 namespace SlateAi.Api.Features.WhatsAppChat;
 
@@ -14,7 +15,7 @@ namespace SlateAi.Api.Features.WhatsAppChat;
 /// <param name="Text">A typed message's text (a STOP reply), or null.</param>
 public sealed record InboundMessage(string Id, string From, DateTimeOffset Timestamp, string? ReplyId, string? Text);
 
-/// <summary>Meta's webhook POST: the signature check and the messages in it. Pure.</summary>
+/// <summary>Meta's webhook POST: the signature check, and the messages and delivery statuses in it. Pure.</summary>
 public static class WebhookPayload
 {
     public const string SignatureHeader = "X-Hub-Signature-256";
@@ -51,53 +52,86 @@ public static class WebhookPayload
 
     /// <summary>
     /// The family messages in a <c>whatsapp_business_account</c> event: template quick replies ("button"), reply button
-    /// and list taps ("interactive") and text. Delivery statuses and anything for another phone number ID are skipped.
+    /// and list taps ("interactive") and text. Anything for another phone number ID is skipped.
     /// </summary>
     /// <exception cref="JsonException">The body isn't JSON.</exception>
     public static IReadOnlyList<InboundMessage> Messages(string json, string? phoneNumberId)
     {
         using var document = JsonDocument.Parse(json);
         List<InboundMessage> messages = [];
-        foreach (var entry in Array(document.RootElement, "entry"))
+        foreach (var message in Values(document, phoneNumberId).SelectMany(v => Array(v, "messages")))
         {
-            foreach (var change in Array(entry, "changes"))
+            if (String(message, "id") is not { Length: > 0 } id
+                || String(message, "from") is not { Length: > 0 } from
+                || Time(message) is not { } at)
             {
-                if (!change.TryGetProperty("value", out var value) || value.ValueKind != JsonValueKind.Object)
-                {
-                    continue;
-                }
-
-                var to = value.TryGetProperty("metadata", out var metadata) ? String(metadata, "phone_number_id") : null;
-                if (!string.IsNullOrEmpty(phoneNumberId) && to != phoneNumberId)
-                {
-                    continue;
-                }
-
-                foreach (var message in Array(value, "messages"))
-                {
-                    if (String(message, "id") is not { Length: > 0 } id
-                        || String(message, "from") is not { Length: > 0 } from
-                        || !long.TryParse(String(message, "timestamp"), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
-                    {
-                        continue;
-                    }
-
-                    var (replyId, text) = String(message, "type") switch
-                    {
-                        "button" => (Object(message, "button") is { } button ? String(button, "payload") : null, null),
-                        "interactive" => (Object(message, "interactive") is { } interactive
-                            ? (Object(interactive, "button_reply") ?? Object(interactive, "list_reply")) is { } reply ? String(reply, "id") : null
-                            : null, null),
-                        "text" => ((string?)null, Object(message, "text") is { } body ? String(body, "body") : null),
-                        _ => (null, null),
-                    };
-                    messages.Add(new InboundMessage(id, from, DateTimeOffset.FromUnixTimeSeconds(seconds), replyId, text));
-                }
+                continue;
             }
+
+            var (replyId, text) = String(message, "type") switch
+            {
+                "button" => (Object(message, "button") is { } button ? String(button, "payload") : null, null),
+                "interactive" => (Object(message, "interactive") is { } interactive
+                    ? (Object(interactive, "button_reply") ?? Object(interactive, "list_reply")) is { } reply ? String(reply, "id") : null
+                    : null, null),
+                "text" => ((string?)null, Object(message, "text") is { } body ? String(body, "body") : null),
+                _ => (null, null),
+            };
+            messages.Add(new InboundMessage(id, from, at, replyId, text));
         }
 
         return messages;
     }
+
+    /// <summary>
+    /// What became of messages we sent (T-200): "delivered" and "failed". "read" counts as delivered, since Meta may leave
+    /// "delivered" out when the chat is open, and nothing says it was read (D-20); "sent" adds nothing to Meta's answer.
+    /// </summary>
+    /// <exception cref="JsonException">The body isn't JSON.</exception>
+    public static IReadOnlyList<DeliveryStatusEvent> Statuses(string json, string? phoneNumberId)
+    {
+        using var document = JsonDocument.Parse(json);
+        List<DeliveryStatusEvent> statuses = [];
+        foreach (var status in Values(document, phoneNumberId).SelectMany(v => Array(v, "statuses")))
+        {
+            if (String(status, "id") is not { Length: > 0 } id || Time(status) is not { } at)
+            {
+                continue;
+            }
+
+            var what = String(status, "status");
+            if (what is not ("delivered" or "read" or "failed"))
+            {
+                continue;
+            }
+
+            var delivery = Guid.TryParse(String(status, "biz_opaque_callback_data"), out var ours) ? ours : (Guid?)null;
+            statuses.Add(new DeliveryStatusEvent(ProviderMessageIds.Hash(id), delivery, at, what == "failed" ? ErrorOf(status) : null));
+        }
+
+        return statuses;
+    }
+
+    /// <summary>Meta's code for the first error, as the send's own errors are written; never its text.</summary>
+    private static string ErrorOf(JsonElement status) =>
+        Array(status, "errors").FirstOrDefault() is { ValueKind: JsonValueKind.Object } error
+        && error.TryGetProperty("code", out var code) && code.TryGetInt32(out var number)
+            ? $"graph-{number}"
+            : "graph-unknown";
+
+    /// <summary>The <c>value</c> of each change that is for our phone number ID.</summary>
+    private static IEnumerable<JsonElement> Values(JsonDocument document, string? phoneNumberId) =>
+        Array(document.RootElement, "entry")
+            .SelectMany(entry => Array(entry, "changes"))
+            .Select(change => Object(change, "value"))
+            .OfType<JsonElement>()
+            .Where(value => string.IsNullOrEmpty(phoneNumberId)
+                || (Object(value, "metadata") is { } metadata && String(metadata, "phone_number_id") == phoneNumberId));
+
+    private static DateTimeOffset? Time(JsonElement element) =>
+        long.TryParse(String(element, "timestamp"), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+            : null;
 
     private static IEnumerable<JsonElement> Array(JsonElement element, string name) =>
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var array) && array.ValueKind == JsonValueKind.Array
@@ -105,7 +139,9 @@ public static class WebhookPayload
             : [];
 
     private static JsonElement? Object(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Object ? value : null;
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Object
+            ? value
+            : null;
 
     private static string? String(JsonElement element, string name) =>
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String

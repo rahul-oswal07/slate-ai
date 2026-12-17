@@ -21,6 +21,8 @@ export interface Delivery {
   queuedAt: string
   lastTriedAt: string | null
   sentAt: string | null
+  /** When it reached the phone, as Meta told us (T-200); null also when Meta hasn't said. */
+  deliveredAt: string | null
 }
 
 /** `GET /api/admin/deliveries`: what was queued on a day (IST); a blank day is today, a blank class all of them. */
