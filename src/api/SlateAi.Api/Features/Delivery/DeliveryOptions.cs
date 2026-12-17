@@ -46,6 +46,15 @@ public sealed class WhatsAppOptions
     public string? VerifyToken { get; set; }
 
     /// <summary>
+    /// What Meta charges per message (T-202), by country and date, for the delivery log's estimate. A category or country
+    /// without one shows as "no price".
+    /// </summary>
+    public List<MessagePrice> Prices { get; set; } = [];
+
+    /// <summary>The currency of <see cref="Prices"/>: the one Meta bills the account in.</summary>
+    public string Currency { get; set; } = "INR";
+
+    /// <summary>
     /// Whether the webhook answers (T-200): with the app secret and the verify token set it takes Meta's delivery statuses
     /// and a family's STOP and START, also while the chat lesson is off.
     /// </summary>
@@ -91,6 +100,9 @@ public sealed class WhatsAppOptions
 public sealed class WhatsAppTemplate
 {
     public string Name { get; set; } = "";
+
+    /// <summary>The category Meta approved it in, which sets its price (T-202).</summary>
+    public string Category { get; set; } = "utility";
 
     /// <summary>
     /// Evening and weekly star: the version of the wording file (<c>data/seed/evening-message.json</c>,

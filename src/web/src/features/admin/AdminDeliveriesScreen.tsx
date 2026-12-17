@@ -4,7 +4,7 @@ import { AdminPage, AdminQuery } from './AdminPage'
 import { useAdminChildren } from './useAdmin'
 import { classLabel } from './useAdminRoster'
 import { WhatsAppSetupSection } from './WhatsAppSetupSection'
-import { DELIVERY_STATUSES, type Delivery, useDeliveries, useRetryDelivery, useTestSend } from './useDeliveries'
+import { DELIVERY_STATUSES, type Delivery, type DeliveryLog, useDeliveries, useRetryDelivery, useTestSend } from './useDeliveries'
 
 const FIELD = 'min-h-target w-full rounded-button border-2 border-border bg-canvas px-3 text-body'
 
@@ -72,7 +72,14 @@ function Log() {
           </select>
         </div>
       </div>
-      <AdminQuery query={log}>{(data) => <Deliveries deliveries={data.deliveries} />}</AdminQuery>
+      <AdminQuery query={log}>
+        {(data) => (
+          <>
+            <Deliveries deliveries={data.deliveries} />
+            <Cost log={data} />
+          </>
+        )}
+      </AdminQuery>
     </>
   )
 }
@@ -99,6 +106,33 @@ function Deliveries({ deliveries }: { deliveries: Delivery[] }) {
         ))}
       </ul>
     </>
+  )
+}
+
+/** What the WhatsApp messages of the day and its month cost (T-202); nothing while none has gone by WhatsApp that month. */
+function Cost({ log }: { log: DeliveryLog }) {
+  const { t, i18n } = useTranslation()
+  const { currency, day, month } = log.cost
+  if (month.messages === 0) {
+    return null
+  }
+  const money = (amount: number) =>
+    new Intl.NumberFormat(i18n.language, { style: 'currency', currency, maximumFractionDigits: 2 }).format(amount)
+  const monthName = new Date(`${log.date}T00:00:00Z`).toLocaleDateString(i18n.language, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-body font-bold tabular-nums">
+        {t('admin.deliveries.cost.total', { day: money(day.amount), month: money(month.amount), name: monthName })}
+      </p>
+      <p className="text-caption text-ink-muted">
+        {t('admin.deliveries.cost.note')}
+        {month.unpriced > 0 && ` ${t('admin.deliveries.cost.unpriced', { count: month.unpriced })}`}
+      </p>
+    </div>
   )
 }
 

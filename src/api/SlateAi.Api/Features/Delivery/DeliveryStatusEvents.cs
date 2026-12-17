@@ -8,7 +8,8 @@ namespace SlateAi.Api.Features.Delivery;
 /// <param name="DeliveryId">Our delivery, which we put on the message when sending; null for messages that aren't one.</param>
 /// <param name="At">Meta's time for it.</param>
 /// <param name="Error">For a failure, its short code ("graph-131026"); null when it arrived.</param>
-public sealed record DeliveryStatusEvent(string MessageId, Guid? DeliveryId, DateTimeOffset At, string? Error)
+/// <param name="Price">What Meta charges for it (T-202): 0 when it says it isn't billable; null when it says nothing we can price.</param>
+public sealed record DeliveryStatusEvent(string MessageId, Guid? DeliveryId, DateTimeOffset At, string? Error, decimal? Price = null)
 {
     public bool Arrived => Error is null;
 }
@@ -48,6 +49,7 @@ public sealed class DeliveryStatusStore(AppDbContext db) : IDeliveryStatusStore
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(d => d.Status, DeliveryStatus.Sent)
                     .SetProperty(d => d.DeliveredAt, at)
+                    .SetProperty(d => d.Price, d => status.Price ?? d.Price)
                     .SetProperty(d => d.LastError, (string?)null), cancellationToken)
             : await row
                 .Where(d => d.Status == DeliveryStatus.Sent && d.DeliveredAt == null)
@@ -81,6 +83,7 @@ public sealed class DeliveryStatusStore(AppDbContext db) : IDeliveryStatusStore
             .SetProperty(d => d.ProviderMessageId, status.MessageId)
             .SetProperty(d => d.SentAt, d => d.SentAt ?? at)
             .SetProperty(d => d.DeliveredAt, at)
+            .SetProperty(d => d.Price, status.Price)
             .SetProperty(d => d.LastError, (string?)null), cancellationToken) > 0
                 ? DeliveryStatusResult.Applied
                 : DeliveryStatusResult.Ignored;

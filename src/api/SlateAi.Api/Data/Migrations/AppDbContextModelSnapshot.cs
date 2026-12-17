@@ -1226,6 +1226,10 @@ namespace SlateAi.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("LastTriedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<decimal?>("Price")
+                        .HasPrecision(10, 4)
+                        .HasColumnType("numeric(10,4)");
+
                     b.Property<string>("ProviderMessageId")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");

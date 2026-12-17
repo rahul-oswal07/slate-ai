@@ -368,10 +368,27 @@ public sealed class WhatsAppWebhookEndpointTests
         var response = await PostAsync(client, Status("wamid.A", "delivered", 1765976520, sent.Id));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(sent with { DeliveredAt = DateTimeOffset.FromUnixTimeSeconds(1765976520) }, Assert.Single(_statuses.Rows));
+        Assert.Equal(
+            sent with { DeliveredAt = DateTimeOffset.FromUnixTimeSeconds(1765976520), Price = 0.5m }, Assert.Single(_statuses.Rows));
         Assert.Equal(sent.Id, Assert.Single(_statuses.Events).DeliveryId);
         // The wamid holds the family's number, and the event says it outright: neither is logged (NFR-05).
         Assert.DoesNotContain(_logs.Lines, l => l.Contains("wamid") || l.Contains("9812345678"));
+    }
+
+    [Theory]
+    [InlineData(true, "marketing", "4")] // Meta can move a template to another category after approving it
+    [InlineData(false, "utility", "0")]
+    [InlineData(true, "a_new_one", "0.115")] // nothing we can price: what we had stays
+    public async Task Metas_word_on_the_charge_replaces_our_estimate_T202(bool billable, string category, string expected)
+    {
+        var sent = Sent("wamid.A");
+        _statuses.Rows[0] = sent with { Price = 0.115m };
+        await using var factory = Create(enabled: false);
+        using var client = factory.CreateClient();
+
+        await PostAsync(client, Status("wamid.A", "delivered", 1765976520, sent.Id, billable: billable, category: category));
+
+        Assert.Equal(expected, Assert.Single(_statuses.Rows).Price?.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
     [Fact]
@@ -492,7 +509,8 @@ public sealed class WhatsAppWebhookEndpointTests
 
     /// <summary>A status event in the shape of Meta's webhook reference, with made-up IDs and number.</summary>
     private static string Status(
-        string wamid, string status, long at, Guid? delivery = null, int code = 131026, string phoneNumberId = "1234567890")
+        string wamid, string status, long at, Guid? delivery = null, int code = 131026, string phoneNumberId = "1234567890",
+        bool billable = true, string category = "utility")
     {
         var body = new Dictionary<string, object>
         {
@@ -512,7 +530,7 @@ public sealed class WhatsAppWebhookEndpointTests
         }
         else
         {
-            body["pricing"] = new { billable = true, pricing_model = "PMP", category = "utility" };
+            body["pricing"] = new { billable, pricing_model = "PMP", category };
         }
 
         return JsonSerializer.Serialize(new
@@ -564,6 +582,10 @@ public sealed class WhatsAppWebhookEndpointTests
             ["WhatsApp:AppSecret"] = Secret,
             ["WhatsApp:VerifyToken"] = "verify-me",
             ["WhatsApp:ChatLesson:Enabled"] = enabled ? "true" : "false",
+            ["WhatsApp:Prices:0:CountryCode"] = "91",
+            ["WhatsApp:Prices:0:From"] = "2025-01-01",
+            ["WhatsApp:Prices:0:Categories:utility"] = "0.5",
+            ["WhatsApp:Prices:0:Categories:marketing"] = "4",
         }.ToDictionary(s => s.Key, s => s.Key == without ? "" : s.Value));
 
     private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string json, string? signature = null)

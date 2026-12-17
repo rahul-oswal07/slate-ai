@@ -47,7 +47,8 @@ public sealed record DeliveryMessage(
 
 /// <param name="Outcome">A <see cref="DeliveryStatus"/> value, or <see cref="ChannelOutcome.Retry"/>.</param>
 /// <param name="Error">A short code, never message text or a number.</param>
-public sealed record ChannelResult(string Outcome, string? ProviderMessageId = null, string? Error = null)
+/// <param name="Price">For a sent message, what it should cost by our price list (T-202); null when there is no price.</param>
+public sealed record ChannelResult(string Outcome, string? ProviderMessageId = null, string? Error = null, decimal? Price = null)
 {
     public static ChannelResult Sent(string id) => new(DeliveryStatus.Sent, id);
     public static ChannelResult Skipped(string reason) => new(DeliveryStatus.Skipped, Error: reason);

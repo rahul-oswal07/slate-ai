@@ -74,7 +74,7 @@ public sealed class DeliveryDispatcher(
             await store.MarkAsync(
                 new DeliveryUpdate(
                     pending.Id, status, channel.Name, result.ProviderMessageId, result.Error,
-                    status == DeliveryStatus.Sent ? now : null),
+                    status == DeliveryStatus.Sent ? now : null, result.Price),
                 cancellationToken);
 
             // IDs and codes only (NFR-05): never the name, number or text.

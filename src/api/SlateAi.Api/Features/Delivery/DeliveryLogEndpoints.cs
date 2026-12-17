@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Options;
 using SlateAi.Api.Features.Admin;
 using SlateAi.Api.Features.Attendance;
 using SlateAi.Api.Features.Auth;
@@ -18,7 +19,13 @@ public sealed record DeliveryLogRow(
     DateTimeOffset? DeliveredAt);
 
 /// <param name="Date">The school day (IST) the messages were queued on.</param>
-public sealed record DeliveryLogResponse(DateOnly Date, IReadOnlyList<DeliveryLogRow> Deliveries);
+/// <param name="Cost">What the WhatsApp messages cost (T-202): an estimate from our price list, without tax.</param>
+public sealed record DeliveryLogResponse(DateOnly Date, IReadOnlyList<DeliveryLogRow> Deliveries, DeliveryLogCost Cost);
+
+/// <param name="Currency">ISO code of the amounts ("INR").</param>
+/// <param name="Day">Of the messages queued on the day asked for.</param>
+/// <param name="Month">Of its whole calendar month.</param>
+public sealed record DeliveryLogCost(string Currency, MessageCost Day, MessageCost Month);
 
 public sealed record RetryDeliveryRequest(Guid ClientRequestId);
 
@@ -37,7 +44,8 @@ public static class DeliveryLogEndpoints
             .WithSummary("Every message queued for families on one day, with what became of it (T-154)")
             .WithDescription(
                 "?date=YYYY-MM-DD (the school day in IST, today without it) and ?classId= (all classes without it). One row " +
-                "per message and family number. Numbers are masked. Admin only (D-131).");
+                "per message and family number. Numbers are masked. cost has the day's and the month's WhatsApp total from " +
+                "WhatsApp:Prices (T-202); a message without a price is counted apart. Admin only (D-131).");
 
         app.MapPost("/api/admin/deliveries/{deliveryId:guid}/retry", RetryAsync)
             .WithTags("Admin")
@@ -51,16 +59,23 @@ public static class DeliveryLogEndpoints
     }
 
     private static async Task<Ok<DeliveryLogResponse>> ListAsync(
-        DateOnly? date, Guid? classId, HttpContext http, IDeliveryLogStore store, TimeProvider clock, CancellationToken cancellationToken)
+        DateOnly? date, Guid? classId, HttpContext http, IDeliveryLogStore store, IOptions<WhatsAppOptions> whatsApp, TimeProvider clock,
+        CancellationToken cancellationToken)
     {
         var day = date ?? SchoolClock.Today(clock);
         var entries = await store.GetDayAsync(day, classId, cancellationToken);
+        var cost = new DeliveryLogCost(
+            whatsApp.Value.Currency,
+            MessagePrices.Total(entries
+                .Where(e => e is { Status: DeliveryStatus.Sent, Channel: DeliveryChannels.WhatsApp })
+                .Select(e => (e.Price, 1))),
+            MessagePrices.Total(await store.GetMonthPricesAsync(day, classId, cancellationToken)));
         AdminEndpoints.NoStore(http);
         return TypedResults.Ok(new DeliveryLogResponse(day, entries
             .Select(e => new DeliveryLogRow(
                 e.Id, e.ClassId, e.Kind, e.ChildId, e.RollNo, e.FirstName, e.Slot, PhoneMask.Middle(e.Phone), e.Status,
                 e.Channel, e.Error, e.Attempts, e.QueuedAt, e.LastTriedAt, e.SentAt, e.DeliveredAt))
-            .ToList()));
+            .ToList(), cost));
     }
 
     private static async Task<Results<NoContent, NotFound, Conflict, ValidationProblem>> RetryAsync(

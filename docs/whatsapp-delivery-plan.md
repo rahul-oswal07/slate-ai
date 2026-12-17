@@ -116,7 +116,7 @@ Guardrails still apply:
 | Parent never taps "Listen" | Text already carries the lesson and homework; voice is a bonus; the tap count is not a metric (D-20, no open counting) |
 | Judges can't receive WhatsApp (not registered) | `/demo` chat, fed by the same stored messages; video shows a real phone |
 | Token or secret leaks | System-user token in secrets only; rotate if exposed |
-| Cost | Utility template per message (small, India rates on Meta's pricing page); replies in the window are free |
+| Cost | Per delivered message, by category and country. Our prices are in `WhatsApp:Prices` (T-202). Since 1 Oct 2026 Meta also charges for utility templates inside the window, and for replies there after the first 1,000 a month per number ([Meta's pricing page](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)) |
 
 ## 8. Timeline
 

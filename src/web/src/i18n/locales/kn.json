@@ -1434,7 +1434,13 @@
         "chatTemplate": "ಚಾಟ್ ಒಳಗೆ ಇಂದಿನ ಪಾಠ",
         "notSent": "ಇನ್ನೂ WhatsApp ಮೂಲಕ ಹೋಗುವುದಿಲ್ಲ"
       },
-      "delivered": "ತಲುಪಿದೆ, {{time}}"
+      "delivered": "ತಲುಪಿದೆ, {{time}}",
+      "cost": {
+        "total": "WhatsApp ವೆಚ್ಚ: ಈ ದಿನ {{day}} · {{name}} {{month}}",
+        "note": "Meta ಬೆಲೆ ಪಟ್ಟಿಯಿಂದ ಅಂದಾಜು, ತೆರಿಗೆ ಸೇರಿಲ್ಲ. ಚಾಟ್‌ನ ಉತ್ತರಗಳನ್ನು ಎಣಿಸಿಲ್ಲ.",
+        "unpriced_one": "ಬೆಲೆ ಇಲ್ಲದ {{count}} ಸಂದೇಶ ಇದರಲ್ಲಿಲ್ಲ.",
+        "unpriced_other": "ಬೆಲೆ ಇಲ್ಲದ {{count}} ಸಂದೇಶಗಳು ಇದರಲ್ಲಿಲ್ಲ."
+      }
     },
     "approvals": {
       "title": "ಅನುಮೋದನೆಗಳು",

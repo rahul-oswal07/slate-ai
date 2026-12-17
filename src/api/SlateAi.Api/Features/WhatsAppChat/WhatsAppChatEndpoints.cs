@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using SlateAi.Api.Features.Attendance;
 using SlateAi.Api.Features.Delivery;
 
 namespace SlateAi.Api.Features.WhatsAppChat;
@@ -111,7 +112,8 @@ public static class WhatsAppChatEndpoints
         {
             var json = Encoding.UTF8.GetString(body);
             messages = WebhookPayload.Messages(json, settings.PhoneNumberId);
-            events = WebhookPayload.Statuses(json, settings.PhoneNumberId);
+            events = WebhookPayload.Statuses(
+                json, settings.PhoneNumberId, (category, to, at) => MessagePrices.For(settings.Prices, category, to, SchoolClock.DateOf(at)));
         }
         catch (JsonException)
         {

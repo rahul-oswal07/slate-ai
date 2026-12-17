@@ -1434,7 +1434,13 @@
         "chatTemplate": "చాట్ లోపల నేటి పాఠం",
         "notSent": "ఇంకా WhatsApp ద్వారా వెళ్ళదు"
       },
-      "delivered": "చేరింది, {{time}}"
+      "delivered": "చేరింది, {{time}}",
+      "cost": {
+        "total": "WhatsApp ఖర్చు: ఈ రోజు {{day}} · {{name}} {{month}}",
+        "note": "Meta ధరల జాబితా ప్రకారం అంచనా, పన్ను లేకుండా. చాట్‌లోని జవాబులను లెక్కించలేదు.",
+        "unpriced_one": "ధర లేని {{count}} సందేశం ఇందులో లేదు.",
+        "unpriced_other": "ధర లేని {{count}} సందేశాలు ఇందులో లేవు."
+      }
     },
     "approvals": {
       "title": "ఆమోదాలు",
