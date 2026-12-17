@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built, not merged |
+| Status | Done (#416) |
 | Issue | #368 |
 | Owner | R |
 | Screens | ai-pipeline, T2-lesson-confirm |
