@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Done (#396) |
 | Issue | #332 |
 | Owner | R |
 | Screens | admin, delivery |
@@ -33,4 +33,5 @@ When a family says "I got nothing", nobody can see why without the database. Add
 
 ## Notes
 
+- 16 Dec 2026: built. `GET /api/admin/deliveries`, `POST /api/admin/deliveries/{id}/retry`, migration `DeliveryLastTriedAt`. Retry counts the tries from 0 again and runs the dispatcher at once, which also sends anything else waiting (it would go within a minute anyway). The template's name isn't shown: the outbox doesn't store which one a message went with, and today's setting could differ. Rows from before the migration have no "last tried". Not done: a run in the browser, screenshots and axe (Rahul tests later); a real WhatsApp send.
 - 27 Nov 2026: proposed.

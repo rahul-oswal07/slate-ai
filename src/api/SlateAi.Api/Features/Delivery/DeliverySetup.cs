@@ -22,6 +22,7 @@ public static class DeliverySetup
                 ? sp.GetRequiredService<WhatsAppChannel>()
                 : sp.GetRequiredService<DemoChannel>());
         services.AddScoped<IDeliveryStore, DeliveryStore>();
+        services.AddScoped<IDeliveryLogStore, DeliveryLogStore>();
         services.AddScoped<DeliveryDispatcher>();
         services.AddScoped<SendNow>();
         return services;
