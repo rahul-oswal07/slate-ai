@@ -18,7 +18,7 @@ namespace SlateAi.Api.Tests.Evals;
 public sealed class A1LessonMappingEvals
 {
     private const double Target = 0.8;
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     [Fact]
     public async Task Top_1_lesson_matches_on_at_least_80_percent_of_cases()
@@ -80,9 +80,9 @@ public sealed class A1LessonMappingEvals
         return dir?.FullName ?? throw new DirectoryNotFoundException("evals/ not found above the test output.");
     }
 
-    private sealed record CaseFile(IReadOnlyList<EvalCase> Cases);
+    internal sealed record CaseFile(IReadOnlyList<EvalCase> Cases);
 
-    private sealed record EvalCase(
+    internal sealed record EvalCase(
         string Id,
         string Transcript,
         string? Expected,

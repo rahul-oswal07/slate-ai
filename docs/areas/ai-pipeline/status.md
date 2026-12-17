@@ -26,7 +26,7 @@ Sarvam is used for STT (`saaras:v4`) and TTS (`bulbul:v3`, re-encoded to Opus 24
 - A catch-up script the teacher edited is only voiced (Sarvam TTS and the audio check): no A3 or A4 call; her words get the code checks instead (T-103, D-129).
 - Each time a teacher confirms a lesson over A1's match, what A1 matched and what she chose are saved as an A1 eval case (`LessonFeedback`), with the outcome accepted, edited or replaced worked out in code (T-102).
 - A saved case keeps curriculum IDs, A1's confidence and prompt version, and A1's own name-scrubbed summary and examples; never a name, transcript or audio (T-102).
-- `GET /api/admin/lesson-feedback` lists the cases in the shape of `evals/cases/a1-lesson-mapping.json`, with A1's Kannada summary standing in for the transcript (T-102).
+- `GET /api/admin/lesson-feedback` lists the cases in the shape of `evals/cases/a1-lesson-mapping.json`, with A1's Kannada summary standing in for the transcript (T-102); `/admin/lesson-feedback` shows them and downloads the ones the eval can run (T-158).
 
 ## Known gaps and drafts
 

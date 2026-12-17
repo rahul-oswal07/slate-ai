@@ -12,6 +12,7 @@ import { AdminGate } from '../features/admin/AdminGate'
 import { AdminIndexScreen } from '../features/admin/AdminIndexScreen'
 import { GreetingsAdminScreen } from '../features/admin/GreetingsAdminScreen'
 import { LessonAudioAdminScreen } from '../features/admin/LessonAudioAdminScreen'
+import { LessonFeedbackScreen } from '../features/admin/LessonFeedbackScreen'
 import { LessonLinksAdminScreen } from '../features/admin/LessonLinksAdminScreen'
 import { LoginScreen } from '../features/auth/LoginScreen'
 import { TeacherGate } from '../features/auth/TeacherGate'
@@ -61,6 +62,7 @@ export function App() {
         <Route path="admin/approvals" element={<AdminApprovalsScreen />} />
         <Route path="admin/deliveries" element={<AdminDeliveriesScreen />} />
         <Route path="admin/ai-calls" element={<AdminAiCallsScreen />} />
+        <Route path="admin/lesson-feedback" element={<LessonFeedbackScreen />} />
         <Route path="admin/demo" element={<AdminDemoScreen />} />
       </Route>
       <Route element={<AppShell />}>

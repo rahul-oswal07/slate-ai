@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Done (#400) |
 | Issue | #336 |
 | Owner | R |
 | Screens | admin, ai-pipeline |
@@ -29,3 +29,4 @@ Teachers' corrections of A1's lesson match are saved as eval cases (`LessonFeedb
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 16 Dec 2026: built on the existing endpoint, which now also says per case whether the A1 eval can run it (`inEval`) and names the lessons. The download leaves out the cases it can't run and the page says how many; a test reads the list with the eval's own types. No eval was run. Left: checking it in a browser, 360 px screenshots, axe, Monika's review of the strings.
