@@ -118,6 +118,50 @@ public sealed class CatchUpSectionsTests
     }
 
     [Fact]
+    public async Task Another_question_clears_her_approval_and_the_new_one_is_what_is_sent()
+    {
+        var before = (await _store.GetViewAsync(_packageId, Ct))!.Check;
+        await SendAsync(HttpMethod.Post, "approve", new ApprovePackageRequest(Guid.NewGuid(), 2));
+        var request = new AnotherQuestionRequest(Guid.NewGuid(), 2);
+
+        var response = await SendAsync(HttpMethod.Post, "another-question", request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var view = (await response.Content.ReadFromJsonAsync<PackageView>(Ct))!;
+        Assert.Equal((PackageStatus.Ready, 3, null), (view.Status, view.ScriptVersion, view.ApprovedAt));
+        Assert.NotEqual(before.Question, view.Check.Question);
+        Assert.Equal((before.Kind, before.CompetencyId), (view.Check.Kind, view.Check.CompetencyId));
+        Assert.Equal(CodeChecks.Recompute(view.Check.Kind, view.Check.Question), view.Check.Answer);
+        Assert.False(view.Edited); // the words are still A3's
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(HttpMethod.Post, "send", new SendPackageRequest(Guid.NewGuid()))).StatusCode);
+
+        // The same request again changes nothing; a new one on the old version is refused.
+        var replay = (await (await SendAsync(HttpMethod.Post, "another-question", request)).Content.ReadFromJsonAsync<PackageView>(Ct))!;
+        Assert.Equal((3, view.Check.Question), (replay.ScriptVersion, replay.Check.Question));
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await SendAsync(HttpMethod.Post, "another-question", new AnotherQuestionRequest(Guid.NewGuid(), 2))).StatusCode);
+
+        // Once it went, the question the family has is the one their answer is scored against: it can't change.
+        await SendAsync(HttpMethod.Post, "approve", new ApprovePackageRequest(Guid.NewGuid(), 3, Send: true));
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await SendAsync(HttpMethod.Post, "another-question", new AnotherQuestionRequest(Guid.NewGuid(), 3))).StatusCode);
+        Assert.Equal(view.Check.Question, (await _store.GetViewAsync(_packageId, Ct))!.Check.Question);
+    }
+
+    [Fact]
+    public async Task A_lesson_without_a_practice_rule_has_no_other_question()
+    {
+        var package = _store.Packages.Single();
+        package.CheckItem = package.CheckItem.Replace("M3.SUB.BORROW", "M3.NOT.INBOOK", StringComparison.Ordinal);
+
+        var response = await SendAsync(HttpMethod.Post, "another-question", new AnotherQuestionRequest(Guid.NewGuid(), 2));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("no-other", await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(2, package.ScriptVersion);
+    }
+
+    [Fact]
     public async Task An_older_version_is_409_with_the_latest_and_nothing_changes()
     {
         var response = await SendAsync(HttpMethod.Put, "sections/note", new EditPackageSectionRequest(Guid.NewGuid(), 1, "సరే."));

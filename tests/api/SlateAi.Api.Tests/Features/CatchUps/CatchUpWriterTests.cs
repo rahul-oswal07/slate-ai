@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Options;
 using SlateAi.Api.Ai;
 using SlateAi.Api.Data.Entities;
@@ -67,6 +68,25 @@ public sealed class CatchUpWriterTests
         // Audio: disclosure → script (no greeting recorded yet), and an audio check in the review.
         Assert.Equal(["disclosure", "script"], outcome.Audio!.Segments.Select(s => s.Kind));
         Assert.Contains(outcome.Review.Checks, c => c is { Name: "audio", Passed: true });
+    }
+
+    [Fact]
+    public async Task Written_again_after_she_chose_another_question_the_words_are_for_that_question()
+    {
+        // T-168: the seed gives the first question; Simpler must not bring it back into A3's sentence or the checks.
+        var chosen = new CheckData("M3.SUB.BORROW", "sub", "962 − 345", [617, 627, 517], 0, 617, null);
+        var package = _store.Packages.Single();
+        package.CheckItem = JsonSerializer.Serialize(chosen, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        package.Hint = "simpler";
+        _llm.Script.Enqueue(Good);
+        _llm.Check.Enqueue(Pass);
+
+        await Writer().WriteAsync(_packageId, Ct);
+
+        using var sent = JsonDocument.Parse(_llm.ScriptCalls.Single().UserContent);
+        var check = sent.RootElement.GetProperty("check");
+        Assert.Equal(("962 − 345", 617), (check.GetProperty("question").GetString(), check.GetProperty("answer").GetInt32()));
+        Assert.Equal("962 − 345", (await _store.GetViewAsync(_packageId, Ct))!.Check.Question);
     }
 
     [Fact]

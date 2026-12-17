@@ -93,6 +93,23 @@ export function useEditPackageSection(classId: string) {
   })
 }
 
+/**
+ * Another picture question from the same lesson, made by code (T-168): a new version, her tick cleared. A 400 says there
+ * is no other question; a 409 shows the latest.
+ */
+export function useAnotherQuestion(classId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, scriptVersion }: { id: string; scriptVersion: number }) =>
+      api<CatchUpPackage>(`/api/packages/${id}/another-question`, {
+        method: 'POST',
+        body: { clientRequestId: crypto.randomUUID(), scriptVersion },
+      }),
+    onSuccess: (updated) => replace(queryClient, classId, updated),
+    onError: (error) => latestOn409(queryClient, classId, error),
+  })
+}
+
 /** Removes or puts back the video or her note (T-103): a new version, her tick cleared. */
 export function useSetPackageRemoved(classId: string) {
   const queryClient = useQueryClient()

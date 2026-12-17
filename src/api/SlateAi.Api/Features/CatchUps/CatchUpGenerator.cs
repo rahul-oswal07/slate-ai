@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Threading.Channels;
 using SlateAi.Api.Ai;
 using SlateAi.Api.Curriculum;
@@ -59,6 +60,8 @@ public sealed class CatchUpWriter(
 {
     public const int Attempts = 2;
 
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
     public async Task WriteAsync(Guid packageId, CancellationToken cancellationToken)
     {
         if (await store.GetPackageAsync(packageId, cancellationToken) is not { Status: PackageStatus.Generating } package)
@@ -85,6 +88,19 @@ public sealed class CatchUpWriter(
             await store.SaveScriptAsync(
                 packageId, new ScriptOutcome(PackageStatus.Failed, null, "fallback:no-practice", promptVersion, null), cancellationToken);
             return;
+        }
+
+        // The question she has now, which may be another than the seed's (T-168): A3 writes for it and A4 checks it.
+        if (package.CheckItem is { } item && JsonSerializer.Deserialize<CheckData>(item, Json) is { Question.Length: > 0 } stored)
+        {
+            problems = problems with
+            {
+                Check = problems.Check with
+                {
+                    Kind = stored.Kind, Question = stored.Question, Answer = stored.Answer, Options = stored.Options,
+                    CorrectIndex = stored.CorrectIndex,
+                },
+            };
         }
 
         var (from, to) = (package.WeekOf, package.WeekOf.AddDays(6));

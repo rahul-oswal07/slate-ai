@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using SlateAi.Api.Curriculum;
+using SlateAi.Api.Features.CatchUps.Practice;
 using SlateAi.Api.Features.CatchUps.Verify;
 
 namespace SlateAi.Api.Features.CatchUps;
@@ -39,6 +40,29 @@ public sealed class CatchUpEditor(
         }
 
         return (change, null);
+    }
+
+    /// <summary>
+    /// Another picture question from the same lesson, made by code (T-168): a new version, her approval cleared. False when
+    /// there is none to offer: the class's book has no practice rule for the lesson, or no other numbers fit.
+    /// </summary>
+    public async Task<(PackageChange Change, bool Found)> AnotherQuestionAsync(
+        PackageView view, Guid clientRequestId, int scriptVersion, CancellationToken cancellationToken)
+    {
+        var curriculum = await curricula.ForClassAsync(view.ClassId, cancellationToken);
+        var rng = new Random(PackagePractice.Seed($"{view.Id}:{view.ScriptVersion}"));
+        var next = curriculum.Get(view.Check.CompetencyId)?.Practice is { } rule
+            ? AnotherQuestion.Next(
+                view.Check, view.Activity,
+                [view.Script, view.Activity.Instruction, view.Activity.ObjectOption, view.Note?.Text], rule, rng)
+            : null;
+        if (next is null)
+        {
+            return (PackageChange.Conflict, false);
+        }
+
+        var revision = new PackageRevision(CatchUpSectionKind.Picture, Check: next);
+        return (await store.ReviseAsync(view.Id, clientRequestId, scriptVersion, revision, cancellationToken), true);
     }
 
     /// <summary>Removes or puts back the video or her note: a new version, her approval cleared.</summary>

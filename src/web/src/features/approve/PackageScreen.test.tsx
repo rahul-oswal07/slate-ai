@@ -393,4 +393,40 @@ describe('PackageScreen', () => {
     expect(await screen.findByText('ఏది పెద్ద సంఖ్య?')).toHaveAttribute('lang', 'te')
     expect(screen.getByText('246 · 642 · 624')).toBeInTheDocument()
   })
+
+  it('Choose another question: the new one shows and her tick is cleared (T-168)', async () => {
+    let current = pkg()
+    const calls = setup(() => current, {
+      'POST /api/packages/pkg-te/another-question': () => {
+        current = pkg({ scriptVersion: 3, check: { ...pkg().check, question: '612 − 248', options: [364, 464, 354], correctIndex: 0, prompt: null } })
+        return { status: 200, body: current }
+      },
+    })
+    renderApp('/approve/pkg-te')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'I’ve checked the Kannada summary' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Picture question' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Choose another question' }))
+
+    expect(await screen.findByText('612 − 248 = ?')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'I’ve checked the Kannada summary' })).not.toBeChecked()
+    expect(calls.find((c) => c.key.endsWith('/another-question'))?.body).toMatchObject({ scriptVersion: 2 })
+  })
+
+  it('says when a lesson has no other question, and does not offer one once approved or sent (T-168)', async () => {
+    let current = pkg()
+    setup(() => current, {
+      'POST /api/packages/pkg-te/another-question': () => ({ status: 400, body: { errors: { problem: ['no-other'] } } }),
+    })
+    const { unmount } = renderApp('/approve/pkg-te')
+    await userEvent.click(await screen.findByRole('button', { name: 'Picture question' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Choose another question' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('There is no other question for this lesson.')
+    unmount()
+
+    current = pkg({ status: 'approved' })
+    renderApp('/approve/pkg-te')
+    await userEvent.click(await screen.findByRole('button', { name: 'Picture question' }))
+    expect(screen.queryByRole('button', { name: 'Choose another question' })).not.toBeInTheDocument()
+  })
 })

@@ -80,7 +80,7 @@ public sealed class FakeCatchUpStore(Guid classId, TimeProvider? clock = null) :
         {
             return Task.FromResult(Packages.Where(p => p.Id == packageId)
                 .Select(p => new PackageRecord(p.Id, p.ClassId, p.WeekOf, p.TargetCompetencyIds, p.TargetKey, p.Language, p.Status, p.ScriptVersion, p.Hint,
-                    Assignments.Where(a => a.PackageId == p.Id).Select(a => a.ChildId).ToList()))
+                    Assignments.Where(a => a.PackageId == p.Id).Select(a => a.ChildId).ToList(), p.CheckItem))
                 .SingleOrDefault());
         }
     }

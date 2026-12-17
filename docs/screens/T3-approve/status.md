@@ -20,7 +20,8 @@ Spec: [`spec.md`](spec.md)
 - After a successful Approve on today's message she is back on Today (T-108).
 - **Video:** when the lesson has a link on the admin page, today's message shows a Video section with that link, which she can remove (no Edit); code puts it in, never the AI (T-94, D-106).
 - **Catch-ups** are the week's catch-ups, one per lesson group and language. Each has a segment player, a Kannada summary, **Why this**, the picture question, Simpler / Shorter, and a tick before Approve, bound to the version she read (T-14).
-- A catch-up has today's message's sections, one open at a time, with the same section card and edit form: Concept (the script, its player and the Kannada summary), Activity, Video (only with an admin link), Picture question (read only) and My note (T-103, D-129).
+- A catch-up has today's message's sections, one open at a time, with the same section card and edit form: Concept (the script, its player and the Kannada summary), Activity, Video (only with an admin link), Picture question (no typing; she can choose another) and My note (T-103, D-129).
+- **Choose another question** on a catch-up's picture question: code makes another of the same kind for the same lesson and works out the answer, never an AI. It is a new version, so she ticks again; not offered once approved or sent (T-168).
 - On a catch-up she can edit the script, the activity's two lines and her note while it is ready or needs review; only the video and her note can be removed (T-103).
 - Every change to a catch-up is a new version that clears her tick and any approval not yet sent (T-103).
 - Her words on a catch-up are checked by code, never an AI: names, braces, the family's script, sums, and only the catch-up's own numbers; a refusal saves nothing and says why (T-103).
@@ -40,7 +41,6 @@ Spec: [`spec.md`](spec.md)
 - Catch-ups already made before the fix (staging's included) stay failed until the next week.
 - The design card is not updated for T-89 and T-108 (Monika's file).
 - The design card and the screen spec don't describe the catch-up's sections yet (T-103, Monika's files).
-- A catch-up's picture question has no "Choose another question" (D-129).
 
 ## Open tasks
 

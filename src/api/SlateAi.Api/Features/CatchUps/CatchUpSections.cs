@@ -48,10 +48,11 @@ public sealed record CatchUpEditProblem(string Problem, string? Detail, IReadOnl
 
 /// <summary>
 /// One change she makes: her words for a section, or a section removed or put back. <see cref="Review"/> is the review
-/// after her words were checked (null: unchanged).
+/// after her words were checked (null: unchanged). <see cref="Check"/> is another picture question made by code (T-168).
 /// </summary>
 public sealed record PackageRevision(
-    string Kind, string? Text = null, string? ObjectOption = null, bool? Removed = null, PackageReview? Review = null);
+    string Kind, string? Text = null, string? ObjectOption = null, bool? Removed = null, PackageReview? Review = null,
+    CheckData? Check = null);
 
 /// <summary>
 /// The checks her words go through before they are saved (T-103): the same code checks as A3's words (spec §5.4), never
@@ -254,6 +255,7 @@ public static class CatchUpRevision
         { Removed: not null } => false,
         { Kind: CatchUpSectionKind.Concept or CatchUpSectionKind.Activity } => package.Script is not null,
         { Kind: CatchUpSectionKind.Note } => true,
+        { Kind: CatchUpSectionKind.Picture } => revision.Check is not null,
         _ => false,
     };
 
@@ -293,6 +295,10 @@ public static class CatchUpRevision
                     break;
                 case CatchUpSectionKind.Note:
                     package.TeacherNote = revision.Text;
+                    break;
+                case CatchUpSectionKind.Picture:
+                    // Her families answer this one: the answer is scored against what is stored when it goes (FR-11).
+                    package.CheckItem = JsonSerializer.Serialize(revision.Check, Json);
                     break;
             }
         }

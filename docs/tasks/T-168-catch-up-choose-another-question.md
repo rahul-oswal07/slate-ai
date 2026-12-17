@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Done (#412) |
 | Issue | #346 |
 | Owner | R |
 | Screens | T3-approve, P1-P4-catch-up |
@@ -26,3 +26,7 @@ Today's message lets her pick another picture question; a catch-up doesn't (D-12
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 17 Dec 2026: built. **Choose another question** on the Picture question section while the catch-up is ready or needs review. Code makes the next question from the lesson's own practice rule and works out the answer: same kind, other numbers, never the activity's sum, never an answer already written in the script, activity or note. Place value and biggest/smallest keep A3's sentence with the new numbers put in; a sentence with a number code doesn't know means no other question is offered.
+- 17 Dec 2026: the new question is stored on the catch-up, at a new version with the approval cleared; once sent it can't change, so a family's answer is scored against the question they got. No migration and no AI call. Simpler, Shorter and Try again now write for the stored question; before, they worked the numbers out again and A3's sentence would have been about the first one.
+- 17 Dec 2026: tried on a local Postgres with a throwaway catch-up and the fake AI: new version, same request again changes nothing, an older version gets 409, Simpler keeps the chosen question.
+- Left: no Db test added (ask first). hi, kn, ta and te words are drafts for Monika. Not done: browser check, 360 px screenshots, axe.
