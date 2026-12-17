@@ -80,6 +80,7 @@ public static class AuthEndpoints
     public static IServiceCollection AddAuth(this IServiceCollection services)
     {
         services.AddScoped<IAuthStore, AuthStore>();
+        services.AddScoped<IOwnPinStore, OwnPinStore>();
         services.AddOptions<AdminOptions>().BindConfiguration(AdminOptions.Section);
         services.AddScoped<IAdminAccess, AdminAccess>();
         services.AddSingleton<IPasswordHasher<Teacher>, PasswordHasher<Teacher>>();
@@ -145,6 +146,8 @@ public static class AuthEndpoints
             .WithDescription(
                 "For a teacher who continues without recording (microphone blocked, D-34). Sets Teacher.ConsentAt on " +
                 "the first call; replays keep the original time. Saving a greeting sets it too (POST /api/me/greeting).");
+
+        app.MapOwnPinEndpoint();
         return app;
     }
 
@@ -191,17 +194,7 @@ public static class AuthEndpoints
 
         if (teacher.PinHash is null || !verified)
         {
-            var failures = teacher.FailedPinAttempts + 1;
-            if (failures >= MaxPinAttempts)
-            {
-                // The count restarts at zero, so a lapsed lock gives a fresh set of attempts.
-                var until = now + PinLockout;
-                await store.SetPinFailuresAsync(teacher.TeacherId, 0, until, cancellationToken);
-                return Locked(until);
-            }
-
-            await store.SetPinFailuresAsync(teacher.TeacherId, failures, null, cancellationToken);
-            return WrongPin();
+            return await CountWrongPinAsync(store, teacher, now, cancellationToken) is { } until ? Locked(until) : WrongPin();
         }
 
         if (teacher.FailedPinAttempts > 0 || teacher.PinLockedUntil is not null)
@@ -332,6 +325,17 @@ public static class AuthEndpoints
     private static ProblemHttpResult WrongPin() =>
         TypedResults.Problem(title: WrongPinTitle, statusCode: StatusCodes.Status401Unauthorized);
 
-    private static JsonHttpResult<PinLockedResponse> Locked(DateTimeOffset until) =>
+    /// <summary>Counts one wrong PIN; the lock's end when it was the last one allowed, else null.</summary>
+    internal static async Task<DateTimeOffset?> CountWrongPinAsync(
+        IAuthStore store, TeacherLogin teacher, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var failures = teacher.FailedPinAttempts + 1;
+        // The count restarts at zero, so a lapsed lock gives a fresh set of attempts.
+        DateTimeOffset? until = failures >= MaxPinAttempts ? now + PinLockout : null;
+        await store.SetPinFailuresAsync(teacher.TeacherId, until is null ? failures : 0, until, cancellationToken);
+        return until;
+    }
+
+    internal static JsonHttpResult<PinLockedResponse> Locked(DateTimeOffset until) =>
         TypedResults.Json(new PinLockedResponse(until), statusCode: StatusCodes.Status429TooManyRequests);
 }
