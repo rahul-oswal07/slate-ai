@@ -31,6 +31,7 @@ public sealed class SinceYesterdayEndpointTests
             Update(UpdateKind.Reason, 1, 20, category: "unwell"),
             Update(UpdateKind.Picture, 0, 7, "gotIt"), // in today's own table
             Update(UpdateKind.Stopped, 0, 6),
+            Update(UpdateKind.Help, 1, 18, category: "callMe"),
             Update(UpdateKind.CatchUp, 2, 18, "gotIt"), // before the window
         ];
         await using var factory = Create();
@@ -39,9 +40,10 @@ public sealed class SinceYesterdayEndpointTests
         var body = (await client.GetFromJsonAsync<SinceYesterdayResponse>(Url(ClassId), Ct))!;
 
         Assert.Equal(At(1, 0), body.Since);
-        Assert.Equal([UpdateKind.Stopped, UpdateKind.Reason, UpdateKind.Picture], body.Updates.Select(u => u.Kind));
-        Assert.Equal(("Ravi", "needsHelp", Today.AddDays(-1)), (body.Updates[2].FirstName, body.Updates[2].Level, body.Updates[2].Date));
-        Assert.Equal("unwell", body.Updates[1].Category);
+        // Help first (T-181), though it is the oldest.
+        Assert.Equal([UpdateKind.Help, UpdateKind.Stopped, UpdateKind.Reason, UpdateKind.Picture], body.Updates.Select(u => u.Kind));
+        Assert.Equal(("Ravi", "needsHelp", Today.AddDays(-1)), (body.Updates[3].FirstName, body.Updates[3].Level, body.Updates[3].Date));
+        Assert.Equal(["callMe", null, "unwell", null], body.Updates.Select(u => u.Category));
     }
 
     [Fact]

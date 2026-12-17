@@ -229,6 +229,8 @@ erDiagram
         varchar3 PictureSecond "nullable, second submit"
         timestamptz PictureAnsweredAt "nullable"
         boolean Helpful "nullable, was this helpful?"
+        text HelpChoice "nullable"
+        timestamptz HelpAt "nullable"
         varchar5 Language
         jsonb SlotValues "lesson, page"
         varchar30 Token "unique"
@@ -328,6 +330,8 @@ erDiagram
         timestamptz SentAt "nullable"
         timestamptz OpenedAt "nullable"
         boolean Helpful "nullable, was this helpful?"
+        text HelpChoice "nullable"
+        timestamptz HelpAt "nullable"
         timestamptz ExpiresAt "nullable"
         timestamptz CreatedAt
     }
@@ -442,6 +446,8 @@ erDiagram
 **`Teachers`** — one per teacher login (D-40, T-47). `Phone` is the 10-digit national number, unique. `PinHash` is a PBKDF2 hash (`PasswordHasher`) of the 4–6 digit PIN; the demo teacher's comes from `Demo:TeacherPin` and the co-teachers' from `Demo:CoTeacherPin` via the seeder, never stored in clear. `FailedPinAttempts` / `PinLockedUntil`: 5 wrong PINs lock sign-in for 15 minutes. `ConsentAt` is the first-run gate: null → Welcome. It is set once by saving the greeting with the voice-consent tick (`POST /api/me/greeting`, T-61), or by `POST /api/me/welcome` when she continues without a greeting because the microphone is blocked (D-34). `GreetingAudioUrl` is `/api/audio/{id}` of the teacher's own recorded greeting (an `AudioClips` row of kind `greeting`), played first in every parent message (FR-09); null until she records one. `VoiceConsentWithdrawnAt` (T-172, D-136) is set when she withdraws her voice consent in Settings: `ConsentAt` is then null and her greeting clips are deleted, but she counts as set up. Recording a greeting again, or an admin's Clear consent, empties it.
 
 **`Classes`** — `Name` is the section as the school says it, e.g. `3A` (migration `AddClassName`, T-115; `''` when it has none), so two sections of one grade and medium tell apart in the class dropdown on Today; the seeder fills it from `data/seed/demo-class.json` only while it is empty. `Grade` (3 for the demo) and `Medium` (language of instruction, `kn`). FK `TeacherId → Teachers` (cascade). Index on `TeacherId`. `CurriculumId` (nullable, migration `ClassCurricula`, T-145, D-125) is the published `Curricula` row the class follows; null is the built-in curriculum from `data/curriculum/*.json`. It is set on `/admin/curriculum` (T-147), which refuses a curriculum missing any lesson ID the class has used in `Lessons`, `TodaysMessages`, `CatchUpPackages` or `CatchUpAssignments`. FK `CurriculumId → Curricula` restrict, so a curriculum a class follows can't be deleted. `TeacherId` is the class's **main teacher**: the name, greeting and `{teacher}` families see (D-79); who can sign in to the class is `ClassTeachers`.
+
+**"We need help"** (migration `HelpRequests`, T-181): `HelpChoice` (`couldntDo`, `audioUnclear` or `callMe`, 20 characters at most) and `HelpAt` on both `EveningMessages` and `CatchUpAssignments` hold the family's latest choice on that link, so a child's deletion and the demo Reset remove it with the message. Writes are idempotent through `ProcessedRequests` (endpoint `parent-help`). Today's "Since yesterday" and the child's history read it (`Features/Parent/HelpRequests.cs`); no level does.
 
 **`ClassTeachers`** — which teachers can sign in to a class (D-79): composite PK `(ClassId, TeacherId)`, FKs to `Classes` and `Teachers` (cascade), index on `TeacherId`. `AuthStore.GetMeAsync` lists every class of hers from here, the class she is main teacher of first (her default), and each one goes into the session cookie as its own `class_id` claim (T-115); every class route accepts any of them. The migration `ClassTeachers` adds one row per existing class for its main teacher; the seeder adds the demo class's main teacher and the co-teachers in `data/seed/demo-class.json` (`coTeachers`), and the main teacher of each of the file's `otherClasses` (Monika's 3B, T-115). `TodayOpenedAt` is when she last opened Today for this class and `TodayOpenedBefore` the last time on an earlier day (migration `TodayOpened`, T-164, D-53): together they keep the "Since yesterday" window the same all day. The API writes them through `ProcessedRequests` (endpoint `today-opened`).
 

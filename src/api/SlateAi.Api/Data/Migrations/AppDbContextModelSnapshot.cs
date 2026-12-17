@@ -302,6 +302,13 @@ namespace SlateAi.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("HelpAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("HelpChoice")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<bool?>("Helpful")
                         .HasColumnType("boolean");
 
@@ -757,6 +764,13 @@ namespace SlateAi.Api.Data.Migrations
 
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("HelpAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("HelpChoice")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<bool?>("Helpful")
                         .HasColumnType("boolean");

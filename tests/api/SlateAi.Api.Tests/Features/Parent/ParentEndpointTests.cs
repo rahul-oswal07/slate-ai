@@ -462,6 +462,46 @@ public sealed class ParentEndpointTests
     }
 
     [Fact]
+    public async Task We_need_help_keeps_one_choice_per_link_the_latest_and_a_replay_changes_nothing_T181()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+        var url = $"/api/p/{Token}/help";
+        var first = new HelpRequest(HelpChoice.CouldntDo, Guid.NewGuid());
+
+        Assert.Null((await client.GetFromJsonAsync<ParentCatchUpResponse>($"/api/p/{Token}", Ct))!.Help);
+        await client.PostAsJsonAsync(url, first, Ct);
+        await client.PostAsJsonAsync(url, new HelpRequest(HelpChoice.CallMe, Guid.NewGuid()), Ct);
+        var replay = await client.PostAsJsonAsync(url, first, Ct);
+
+        Assert.Equal("""{"choice":"callMe"}""", await replay.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HelpChoice.CallMe, (await client.GetFromJsonAsync<ParentCatchUpResponse>($"/api/p/{Token}", Ct))!.Help);
+        Assert.Empty(_parents.Answers); // it isn't the child's answer, so no level changes
+    }
+
+    [Fact]
+    public async Task We_need_help_takes_the_three_choices_only_on_a_link_that_works()
+    {
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+        async Task<HttpStatusCode> Send(string token, string? choice, Guid? id = null) =>
+            (await client.PostAsJsonAsync($"/api/p/{token}/help", new HelpRequest(choice, id ?? Guid.NewGuid()), Ct)).StatusCode;
+
+        Assert.Equal(HttpStatusCode.OK, await Send(EveningToken, HelpChoice.AudioUnclear)); // the plain message too
+        Assert.Equal(HttpStatusCode.BadRequest, await Send(Token, "my own words"));
+        Assert.Equal(HttpStatusCode.BadRequest, await Send(Token, null));
+        Assert.Equal(HttpStatusCode.BadRequest, await Send(Token, HelpChoice.CallMe, Guid.Empty));
+        Assert.Equal(HttpStatusCode.NotFound, await Send("AAAAAAAAAAAAAAAAAAAAAA", HelpChoice.CallMe));
+        _parents.Stopped[Ravi] = _clock.Now;
+        Assert.Equal(HttpStatusCode.Conflict, await Send(Token, HelpChoice.CallMe));
+        _parents.Stopped.Clear();
+        _clock.Now = _clock.Now.AddDays(15);
+        Assert.Equal(HttpStatusCode.Gone, await Send(Token, HelpChoice.CallMe));
+        Assert.Equal(HttpStatusCode.Gone, await Send(EveningToken, HelpChoice.CallMe));
+        Assert.Equal([EveningToken], _parents.Help.Keys);
+    }
+
+    [Fact]
     public async Task Recent_lessons_lists_this_childs_open_approved_links_newest_first_T183()
     {
         SentLesson Sent(string kind, int daysAgo, string token, bool approved = true, bool? done = null) => new(

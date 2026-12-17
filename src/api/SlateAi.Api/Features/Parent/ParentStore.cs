@@ -14,6 +14,7 @@ namespace SlateAi.Api.Features.Parent;
 /// <param name="TeacherNote">Her note as she typed it (T-103), or null.</param>
 /// <param name="RemovedSections">The sections she removed: "video", "note".</param>
 /// <param name="Helpful">Their latest answer to "Was this helpful?" (T-182), or null.</param>
+/// <param name="Help">Their latest choice under "We need help" (T-181), or null.</param>
 public sealed record ParentCatchUpRecord(
     Guid AssignmentId,
     Guid ChildId,
@@ -37,7 +38,8 @@ public sealed record ParentCatchUpRecord(
     string? VideoUrl = null,
     string? TeacherNote = null,
     IReadOnlyList<string>? RemovedSections = null,
-    bool? Helpful = null)
+    bool? Helpful = null,
+    string? Help = null)
 {
     /// <summary>At least one submit.</summary>
     public bool Answered => Attempts > 0;
@@ -86,6 +88,13 @@ public interface IParentStore
     Task<bool> SaveHelpfulAsync(
         string token, bool helpful, Guid clientRequestId, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Stores "We need help" on the catch-up or evening message behind the link (T-181); a later choice replaces it. A
+    /// replayed <paramref name="clientRequestId"/> changes nothing. Returns the choice now stored.
+    /// </summary>
+    Task<string> SaveHelpAsync(
+        string token, string choice, Guid clientRequestId, DateTimeOffset now, CancellationToken cancellationToken);
+
     /// <summary>Sets or clears <see cref="Child.ParentStoppedAt"/> (D-19).</summary>
     Task SetStoppedAsync(Guid childId, bool stopped, DateTimeOffset now, CancellationToken cancellationToken);
 }
@@ -109,6 +118,7 @@ public sealed class ParentStore(AppDbContext db) : IParentStore
                     p.ApprovedScriptVersion, p.TargetCompetencyIds, p.Script, p.KeyWordsKn, p.Activity, p.CheckItem,
                     p.AudioSegments, a.ExpiresAt, Stopped = c.ParentStoppedAt != null, p.VideoUrl, p.TeacherNote, p.RemovedSections,
                     a.Helpful,
+                    a.HelpChoice,
                     Attempts = db.CheckResponses.Where(r => r.AssignmentId == a.Id).Select(r => r.Attempts).FirstOrDefault(),
                     ChoiceId = db.CheckResponses.Where(r => r.AssignmentId == a.Id).Select(r => (int?)r.ChoiceId).FirstOrDefault(),
                 })
@@ -129,7 +139,8 @@ public sealed class ParentStore(AppDbContext db) : IParentStore
                 row.VideoUrl,
                 row.TeacherNote,
                 row.RemovedSections,
-                row.Helpful);
+                row.Helpful,
+                row.HelpChoice);
     }
 
     public async Task<Guid?> FindChildAsync(string token, CancellationToken cancellationToken) =>
@@ -280,11 +291,32 @@ public sealed class ParentStore(AppDbContext db) : IParentStore
         await transaction.CommitAsync(cancellationToken);
     }
 
-    public async Task<bool> SaveHelpfulAsync(
-        string token, bool helpful, Guid clientRequestId, DateTimeOffset now, CancellationToken cancellationToken)
+    public Task<bool> SaveHelpfulAsync(
+        string token, bool helpful, Guid clientRequestId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        SaveOnLinkAsync(
+            token, "helpful", clientRequestId, now,
+            catchUp => catchUp.Helpful = helpful, evening => evening.Helpful = helpful,
+            (catchUp, evening) => catchUp?.Helpful ?? evening?.Helpful ?? helpful, cancellationToken);
+
+    public Task<string> SaveHelpAsync(
+        string token, string choice, Guid clientRequestId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        SaveOnLinkAsync(
+            token, "help", clientRequestId, now,
+            catchUp => (catchUp.HelpChoice, catchUp.HelpAt) = (choice, now),
+            evening => (evening.HelpChoice, evening.HelpAt) = (choice, now),
+            (catchUp, evening) => catchUp?.HelpChoice ?? evening?.HelpChoice ?? choice, cancellationToken);
+
+    /// <summary>
+    /// Changes the catch-up or evening message behind a link, once per <paramref name="clientRequestId"/>, and returns what
+    /// is stored then.
+    /// </summary>
+    private async Task<T> SaveOnLinkAsync<T>(
+        string token, string what, Guid clientRequestId, DateTimeOffset now,
+        Action<CatchUpAssignment> onCatchUp, Action<EveningMessage> onEvening,
+        Func<CatchUpAssignment?, EveningMessage?, T> stored, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var key = $"helpful:{token}";
+        var key = $"{what}:{token}";
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
         var catchUp = await db.CatchUpAssignments.SingleOrDefaultAsync(a => a.Token == token, cancellationToken);
         var evening = catchUp is null
@@ -292,25 +324,25 @@ public sealed class ParentStore(AppDbContext db) : IParentStore
             : null;
         if (await db.ProcessedRequests.AnyAsync(r => r.ClientRequestId == clientRequestId, cancellationToken))
         {
-            return catchUp?.Helpful ?? evening?.Helpful ?? helpful;
+            return stored(catchUp, evening);
         }
 
         if (catchUp is not null)
         {
-            catchUp.Helpful = helpful;
+            onCatchUp(catchUp);
         }
         else if (evening is not null)
         {
-            evening.Helpful = helpful;
+            onEvening(evening);
         }
 
         db.ProcessedRequests.Add(new ProcessedRequest
         {
-            ClientRequestId = clientRequestId, Endpoint = "parent-helpful", CreatedAt = now,
+            ClientRequestId = clientRequestId, Endpoint = $"parent-{what}", CreatedAt = now,
         });
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return helpful;
+        return stored(catchUp, evening);
     }
 
     public async Task SetStoppedAsync(Guid childId, bool stopped, DateTimeOffset now, CancellationToken cancellationToken)

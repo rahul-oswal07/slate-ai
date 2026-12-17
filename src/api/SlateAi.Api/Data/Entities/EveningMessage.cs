@@ -40,6 +40,15 @@ public sealed class EveningMessage
     /// </summary>
     public bool? Helpful { get; set; }
 
+    /// <summary>
+    /// "We need help" (T-181): the family's latest choice on this link, one of <c>HelpChoice</c>, or null. The teacher sees
+    /// it; it never changes a level.
+    /// </summary>
+    public string? HelpChoice { get; set; }
+
+    /// <summary>When they last chose it.</summary>
+    public DateTimeOffset? HelpAt { get; set; }
+
     /// <summary>"kn", "te", "ta", "en" or "hi": the child's home language when it was sent.</summary>
     public required string Language { get; set; }
 

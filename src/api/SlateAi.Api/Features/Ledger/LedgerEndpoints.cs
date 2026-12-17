@@ -78,6 +78,9 @@ public static class LedgerEventKind
     public const string CatchUpSent = "catchUpSent";
     public const string Answered = "answered";
     public const string Stopped = "stopped";
+
+    /// <summary>"We need help" (T-181); the choice is in <see cref="LedgerEvent.Category"/>.</summary>
+    public const string Help = "help";
 }
 
 public static class LedgerEndpoints

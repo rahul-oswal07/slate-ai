@@ -1,8 +1,10 @@
+import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Icon } from '../../components/Icon'
-import { dayName } from '../missed/ledgerText'
+import type { Chapter } from '../lessons/types'
+import { dayName, lessonNames } from '../missed/ledgerText'
 import { LevelTag } from './LevelTag'
 import { mondayOf } from './usePastWeek'
 import { type FamilyUpdate, useSinceYesterday } from './useSinceYesterday'
@@ -11,10 +13,10 @@ import { type FamilyUpdate, useSinceYesterday } from './useSinceYesterday'
 const SHOWN = 4
 
 /**
- * "Since yesterday" (T-164, D-53): what families did since she last looked, the latest first; each row opens that child on
- * Missed, in the week it happened. No card when nothing happened. Today's own answers are in the table further down.
+ * "Since yesterday" (T-164, D-53): what families did since she last looked: those asking for help first (T-181), then the
+ * latest. Each row opens that child on Missed, in the week it happened. No card when nothing happened. Today's own answers are in the table further down.
  */
-export function SinceYesterdayCard({ classId, date }: { classId: string; date: string }) {
+export function SinceYesterdayCard({ classId, date, chapters }: { classId: string; date: string; chapters: Chapter[] }) {
   const { t } = useTranslation()
   const updates = useSinceYesterday(classId, date)
   // Kept per class and day, so another class starts folded again.
@@ -35,13 +37,13 @@ export function SinceYesterdayCard({ classId, date }: { classId: string; date: s
       </div>
       <ul aria-labelledby="updates-title" className="flex flex-col">
         {(all ? updates : updates.slice(0, SHOWN)).map((update) => (
-          <li key={`${update.kind} ${update.childId} ${update.date}`} className="border-t border-divider">
+          <li key={`${update.kind} ${update.childId} ${update.at}`} className="border-t border-divider">
             <Link
               to={`/missed/${update.childId}?week=${mondayOf(update.date)}`}
               className="flex min-h-target items-center gap-2 py-2 text-body text-ink"
             >
               <span className="flex flex-1 flex-col items-start gap-1">
-                <UpdateText update={update} />
+                <UpdateText update={update} chapters={chapters} />
                 {update.level && <LevelTag level={update.level} />}
               </span>
               <Icon name="chevronRight" size={18} className="shrink-0 text-ink-muted" />
@@ -58,22 +60,30 @@ export function SinceYesterdayCard({ classId, date }: { classId: string; date: s
   )
 }
 
-function UpdateText({ update }: { update: FamilyUpdate }) {
+function UpdateText({ update, chapters }: { update: FamilyUpdate; chapters: Chapter[] }) {
   const { t, i18n } = useTranslation()
-  const day = dayName(update.date, i18n.language)
-  const event =
-    update.kind === 'picture'
-      ? t('today.updates.picture', { day })
-      : update.kind === 'catchUp'
-        ? t('today.updates.catchUp')
-        : update.kind === 'reason'
-          ? t('today.updates.reason', { day, reason: t(`parent.reason.category.${update.category ?? 'other'}`) })
-          : t('today.updates.stopped')
+  const lessons = lessonNames(chapters, update.competencyIds ?? [], i18n.language).join(', ')
   return (
     <span>
       <span className="font-bold">{update.firstName}</span>
       {': '}
-      {event}
+      {eventText(t, update, dayName(update.date, i18n.language))}
+      {lessons && <span className="block text-caption text-ink-muted">{lessons}</span>}
     </span>
   )
+}
+
+function eventText(t: TFunction, update: FamilyUpdate, day: string) {
+  switch (update.kind) {
+    case 'picture':
+      return t('today.updates.picture', { day })
+    case 'catchUp':
+      return t('today.updates.catchUp')
+    case 'reason':
+      return t('today.updates.reason', { day, reason: t(`parent.reason.category.${update.category}`) })
+    case 'help':
+      return t('today.updates.help', { choice: t(`parent.help.choice.${update.category}`) })
+    case 'stopped':
+      return t('today.updates.stopped')
+  }
 }

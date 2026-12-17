@@ -8,7 +8,7 @@ using SlateAi.Api.Features.Demo;
 namespace SlateAi.Api.Features.SinceYesterday;
 
 /// <param name="Since">The start of the window (D-53).</param>
-/// <param name="Updates">What families did since then, the latest first; empty when nothing.</param>
+/// <param name="Updates">What families did since then, those asking for help first, then the latest; empty when nothing.</param>
 public sealed record SinceYesterdayResponse(DateTimeOffset Since, IReadOnlyList<FamilyUpdate> Updates);
 
 public sealed record TodayOpenedRequest(Guid ClientRequestId);
@@ -26,8 +26,8 @@ public static class SinceYesterdayEndpoints
             .WithTags("Today")
             .WithSummary("What families did since she last opened Today, and at least since the previous school day began")
             .WithDescription(
-                "Answers to a day's picture question or a catch-up's, reasons for absence and stopped messages, the latest " +
-                "first (T-164, D-53). Answers to today's own message are left out: Today shows them in its table. The window " +
+                "Answers to a day's picture question or a catch-up's, reasons for absence, stopped messages and \"We need " +
+                "help\" (T-181): help first, then the latest (T-164, D-53). Answers to today's own message are left out: Today shows them in its table. The window " +
                 "is hers for this class and stays the same all day. No family number.");
 
         app.MapPost("/api/classes/{classId:guid}/since-yesterday/opened", OpenedAsync)
@@ -61,7 +61,8 @@ public static class SinceYesterdayEndpoints
         [
             .. updates
                 .Where(u => u.Kind != UpdateKind.Picture || u.Date != today)
-                .OrderByDescending(u => u.At)
+                .OrderByDescending(u => u.Kind == UpdateKind.Help) // a family waiting for her never hides below the fold
+                .ThenByDescending(u => u.At)
                 .ThenBy(u => u.FirstName, StringComparer.Ordinal),
         ]));
     }

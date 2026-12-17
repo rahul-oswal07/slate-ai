@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AccentTitle } from '../../components/AccentWord'
 import { StarGlyph } from '../../components/StarGlyph'
+import { HelpControl } from './HelpControl'
 import { HelpfulQuestion } from './HelpfulQuestion'
 import { PrimaryButton } from './ParentParts'
 import type { ParentCatchUp } from './types'
@@ -70,6 +71,7 @@ export function DoneStep({ token, page }: { token: string; page: ParentCatchUp }
         </p>
       )}
       <HelpfulQuestion token={token} answer={page.helpful} />
+      <HelpControl token={token} teacherName={page.teacherName} choice={page.help} button />
       {finished ? (
         <output className="block text-body">{t('parent.done.closeHint')}</output>
       ) : (

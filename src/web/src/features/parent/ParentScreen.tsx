@@ -8,6 +8,7 @@ import { ActivityStep } from './ActivityStep'
 import { AnswerStep } from './AnswerStep'
 import { DoneStep } from './DoneStep'
 import { EveningView } from './EveningView'
+import { HelpControl } from './HelpControl'
 import { ListenStep } from './ListenStep'
 import { AiLabel, HomeworkCard, ParentHeader, PrimaryButton, StepDots, StopControl, StoppedView } from './ParentParts'
 import type { ParentCatchUp, ParentExpired } from './types'
@@ -152,6 +153,7 @@ function CatchUpPages({ token, page }: { token: string; page: ParentCatchUp }) {
         {step === 3 && <AnswerStep token={token} page={page} onNext={() => go(4)} />}
         {step === 4 && <DoneStep token={token} page={page} />}
         <RecentLink />
+        {step < 4 && <HelpControl token={token} teacherName={page.teacherName} choice={page.help} />}
         <StopControl token={token} childName={page.childName} />
       </div>
     </>

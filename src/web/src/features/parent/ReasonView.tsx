@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { AccentTitle } from '../../components/AccentWord'
 import { Icon, type IconName } from '../../components/Icon'
 import { useAnnounce } from '../../components/useAnnounce'
+import { HelpControl } from './HelpControl'
 import { ParentHeader, PrimaryButton, StopControl } from './ParentParts'
 import { REASON_CATEGORIES, type ParentEvening, type ReasonCategory } from './types'
 import { useReason } from './useParentPage'
@@ -139,6 +140,7 @@ export function ReasonView({
         </button>
       </div>
       <div className="px-4 pb-4">
+        <HelpControl token={token} teacherName={message.teacherName} choice={message.help} />
         <StopControl token={token} childName={message.childName} />
       </div>
     </>

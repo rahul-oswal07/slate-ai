@@ -24,6 +24,9 @@ public sealed class FakeParentStore : IParentStore
     /// <summary>"Was this helpful?" by link token (T-182).</summary>
     public Dictionary<string, bool> Helpful { get; } = [];
 
+    /// <summary>"We need help" by link token (T-181).</summary>
+    public Dictionary<string, string> Help { get; } = [];
+
     public Task<ParentCatchUpRecord?> FindCatchUpAsync(string token, CancellationToken cancellationToken)
     {
         lock (_gate)
@@ -35,6 +38,7 @@ public sealed class FakeParentStore : IParentStore
                     Attempts = Answers.SingleOrDefault(a => a.AssignmentId == record.AssignmentId)?.Attempts ?? 0,
                     ChoiceId = Answers.SingleOrDefault(a => a.AssignmentId == record.AssignmentId)?.ChoiceId,
                     Helpful = Helpful.TryGetValue(token, out var helpful) ? helpful : null,
+                    Help = Help.GetValueOrDefault(token),
                 }
                 : null);
         }
@@ -146,6 +150,20 @@ public sealed class FakeParentStore : IParentStore
             }
 
             return Task.FromResult(Helpful[token]);
+        }
+    }
+
+    public Task<string> SaveHelpAsync(
+        string token, string choice, Guid clientRequestId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            if (_processed.Add(clientRequestId))
+            {
+                Help[token] = choice;
+            }
+
+            return Task.FromResult(Help[token]);
         }
     }
 

@@ -192,6 +192,8 @@ function eventText(t: ReturnType<typeof useTranslation>['t'], event: LedgerEvent
       return t(event.outcome === 'caughtUp' ? 'missed.child.checkRight' : 'missed.child.checkPractice')
     case 'stopped':
       return t('missed.child.stopped')
+    case 'help':
+      return t('missed.child.help', { choice: t(`parent.help.choice.${event.category}`) })
   }
 }
 

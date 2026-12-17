@@ -294,7 +294,8 @@
       "picture": "answered {{day}}’s picture question",
       "catchUp": "answered the catch-up",
       "reason": "away {{day}}, {{reason}}",
-      "stopped": "the family stopped messages"
+      "stopped": "the family stopped messages",
+      "help": "needs help: {{choice}}"
     }
   },
   "sync": {
@@ -706,6 +707,18 @@
     "kept": {
       "page": "No network. This page is saved on your phone.",
       "waiting": "Waiting to send. It goes by itself when the network is back."
+    },
+    "help": {
+      "title": "We need help",
+      "body": "Tap one. {{teacher}} teacher will see it.",
+      "told": "You told {{teacher}} teacher: {{choice}}",
+      "change": "Change what you told",
+      "cancel": "Close",
+      "choice": {
+        "couldntDo": "We couldn’t do it",
+        "audioUnclear": "We didn’t understand the audio",
+        "callMe": "Please call me"
+      }
     }
   },
   "missed": {
@@ -751,7 +764,8 @@
       "awayDays_other": "Away {{count}} days: {{days}}",
       "awayCount_one": "Away {{count}} day",
       "awayCount_other": "Away {{count}} days",
-      "more": "More"
+      "more": "More",
+      "help": "asked for help: {{choice}}"
     },
     "delete": {
       "title": "Delete {{name}}’s data?",
