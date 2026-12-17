@@ -11,6 +11,13 @@ namespace SlateAi.Api.Features.CatchUps;
 /// <param name="Send">"Approve and send now" (T-117): sent to the families at once. False: the 6 pm job sends it.</param>
 public sealed record ApprovePackageRequest(Guid ClientRequestId, int ScriptVersion, bool Send = false);
 
+/// <param name="Ticked">Each catch-up she ticked, at the version she ticked.</param>
+public sealed record ApproveTogetherRequest(Guid ClientRequestId, IReadOnlyList<TickedPackage>? Ticked);
+
+/// <param name="Results">One per ticked catch-up, in the order asked: approved, changed, notReady or notFound.</param>
+/// <param name="Packages">The latest of each one that is in her class.</param>
+public sealed record ApproveTogetherResponse(IReadOnlyList<TickedResult> Results, IReadOnlyList<PackageView> Packages);
+
 /// <param name="Hint">"simpler", "shorter", or null for "Try again".</param>
 public sealed record RegeneratePackageRequest(Guid ClientRequestId, string? Hint);
 
@@ -52,6 +59,18 @@ public static class CatchUpApprovalEndpoints
                 "generating, a newer version after Simpler/Shorter, already approved or sent). Replaying the same " +
                 "clientRequestId is a no-op. send: true (\"Approve and send now\", T-117) sends it at once, whatever the " +
                 "time, and it comes back as sent; send: false leaves it approved for the 6 pm job.");
+
+        app.MapPost("/api/classes/{classId:guid}/packages/approve", ApproveTogetherAsync)
+            .RequireClassOwner()
+            .WithTags("Catch-ups")
+            .WithSummary("Approve together the catch-ups she checked (T-166, D-28)")
+            .WithDescription(
+                "Body { clientRequestId, ticked: [{ packageId, scriptVersion }] }. Each one is judged on its own by the rule " +
+                "of a single approval: ready, and at the version she ticked (guardrail 3). Always 200 with one result per " +
+                "ticked catch-up: approved, changed (a newer version, or withdrawn: she checks it again), notReady or " +
+                "notFound; those refused stay as they were. Approved ones go with the 6 pm send. Replaying the same " +
+                "clientRequestId approves nothing and says how each one stands. 400 for an empty list, over 100, or the " +
+                "same catch-up twice.");
 
         app.MapPost("/api/packages/{id:guid}/withdraw", WithdrawAsync)
             .RequireAuthorization()
@@ -148,6 +167,42 @@ public static class CatchUpApprovalEndpoints
 
         var latest = (await store.GetViewAsync(id, cancellationToken))!;
         return result == PackageChange.Conflict ? TypedResults.Conflict(latest) : TypedResults.Ok(latest);
+    }
+
+    private static async Task<Results<Ok<ApproveTogetherResponse>, ValidationProblem>> ApproveTogetherAsync(
+        Guid classId,
+        ApproveTogetherRequest request,
+        HttpContext http,
+        ICatchUpStore store,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        if (request.ClientRequestId == Guid.Empty)
+        {
+            return Required();
+        }
+
+        var ticked = request.Ticked ?? [];
+        if (ticked.Count is 0 or > ApproveTogether.Max || ticked.DistinctBy(t => t.PackageId).Count() != ticked.Count)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["ticked"] = [$"1 to {ApproveTogether.Max} catch-ups, each once."],
+            });
+        }
+
+        var results = await store.ApproveTogetherAsync(
+            classId, request.ClientRequestId, ticked, http.User.GetTeacherId()!.Value, cancellationToken);
+        var packages = new List<PackageView>();
+        foreach (var result in results.Where(r => r.Result != ApproveTogether.NotFound))
+        {
+            if (await store.GetViewAsync(result.PackageId, cancellationToken) is { } view)
+            {
+                packages.Add(StaleGenerating.Shown(view, clock.GetUtcNow()));
+            }
+        }
+
+        return TypedResults.Ok(new ApproveTogetherResponse(results, packages));
     }
 
     private static async Task<Results<Ok<PackageView>, Conflict<PackageView>, NotFound, ValidationProblem>> WithdrawAsync(

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using SlateAi.Api.Data.Entities;
 using SlateAi.Api.Features.Attendance;
 using SlateAi.Api.Features.CatchUps;
 using SlateAi.Api.Features.CatchUps.Compression;
@@ -351,6 +352,83 @@ public sealed class CatchUpApprovalEndpointTests
             (await other.PostAsJsonAsync($"/api/packages/{_packageId}/approve", new ApprovePackageRequest(Guid.NewGuid(), 2), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await anonymous.PostAsJsonAsync($"/api/packages/{_packageId}/send", new SendPackageRequest(Guid.NewGuid()), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Together_approves_only_those_ready_at_the_version_she_ticked_and_names_the_others()
+    {
+        var changed = Copy(PackageStatus.Ready, version: 3);
+        var review = Copy(PackageStatus.NeedsReview, version: 2);
+        var writing = Copy(PackageStatus.Generating, version: 2);
+        var elsewhere = Copy(PackageStatus.Ready, version: 2, classId: Guid.NewGuid());
+        var unknown = Guid.NewGuid();
+        var notTicked = Copy(PackageStatus.Ready, version: 2);
+
+        var response = await TogetherAsync(
+            Guid.NewGuid(), [_packageId, changed.Id, review.Id, writing.Id, elsewhere.Id, unknown]);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = (await response.Content.ReadFromJsonAsync<ApproveTogetherResponse>(Ct))!;
+        Assert.Equal(["approved", "changed", "notReady", "notReady", "notFound", "notFound"], body.Results.Select(r => r.Result));
+        Assert.Equal([_packageId, changed.Id, review.Id, writing.Id], body.Packages.Select(p => p.Id)); // never another class's
+        var approved = _store.Packages.Where(p => p.Status == PackageStatus.Approved).ToList();
+        Assert.Equal([_packageId], approved.Select(p => p.Id));
+        Assert.Equal((2, TeacherId), (approved[0].ApprovedScriptVersion, approved[0].ApprovedByTeacherId));
+        Assert.Equal((PackageStatus.Ready, 3), (changed.Status, changed.ScriptVersion));
+        Assert.Equal(PackageStatus.Ready, notTicked.Status);
+        Assert.All(_store.Assignments, a => Assert.Null(a.Token)); // nothing goes before the 6 pm send
+    }
+
+    [Fact]
+    public async Task Together_replayed_approves_nothing_twice_and_says_how_each_stands()
+    {
+        var second = Copy(PackageStatus.Ready, version: 2);
+        var request = Guid.NewGuid();
+        await TogetherAsync(request, [_packageId, second.Id]);
+        await PostAsync("withdraw", new WithdrawPackageRequest(Guid.NewGuid()));
+
+        var replay = (await (await TogetherAsync(request, [_packageId, second.Id])).Content.ReadFromJsonAsync<ApproveTogetherResponse>(Ct))!;
+
+        // The one she withdrew meanwhile stays withdrawn.
+        Assert.Equal(["changed", "approved"], replay.Results.Select(r => r.Result));
+        Assert.Equal(PackageStatus.Ready, _store.Packages.Single(p => p.Id == _packageId).Status);
+    }
+
+    [Fact]
+    public async Task Together_refuses_an_empty_list_the_same_one_twice_and_another_class()
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, (await TogetherAsync(Guid.NewGuid(), [])).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await TogetherAsync(Guid.NewGuid(), [_packageId, _packageId])).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await TogetherAsync(Guid.Empty, [_packageId])).StatusCode);
+
+        await using var factory = Create(new CatchUpQueue(), demo: false);
+        using var other = factory.CreateTeacherClient(Guid.NewGuid());
+        var body = new ApproveTogetherRequest(Guid.NewGuid(), [new TickedPackage(_packageId, 2)]);
+        var response = await other.PostAsJsonAsync($"/api/classes/{ClassId}/packages/approve", body, Ct);
+        Assert.False(response.IsSuccessStatusCode);
+        Assert.Equal(PackageStatus.Ready, _store.Packages.Single().Status);
+    }
+
+    private CatchUpPackage Copy(string status, int version, Guid? classId = null)
+    {
+        var from = _store.Packages[0];
+        var copy = new CatchUpPackage
+        {
+            Id = Guid.NewGuid(), ClassId = classId ?? ClassId, WeekOf = from.WeekOf, TargetCompetencyIds = from.TargetCompetencyIds,
+            TargetKey = from.TargetKey, Language = "hi", Status = status, ScriptVersion = version, Activity = from.Activity,
+            CheckItem = from.CheckItem, CreatedAt = _clock.Now, UpdatedAt = _clock.Now,
+        };
+        _store.Packages.Add(copy);
+        return copy;
+    }
+
+    private async Task<HttpResponseMessage> TogetherAsync(Guid request, IReadOnlyList<Guid> ids)
+    {
+        await using var factory = Create(new CatchUpQueue(), demo: false);
+        using var client = factory.CreateTeacherClient(ClassId, TeacherId);
+        return await client.PostAsJsonAsync(
+            $"/api/classes/{ClassId}/packages/approve",
+            new ApproveTogetherRequest(request, ids.Select(id => new TickedPackage(id, 2)).ToList()), Ct);
     }
 
     private async Task<HttpResponseMessage> PostAsync<T>(

@@ -153,6 +153,31 @@ public sealed class FakeCatchUpStore(Guid classId, TimeProvider? clock = null) :
         }
     }
 
+    public Task<IReadOnlyList<TickedResult>> ApproveTogetherAsync(
+        Guid classId, Guid clientRequestId, IReadOnlyList<TickedPackage> ticked, Guid teacherId, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            var first = _processed.Add(clientRequestId);
+            foreach (var t in ticked)
+            {
+                var p = Packages.SingleOrDefault(x => x.Id == t.PackageId);
+                if (first && p is not null && ApproveTogether.Fits(p, classId, t.ScriptVersion))
+                {
+                    p.Status = PackageStatus.Approved;
+                    p.ApprovedAt = Now();
+                    p.ApprovedByTeacherId = teacherId;
+                    p.ApprovedScriptVersion = t.ScriptVersion;
+                }
+            }
+
+            return Task.FromResult<IReadOnlyList<TickedResult>>(ticked
+                .Select(t => new TickedResult(
+                    t.PackageId, ApproveTogether.Result(Packages.SingleOrDefault(x => x.Id == t.PackageId), classId, t.ScriptVersion)))
+                .ToList());
+        }
+    }
+
     public Task<PackageChange> WithdrawAsync(Guid packageId, Guid clientRequestId, CancellationToken cancellationToken)
     {
         lock (_gate)

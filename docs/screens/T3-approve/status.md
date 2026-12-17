@@ -33,6 +33,8 @@ Spec: [`spec.md`](spec.md)
 - A failed card has **Try again** under it, which writes a new version, as on the catch-up itself (T-100).
 - A catch-up cut off while being written (a restart or deploy) shows as failed after 5 minutes, in the list and on its own screen, and Try again takes it (T-136).
 - Counts take the singular: "In Hindi · 1 child", "Sent at … · 1 family", "1 family gets them after 6 pm" (T-100).
+- **Approve the N you checked** on the Catch-ups tab approves together the ready catch-ups she opened and ticked, each at the version she ticked; they go after 6 pm. Cards she ticked say Checked. One that changed meanwhile is not approved and is named (T-166, D-28, D-57).
+- Her ticks last while the app is open; a reload or signing out forgets them (T-166).
 - **Withdraw (until 6 pm)** on an approved catch-up that hasn't gone: it waits for her tick again and the 6 pm job sends nothing. Once sent it isn't offered, and the API answers 409 (T-167, D-37).
 
 ## Known gaps and drafts

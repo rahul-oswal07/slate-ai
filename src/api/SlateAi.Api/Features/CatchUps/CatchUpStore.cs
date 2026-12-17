@@ -141,6 +141,13 @@ public interface ICatchUpStore
         Guid packageId, Guid clientRequestId, int scriptVersion, Guid teacherId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Approves together every ticked catch-up that is ready at the version she ticked (T-166); the others stay as they
+    /// are. One result per ticked one. A replay approves nothing and says how each one stands.
+    /// </summary>
+    Task<IReadOnlyList<TickedResult>> ApproveTogetherAsync(
+        Guid classId, Guid clientRequestId, IReadOnlyList<TickedPackage> ticked, Guid teacherId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Takes her approval back (T-167, D-37): an approved catch-up that hasn't gone waits for her tick again, at the same
     /// version. Anything else, sent above all, is a conflict. Approve, withdraw and send hold the same lock, and only a
     /// send queues deliveries, so a send racing this ends one way only.
@@ -331,15 +338,55 @@ public sealed class CatchUpStore(AppDbContext db, TimeProvider clock) : ICatchUp
         }
 
         var now = clock.GetUtcNow();
+        Approve(package, scriptVersion, teacherId, now);
+        Processed(clientRequestId, "package-approve", now);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return PackageChange.Applied;
+    }
+
+    public async Task<IReadOnlyList<TickedResult>> ApproveTogetherAsync(
+        Guid classId, Guid clientRequestId, IReadOnlyList<TickedPackage> ticked, Guid teacherId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // Always in the same order, so two of these requests can't wait for each other.
+        foreach (var id in ticked.Select(t => t.PackageId).Order())
+        {
+            await LockAsync(id, cancellationToken);
+        }
+
+        var ids = ticked.Select(t => t.PackageId).ToList();
+        var packages = await db.CatchUpPackages.Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, cancellationToken);
+        if (!await db.ProcessedRequests.AnyAsync(r => r.ClientRequestId == clientRequestId, cancellationToken))
+        {
+            var now = clock.GetUtcNow();
+            foreach (var t in ticked)
+            {
+                if (packages.GetValueOrDefault(t.PackageId) is { } package && ApproveTogether.Fits(package, classId, t.ScriptVersion))
+                {
+                    Approve(package, t.ScriptVersion, teacherId, now);
+                }
+            }
+
+            Processed(clientRequestId, "packages-approve", now);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return ticked
+            .Select(t => new TickedResult(
+                t.PackageId, ApproveTogether.Result(packages.GetValueOrDefault(t.PackageId), classId, t.ScriptVersion)))
+            .ToList();
+    }
+
+    /// <summary>The one place an approval is written: bound to the version she ticked (guardrail 3).</summary>
+    private static void Approve(CatchUpPackage package, int scriptVersion, Guid teacherId, DateTimeOffset now)
+    {
         package.Status = PackageStatus.Approved;
         package.ApprovedAt = now;
         package.ApprovedByTeacherId = teacherId;
         package.ApprovedScriptVersion = scriptVersion;
         package.UpdatedAt = now;
-        Processed(clientRequestId, "package-approve", now);
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return PackageChange.Applied;
     }
 
     public async Task<PackageChange> WithdrawAsync(Guid packageId, Guid clientRequestId, CancellationToken cancellationToken)
@@ -548,9 +595,15 @@ public sealed class CatchUpStore(AppDbContext db, TimeProvider clock) : ICatchUp
         Guid packageId, CancellationToken cancellationToken)
     {
         var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var key = $"package:{packageId}";
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
+        await LockAsync(packageId, cancellationToken);
         return transaction;
+    }
+
+    /// <summary>One change to a catch-up at a time, until the transaction ends.</summary>
+    private Task<int> LockAsync(Guid packageId, CancellationToken cancellationToken)
+    {
+        var key = $"package:{packageId}";
+        return db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", cancellationToken);
     }
 
     private void Processed(Guid clientRequestId, string endpoint, DateTimeOffset now) =>

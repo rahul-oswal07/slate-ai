@@ -143,4 +143,55 @@ describe('ApproveScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load.')
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
   })
+
+  it('Approve the N you checked counts only ready ones ticked at their current version, and approves them together (T-166)', async () => {
+    let packages = [
+      pkg(),
+      pkg({ id: 'pkg-hi', language: 'hi' }),
+      pkg({ id: 'pkg-kn', language: 'kn', status: 'needsReview' }),
+      pkg({ id: 'pkg-ta', language: 'ta', status: 'generating' }),
+    ]
+    const approveUrl = `POST /api/classes/${teacher.classId}/packages/approve`
+    const calls = setup(() => ({ status: 200, body: week(...packages) }), {
+      [approveUrl]: () => {
+        packages = packages.map((p) => (p.id === 'pkg-te' ? { ...p, status: 'approved' } : p))
+        return { status: 200, body: { results: [{ packageId: 'pkg-te', result: 'approved' }], packages: packages.slice(0, 1) } }
+      },
+    })
+    renderApp('/approve?tab=catch-ups')
+
+    expect(await screen.findByRole('button', { name: 'Approve the 0 you checked' })).toBeDisabled()
+    expect(screen.getByText('Open each one and tick the Kannada summary first.')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('link', { name: /^In Telugu/ }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'I’ve checked the Kannada summary' }))
+    await userEvent.click(screen.getByRole('link', { name: '‹ Back' }))
+
+    expect(await screen.findByRole('link', { name: /^In Telugu .*Checked/ })).toBeInTheDocument()
+    expect(screen.getByText('Goes after 6 pm. 1 more to check. Open “Needs review” ones one at a time.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Approve the 1 you checked' }))
+
+    expect(await screen.findByText('1 approved. Goes after 6 pm.', { selector: 'output' })).toBeInTheDocument()
+    expect(calls.find((c) => c.key === approveUrl)?.body).toMatchObject({ ticked: [{ packageId: 'pkg-te', scriptVersion: 2 }] })
+    expect(screen.getByRole('button', { name: 'Approve the 0 you checked' })).toBeDisabled()
+  })
+
+  it('names a checked one that changed meanwhile, and its tick no longer counts (T-166)', async () => {
+    let packages = [pkg()]
+    setup(() => ({ status: 200, body: week(...packages) }), {
+      [`POST /api/classes/${teacher.classId}/packages/approve`]: () => {
+        packages = [pkg({ scriptVersion: 3 })]
+        return { status: 200, body: { results: [{ packageId: 'pkg-te', result: 'changed' }], packages } }
+      },
+    })
+    renderApp('/approve/pkg-te')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'I’ve checked the Kannada summary' }))
+    await userEvent.click(screen.getByRole('link', { name: '‹ Back' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve the 1 you checked' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('1 not approved')
+    expect(alert).toHaveTextContent('In Telugu · 2 children: it changed after you checked it. Open it and check again.')
+    expect(screen.getByRole('button', { name: 'Approve the 0 you checked' })).toBeDisabled()
+  })
 })

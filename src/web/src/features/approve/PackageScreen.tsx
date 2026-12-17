@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { ApiError, NetworkError } from '../../api/client'
@@ -13,12 +13,14 @@ import { CatchUpSections } from './CatchUpSections'
 import { StatusTag } from './StatusTag'
 import type { CatchUpPackage, CompressionItem } from './types'
 import { useApprove, usePackages, useRegenerate, useWithdraw } from './usePackages'
+import { useTicks } from './useTicks'
 
 /**
  * T3 Approve, detail: the same sections and editing as today's message (T-103: concept with the player and the Kannada
  * summary, activity, video, picture question, her note), "Why this", tick, Approve (bound to the script version she
  * ticked: a new version, from Simpler / Shorter or her own edit, clears the tick). Needs review blocks Approve and says
- * why in numbers. Until it is sent she can withdraw her approval (T-167, D-37). Bulk approve is roadmap (D-70).
+ * why in numbers. Until it is sent she can withdraw her approval (T-167, D-37). The list counts her ticks, to approve
+ * several together (T-166).
  */
 export function PackageScreen() {
   const { id = '' } = useParams()
@@ -63,8 +65,8 @@ function PackageDetail({ pkg, classId }: { pkg: CatchUpPackage; classId: string 
   const withdraw = useWithdraw(classId)
   const chapters = useCurriculum().data?.chapters ?? []
   // The tick belongs to the version she read: a new version (Simpler / Shorter) clears it (T3, D-09).
-  const [tickedVersion, setTickedVersion] = useState<number | null>(null)
-  const ticked = tickedVersion === pkg.scriptVersion
+  const { isTicked, setTicked } = useTicks(classId)
+  const ticked = isTicked(pkg)
   const previous = useRef(pkg.status)
 
   useEffect(() => {
@@ -81,7 +83,7 @@ function PackageDetail({ pkg, classId }: { pkg: CatchUpPackage; classId: string 
   const error = approve.error ?? regenerate.error
 
   function startRegenerate(hint: 'simpler' | 'shorter' | null) {
-    setTickedVersion(null)
+    setTicked(pkg, false)
     announce(t('approve.announce.regenStarted'))
     regenerate.mutate({ id: pkg.id, hint })
   }
@@ -96,7 +98,7 @@ function PackageDetail({ pkg, classId }: { pkg: CatchUpPackage; classId: string 
 
   // Her tick goes with the approval: the version is the same, but she ticks again before approving (guardrail 3).
   function withdrawThis() {
-    setTickedVersion(null)
+    setTicked(pkg, false)
     withdraw.mutate(pkg.id, { onSuccess: () => announce(t('approve.announce.withdrawn')) })
   }
 
@@ -191,7 +193,7 @@ function PackageDetail({ pkg, classId }: { pkg: CatchUpPackage; classId: string 
               className="size-6 accent-primary"
               checked={ticked}
               disabled={busy}
-              onChange={(e) => setTickedVersion(e.target.checked ? pkg.scriptVersion : null)}
+              onChange={(e) => setTicked(pkg, e.target.checked)}
             />
             {t('approve.pkg.tick')}
           </label>
