@@ -7,6 +7,7 @@ using SlateAi.Api.Curriculum;
 using SlateAi.Api.Features.Attendance;
 using SlateAi.Api.Features.EveningMessages;
 using SlateAi.Api.Features.Lessons;
+using SlateAi.Api.Features.Lessons.Voice;
 using SlateAi.Api.Features.TodaysMessage;
 using SlateAi.Api.Tests.Features.EveningMessages;
 using SlateAi.Api.Tests.Features.TodaysMessage;
@@ -242,12 +243,47 @@ public sealed class VoiceUploadEndpointTests
         await WaitForMatchAsync(client);
 
         await client.PutAsJsonAsync(DayUrl, new SaveLessonRequest(Guid.NewGuid(), ["M3.ADD.CARRY"], "voice"), Ct);
-        // "Change" after confirming is not a new case: there is no A1 match left to compare with.
-        await client.PutAsJsonAsync(DayUrl, new SaveLessonRequest(Guid.NewGuid(), ["M3.SUB.NOBORROW"], "picked"), Ct);
 
         var saved = Assert.Single(_store.Feedback).Feedback;
         Assert.Equal(LessonFeedbackBuilder.Accepted, saved.Outcome);
         Assert.Equal(["M3.ADD.CARRY"], saved.ChosenCompetencyIds);
+    }
+
+    [Fact]
+    public async Task A_change_after_confirming_corrects_the_notes_case_so_there_is_still_one()
+    {
+        // T-190: she confirmed A1's match, then saw it was wrong. Two cases for one note would contradict each other.
+        await using var factory = Create();
+        using var client = factory.CreateTeacherClient(ClassId);
+        await UploadAsync(client, Guid.NewGuid());
+        var match = (await WaitForMatchAsync(client)).Lesson!;
+        await client.PutAsJsonAsync(DayUrl, new SaveLessonRequest(Guid.NewGuid(), ["M3.ADD.CARRY"], "voice"), Ct);
+        var id = _store.Feedback.Single().Id;
+
+        var change = new SaveLessonRequest(Guid.NewGuid(), ["M3.SUB.NOBORROW"], "picked");
+        await client.PutAsJsonAsync(DayUrl, change, Ct);
+        await client.PutAsJsonAsync(DayUrl, change, Ct);
+
+        var saved = Assert.Single(_store.Feedback);
+        Assert.Equal(id, saved.Id);
+        Assert.Equal((LessonFeedbackBuilder.Replaced, "picked"), (saved.Feedback.Outcome, saved.Feedback.ConfirmedVia));
+        Assert.Equal(["M3.ADD.CARRY"], saved.Feedback.MatchedCompetencyIds);
+        Assert.Equal(["M3.SUB.NOBORROW"], saved.Feedback.ChosenCompetencyIds);
+        Assert.Equal((0.9, match.SummaryKn), (saved.Feedback.Confidence, saved.Feedback.SummaryKn));
+    }
+
+    [Fact]
+    public async Task A_change_after_a_note_that_matched_nothing_saves_no_case()
+    {
+        await _store.StartVoiceAsync(ClassId, Guid.NewGuid(), Today, _clock.Now, false, Ct);
+        await _store.SaveMappingAsync(ClassId, Today, _clock.Now, A1Validator.Unclear("fallback:no-speech"), Ct);
+        await using var factory = Create();
+        using var client = factory.CreateTeacherClient(ClassId);
+
+        await client.PutAsJsonAsync(DayUrl, new SaveLessonRequest(Guid.NewGuid(), ["M3.ADD.CARRY"], "picked"), Ct);
+        await client.PutAsJsonAsync(DayUrl, new SaveLessonRequest(Guid.NewGuid(), ["M3.SUB.NOBORROW"], "picked"), Ct);
+
+        Assert.Empty(_store.Feedback);
     }
 
     [Fact]

@@ -12,7 +12,7 @@ Spec: [`spec.md`](spec.md)
 - Confirming a lesson that starts today's message opens Approve → Today's message by itself; offline, or with no answer in 4 s, she goes to Today (T-108).
 - The "What you said" card says **What I heard: "…"** with A1's summary in her language, and **Matched in the book:** the pages of the lessons A1 matched (the two choices, for a low match), so she sees why the AI chose them (T-102).
 - What I heard is A1's stored summary of her note; the transcript is never stored or shown (T-102).
-- Confirming over A1's match, from the matched list or from the lesson list, saves what A1 matched and what she chose as an A1 eval case (T-102).
+- Confirming over A1's match, from the matched list or from the lesson list, saves what A1 matched and what she chose as an A1 eval case (T-102). A later Change corrects the same case (T-190).
 
 ## Known gaps and drafts
 

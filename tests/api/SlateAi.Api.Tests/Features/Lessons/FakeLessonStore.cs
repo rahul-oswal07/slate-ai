@@ -53,17 +53,37 @@ public sealed class FakeLessonStore : ILessonStore
         {
             if (_processed.Add(clientRequestId))
             {
-                if (feedback is not null
-                    && Lessons.GetValueOrDefault(date) is { Status: LessonValues.Mapped or LessonValues.Low } lesson
-                    && lesson.MappingStartedAt == feedback.MappingStartedAt)
+                var lesson = Lessons.GetValueOrDefault(date);
+                if (feedback is not null && lesson?.MappingStartedAt == feedback.MappingStartedAt)
                 {
-                    Feedback.Add(new SavedLessonFeedback(Guid.NewGuid(), classId, DateTimeOffset.UnixEpoch, feedback));
+                    var saved = Feedback.FindIndex(f => f.Feedback.Date == date && f.Feedback.MappingStartedAt == feedback.MappingStartedAt);
+                    if (saved >= 0)
+                    {
+                        Feedback[saved] = Feedback[saved] with { Feedback = feedback };
+                    }
+                    else if (lesson.Status is LessonValues.Mapped or LessonValues.Low)
+                    {
+                        Feedback.Add(new SavedLessonFeedback(Guid.NewGuid(), classId, DateTimeOffset.UnixEpoch, feedback));
+                    }
                 }
 
-                Lessons[date] = new LessonRecord(competencyIds, source, LessonValues.Confirmed);
+                // Like the real one: what the note gave (its start, A1's summary) stays on the day's row.
+                Lessons[date] = lesson is null
+                    ? new LessonRecord(competencyIds, source, LessonValues.Confirmed)
+                    : lesson with { CompetencyIds = competencyIds, Source = source, Status = LessonValues.Confirmed };
             }
 
             return Task.FromResult(Lessons[date]);
+        }
+    }
+
+    public Task<LessonFeedbackRecord?> FindFeedbackAsync(
+        Guid classId, DateOnly date, DateTimeOffset mappingStartedAt, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(
+                Feedback.FirstOrDefault(f => f.Feedback.Date == date && f.Feedback.MappingStartedAt == mappingStartedAt)?.Feedback);
         }
     }
 
