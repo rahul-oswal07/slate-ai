@@ -16,7 +16,7 @@ Linked from nowhere, and open only to a signed-in admin: a teacher whose phone i
 
 ## Requirements
 
-No FR of its own. Rules in D-83 and D-131; built behaviour in T-66, T-67, T-68 (`archive/tasks-until-2026-11-15.md`), T-94 (lesson links, D-106), T-118 (children and their WhatsApp numbers, D-110), T-122 (home language, D-113), T-130 (links to the demo children's family phones), T-133 (clear a teacher's voice consent, D-44) T-134 (the demo's past-day switch, D-120) and T-142 (a link to the demo's Under the hood, `/demo/ai`).
+No FR of its own. Rules in D-83 and D-131; built behaviour in T-66, T-67, T-68 (`archive/tasks-until-2026-11-15.md`), T-94 (lesson links, D-106), T-118 (children and their WhatsApp numbers, D-110), T-122 (home language, D-113), T-152 (add, edit, move, remove and import children), T-130 (links to the demo children's family phones), T-133 (clear a teacher's voice consent, D-44) T-134 (the demo's past-day switch, D-120) and T-142 (a link to the demo's Under the hood, `/demo/ai`).
 
 ## Decisions cited
 

@@ -80,7 +80,10 @@ public sealed class WeeklyStarStore(AppDbContext db, TimeProvider clock) : IWeek
         // The 6 pm job and a demo send can overlap; the lock plus the (ChildId, WeekOf) index keep it to one each.
         await using var transaction = await LockAsync($"weekly-star:{classId}:{weekOf:yyyy-MM-dd}", cancellationToken);
         var approved = await GetApprovedVersionAsync(classId, cancellationToken);
-        var sent = await GetSentChildIdsAsync(classId, weekOf, cancellationToken);
+        // By child, not by class: one who moved here this week (T-152) may have had the old class's star already.
+        var childIds = messages.Select(m => m.ChildId).ToList();
+        var sent = (await db.WeeklyStarMessages.Where(m => m.WeekOf == weekOf && childIds.Contains(m.ChildId))
+            .Select(m => m.ChildId).ToListAsync(cancellationToken)).ToHashSet();
         var now = clock.GetUtcNow();
         var added = 0;
         foreach (var message in messages.Where(m => m.Version == approved && !sent.Contains(m.ChildId)))

@@ -64,6 +64,8 @@ public static class AttendanceDay
                 waiting ? options.ArrivesAt : null, waiting ? options.RetryAt : null, [], roster, demoDayOff);
         }
 
+        // Past registers keep a child who moved to another class (T-152); the card only knows today's roster.
+        var inClass = roster.Select(c => c.Id).ToHashSet();
         var fromSats = rows.Any(r => r.Source == AttendanceSources.Sats);
         return new AttendanceDayResponse(
             date,
@@ -73,7 +75,7 @@ public static class AttendanceDay
             SatsDiffers: !fromSats && rows.Any(r => r.SourcePresent is { } sats && sats != r.Present),
             SyncAt: null,
             RetryAt: null,
-            rows.Where(r => !r.Present).Select(r => r.ChildId).ToList(),
+            rows.Where(r => !r.Present && inClass.Contains(r.ChildId)).Select(r => r.ChildId).ToList(),
             roster,
             demoDayOff);
     }

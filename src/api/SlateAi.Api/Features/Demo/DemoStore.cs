@@ -148,9 +148,11 @@ public sealed class DemoStore(AppDbContext db) : IDemoStore
         // Children first: their rows cascade (attendance, evening messages, catch-up links and answers, reasons, buddy
         // cards). Packages cascade their own audio; shared clips (the disclosure) have no package and stay.
         // Numbers saved on the admin page come back on the re-created children, both of them (T-118, T-140, D-110).
-        // Not tracked: the same children are added back below with the same IDs.
+        // Not tracked: the same children are added back below with the same IDs. One moved to another class (T-152) comes
+        // back too, or adding her again would fail.
+        var seedIds = reset.Seed.Children.Select(c => c.Id).ToList();
         var saved = (await db.Children.AsNoTracking()
-                .Where(c => c.ClassId == classId && (c.ParentPhoneSetAt != null || c.ParentPhone2SetAt != null))
+                .Where(c => (c.ClassId == classId || seedIds.Contains(c.Id)) && (c.ParentPhoneSetAt != null || c.ParentPhone2SetAt != null))
                 .Select(c => new
                 {
                     c.Id,
@@ -164,12 +166,12 @@ public sealed class DemoStore(AppDbContext db) : IDemoStore
 
         // So do home languages changed there (T-122, D-113).
         var languages = (await db.Children.AsNoTracking()
-                .Where(c => c.ClassId == classId && c.HomeLanguageSetAt != null)
+                .Where(c => (c.ClassId == classId || seedIds.Contains(c.Id)) && c.HomeLanguageSetAt != null)
                 .Select(c => new { c.Id, c.HomeLanguage, SetAt = c.HomeLanguageSetAt!.Value })
                 .ToListAsync(cancellationToken))
             .ToDictionary(c => c.Id, c => new SavedLanguage(c.HomeLanguage, c.SetAt));
         await db.PacingDecisions.Where(d => d.ClassId == classId).ExecuteDeleteAsync(cancellationToken);
-        await db.Children.Where(c => c.ClassId == classId).ExecuteDeleteAsync(cancellationToken);
+        await db.Children.Where(c => c.ClassId == classId || seedIds.Contains(c.Id)).ExecuteDeleteAsync(cancellationToken);
         await db.CatchUpPackages.Where(p => p.ClassId == classId).ExecuteDeleteAsync(cancellationToken);
         await db.Attendance.Where(a => a.ClassId == classId).ExecuteDeleteAsync(cancellationToken);
         await db.LessonAudios.Where(l => l.ClassId == classId).ExecuteDeleteAsync(cancellationToken); // unticked again (T-62)

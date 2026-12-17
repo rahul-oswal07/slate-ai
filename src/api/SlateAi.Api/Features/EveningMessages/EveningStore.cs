@@ -321,7 +321,10 @@ public sealed class EveningStore(AppDbContext db, TimeProvider clock) : IEvening
     {
         // The 6 pm job and a demo send can overlap; the lock plus the (ChildId, Date) index keep it to one each.
         await using var transaction = await LockAsync($"evening:{classId}:{date:yyyy-MM-dd}", cancellationToken);
-        var sent = await GetSentChildIdsAsync(classId, date, cancellationToken);
+        // By child, not by class: one who moved here today (T-152) may have had the old class's message already.
+        var childIds = messages.Select(m => m.ChildId).ToList();
+        var sent = (await db.EveningMessages.Where(m => m.Date == date && childIds.Contains(m.ChildId))
+            .Select(m => m.ChildId).ToListAsync(cancellationToken)).ToHashSet();
         // Guardrail 3 again, under today's message's own lock: an edit or a new draft between the plan and now clears its
         // approval, and then the family gets the plain message instead.
         var todaysId = messages.Select(m => m.TodaysMessageId).FirstOrDefault(id => id is not null);

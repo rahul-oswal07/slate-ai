@@ -169,7 +169,8 @@ export interface AdminChild {
  * on), whose children each have a simulated family phone at `/demo/family/:childId` (T-130).
  */
 export interface AdminChildren {
-  classes: { id: string; label: string; demo: boolean; children: AdminChild[] }[]
+  /** `name` ("3A", T-150) is empty for a class that has none, and absent from a response cached before it existed. */
+  classes: { id: string; label: string; name?: string; demo: boolean; children: AdminChild[] }[]
 }
 
 /** Every class's children and their WhatsApp numbers (T-118, D-110). */

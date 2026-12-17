@@ -17,7 +17,9 @@ public sealed record AdminChild(
 
 /// <param name="Label">"Shobha · Grade 3": the main teacher and grade.</param>
 /// <param name="Demo">The demo class, with the demo on: each child has a simulated family phone at <c>/demo/family/{id}</c> (T-130).</param>
-public sealed record AdminChildrenClass(Guid Id, string Label, IReadOnlyList<AdminChild> Children, bool Demo = false);
+/// <param name="Name">"3A" (T-150); empty for a class that has none yet.</param>
+public sealed record AdminChildrenClass(
+    Guid Id, string Label, IReadOnlyList<AdminChild> Children, bool Demo = false, string Name = "");
 
 public sealed record AdminChildrenResponse(IReadOnlyList<AdminChildrenClass> Classes);
 
@@ -68,6 +70,7 @@ public static class AdminChildEndpoints
                 "it (evening message, today's message, lesson audio, catch-ups); what was already made keeps its language. " +
                 "Kept across the demo Reset. Sends nothing. Idempotent per clientRequestId. 400 for another language, 404 " +
                 "for an unknown child. Admin only (D-131).");
+        app.MapAdminRosterEndpoints();
         return app;
     }
 
@@ -86,7 +89,7 @@ public static class AdminChildEndpoints
         AdminEndpoints.NoStore(http);
         return TypedResults.Ok(new AdminChildrenResponse(classes
             .Select(c => new AdminChildrenClass(
-                c.Id, $"{c.TeacherName} · Grade {c.Grade}", c.Children.Select(r => View(r)).ToList(), c.Id == demoClassId))
+                c.Id, $"{c.TeacherName} · Grade {c.Grade}", c.Children.Select(r => View(r)).ToList(), c.Id == demoClassId, c.Name))
             .ToList()));
     }
 

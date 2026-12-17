@@ -22,7 +22,10 @@ Spec: [`spec.md`](spec.md)
 - A number saved there is stored as E.164 (a 10-digit Indian mobile gets +91), is the only kind WhatsApp dials, and survives the demo Reset (both numbers); seeded numbers are never shown (T-118, T-140).
 - Each child's home language can be changed there too, from a picker of Kannada, English, Telugu, Tamil and Hindi that saves on change. A changed language shows "Changed here", is used for everything made or sent after it, and survives the demo Reset. What was already made keeps its language (T-122, D-113).
 - In the demo class, each child on the children page links to their simulated family phone, `/demo/family/<id>`. Other classes have no link, and with the demo off neither does the demo class (T-130).
-- The kn, te, ta and hi strings of the children page are drafts for Monika (T-118, T-122, T-130).
+- **Add child**, **Edit child** (name, roll number, class) and **Remove** on the children page. A roll number is unique in a class. Another class moves the child at once; registers, lessons and messages from before stay with the old class. Remove asks first and then deletes everything about the child (FR-15). A new child starts without consent, so nothing is sent yet (T-152).
+- **Import a class list** per class from a CSV (roll number, first name, home language as a code or name, Number 1, Number 2; header optional, at most 200 rows): every row is shown with its problems before anything is saved, and a row with a problem is left out only by choice (T-152).
+- The demo Reset puts the demo class back to the seed's children, including one who was moved; children added to it are removed (T-152).
+- The kn, te, ta and hi strings of the children page are drafts for Monika (T-118, T-122, T-130, T-152).
 - **Classes** (`/admin/classes`): every class with its grade, medium, curriculum, number of children and teachers. New class; edit the name, medium, teachers and main teacher (the one families see named); the grade is chosen once. Names are unique within a grade and medium. Only a class with no children and nothing recorded can be deleted (T-150).
 - A teacher taken off a class can't open it from her next request, and one added can, without signing in again (T-150).
 - The kn, te, ta and hi strings of the classes page are drafts for Monika (T-150).
