@@ -11,3 +11,9 @@ export function nudgeText(t: TFunction, nudge: PacingNudge, chapters: Chapter[],
     ? t('week.nudge', { ...values, next: lessonNames(chapters, [nudge.nextCompetencyId], language)[0] })
     : t('week.nudgeNoNext', values)
 }
+
+/** The same counts for a past week (T-170), without the advice for "next week". */
+export function pastNudgeText(t: TFunction, nudge: PacingNudge, chapters: Chapter[], language: string) {
+  const lesson = lessonNames(chapters, nudge.competencyIds, language).join(', ')
+  return t('pastWeek.nudge', { n: nudge.n, total: nudge.total, lesson })
+}

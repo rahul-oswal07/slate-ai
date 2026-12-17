@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { initI18n } from '../../i18n'
 import { saveSnapshot } from '../../offline/db'
 import { fakeApi, renderApp, teacher } from '../../test/renderApp'
+import { istToday } from '../today/schoolTime'
 import { curriculum, ledger } from './fixtures'
 import type { Ledger } from './types'
 
@@ -147,5 +148,42 @@ describe('MissedScreen (T4)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Back today' })).toHaveFocus()
     const nav = screen.getByRole('navigation', { name: 'Main' })
     expect(within(nav).getByRole('link', { name: /^Back today/ })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('a past week: that week’s ledger, its words, and the child’s page for that week without Delete (T-170)', async () => {
+    const past = `GET /api/classes/${teacher.classId}/ledger?week=2026-10-19`
+    const calls = fakeApi({
+      'GET /api/me': () => ({ status: 200, body: teacher }),
+      [`GET /api/classes/${teacher.classId}/curriculum`]: () => ({ status: 200, body: curriculum }),
+      [`GET /api/classes/${teacher.classId}/packages`]: () => ({ status: 200, body: { weekOf: '2026-10-19', packages: [] } }),
+      [ledgerUrl]: () => ({ status: 200, body: ledger({ weekOf: istToday(), children: [], firstWeekOf: '2026-10-12' }) }),
+      [past]: () => ({ status: 200, body: ledger({ firstWeekOf: '2026-10-12' }) }),
+    })
+    renderApp('/missed?week=2026-10-19')
+
+    expect(await screen.findByRole('button', { name: 'Absent that week · 2' })).toBeInTheDocument()
+    expect(screen.getByText('A past week: to look at only.')).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Children that week: days away, lessons missed and level' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('link', { name: 'Ravi' }))
+    expect(await screen.findByRole('heading', { name: /^Week of .*19/ })).toBeInTheDocument()
+    expect(screen.queryByText('More')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('link', { name: 'Back' }))
+    expect(await screen.findByRole('button', { name: 'Absent that week · 2' })).toBeInTheDocument()
+    expect(calls.every((c) => c.key.startsWith('GET '))).toBe(true)
+  })
+
+  it('a past week with nothing missed says so (T-170)', async () => {
+    const none = ledger({ lessons: [], children: ledger().children.map((c) => ({ ...c, daysAwayThisWeek: 0 })) })
+    fakeApi({
+      'GET /api/me': () => ({ status: 200, body: teacher }),
+      [ledgerUrl]: () => ({ status: 200, body: ledger({ firstWeekOf: '2026-10-12' }) }),
+      [`${ledgerUrl}?week=2026-10-19`]: () => ({ status: 200, body: none }),
+    })
+    renderApp('/missed?week=2026-10-19')
+
+    expect(await screen.findByText('No missed lessons that week.')).toBeInTheDocument()
   })
 })

@@ -10,7 +10,8 @@ Spec: [`spec.md`](spec.md)
 - Week opens with one headline, "6 away · 4 got it · 2 need help", with the level icons and colours: children away this week and how many of them got their catch-up or need help, counted in the web app from the ledger (T-99, D-130). No headline when the ledger can't load.
 - The return-speed chart hides a length of absence nobody had this week or last; the reasons card hides a reason nobody gave (T-99).
 - The stars card is one line, "N earned a star" (the current week: "N on track so far"), with See all opening, in roll order, the children present on every school day of the week shown, the hint and the rule. N is the class count; nothing per child and no totals over weeks (D-118, T-125, T-99, D-130).
-- In the demo class, arrows around Week's date range step a week back or forward, and tapping the range opens the calendar (T-134, D-120).
+- Every class can look back a week at a time (T-170), to its first week with a register: that week's numbers and stars, and the recap choice she made, which can't be changed afterwards.
+- In the demo class with the past-day switch on, arrows around Week's date range step a week back or forward, and tapping the range opens the calendar (T-134, D-120).
 
 ## Known gaps and drafts
 

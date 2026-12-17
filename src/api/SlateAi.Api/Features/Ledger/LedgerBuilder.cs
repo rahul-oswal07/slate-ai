@@ -9,6 +9,21 @@ namespace SlateAi.Api.Features.Ledger;
 /// </summary>
 public static class LedgerBuilder
 {
+    /// <summary>
+    /// The ledger as it stood at the end of <paramref name="date"/>'s week (T-170): registers and lessons after that Sunday
+    /// don't count. A missed lesson keeps its status as it is now, so she sees where each one ended.
+    /// </summary>
+    public static LedgerResponse BuildPastWeek(Guid classId, LedgerData data, DateOnly date)
+    {
+        var sunday = CompressionPlanner.Week(date).From.AddDays(6);
+        var then = data with
+        {
+            Register = data.Register.Where(r => r.Date <= sunday).ToList(),
+            Lessons = data.Lessons.Where(l => l.Date <= sunday).ToList(),
+        };
+        return Build(classId, then, sunday);
+    }
+
     /// <param name="today">The school day (IST) that "this week" ends on; defaults to the latest register day.</param>
     public static LedgerResponse Build(Guid classId, LedgerData data, DateOnly? today = null)
     {
@@ -49,7 +64,8 @@ public static class LedgerBuilder
         var returnSpeed = latest is { } day ? AbsenceSpells.Summarise(allSpells, day) : null;
         var weekLessons = data.Lessons.Where(l => ThisWeek(l.Date)).OrderBy(l => l.Date)
             .Select(l => new LedgerLesson(l.Id, l.Date, l.CompetencyIds)).ToList();
-        return new LedgerResponse(classId, latest, returnSpeed, rows, weekOf, weekLessons);
+        DateOnly? firstWeekOf = data.Register.Count > 0 ? CompressionPlanner.Week(data.Register.Min(r => r.Date)).From : null;
+        return new LedgerResponse(classId, latest, returnSpeed, rows, weekOf, weekLessons, firstWeekOf);
     }
 
     /// <summary>

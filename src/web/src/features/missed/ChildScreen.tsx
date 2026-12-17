@@ -13,16 +13,19 @@ import { ChannelTag, MissedLessonChip } from './LedgerTags'
 import { childLevel, lessonLevel } from './levels'
 import type { LedgerChild, LedgerEvent } from './types'
 import { useDeleteChild, useLedger } from './useLedger'
+import { shortDate, usePastWeek } from '../today/usePastWeek'
 
 /**
  * T4 child history: this week's events, each with its day (B-27), and the "Child's data" delete (FR-15). No
- * evening-message event (D-36); reasons show as a category "from the parent", teacher only (FR-21).
+ * evening-message event (D-36); reasons show as a category "from the parent", teacher only (FR-21). Opened from a past
+ * week (T-170) it shows that week, to look at only: no delete.
  */
 export function ChildScreen() {
   const { t } = useTranslation()
   const { childId = '' } = useParams()
   const classId = useClassId()
-  const ledger = useLedger(classId)
+  const { week: past, search } = usePastWeek()
+  const ledger = useLedger(classId, past)
   const chapters = useCurriculum().data?.chapters ?? []
   const child = ledger.data?.children.find((c) => c.childId === childId)
 
@@ -30,7 +33,7 @@ export function ChildScreen() {
     <section className="flex flex-col">
       <header className="flex items-center gap-2 border-b border-border bg-surface px-2 py-2">
         <Link
-          to="/missed"
+          to={`/missed${search}`}
           aria-label={t('common.back')}
           className="flex min-h-target min-w-target items-center justify-center rounded-md text-ink"
         >
@@ -39,7 +42,7 @@ export function ChildScreen() {
         {child ? <ChildTitle name={child.firstName} /> : null}
       </header>
       {child && ledger.data ? (
-        <ChildDetails classId={classId} child={child} weekOf={ledger.data.weekOf} chapters={chapters} />
+        <ChildDetails classId={classId} child={child} weekOf={ledger.data.weekOf} past={past !== null} chapters={chapters} />
       ) : ledger.data ? (
         <p className="px-4 py-6 text-body">{t('missed.child.missing')}</p>
       ) : null}
@@ -60,11 +63,13 @@ function ChildDetails({
   classId,
   child,
   weekOf,
+  past,
   chapters,
 }: {
   classId: string
   child: LedgerChild
   weekOf: string
+  past: boolean
   chapters: Chapter[]
 }) {
   const { t, i18n } = useTranslation()
@@ -95,9 +100,9 @@ function ChildDetails({
 
       <section aria-labelledby="this-week" className="flex flex-col gap-3">
         <h2 id="this-week" className="text-caption font-bold text-ink-muted">
-          {t('missed.child.thisWeek')}
+          {past ? t('schoolDate.weekOf', { date: shortDate(weekOf, i18n.language) }) : t('missed.child.thisWeek')}
         </h2>
-        {!away && events.length === 0 && <p className="text-body">{t('missed.child.none')}</p>}
+        {!away && events.length === 0 && <p className="text-body">{t(past ? 'pastWeek.missedNone' : 'missed.child.none')}</p>}
         {away && (
           <div className="card flex flex-col gap-2 p-3">
             {daysAway > 0 && (
@@ -145,23 +150,25 @@ function ChildDetails({
       </section>
 
       {/* T-98: deleting is rare and final, so it sits under More; it still asks first (FR-15). */}
-      <details className="mt-2 border-t border-divider pt-2">
-        <summary className="flex min-h-target cursor-pointer items-center gap-1 text-label text-primary-strong">
-          {t('missed.child.more')}
-        </summary>
-        <section aria-labelledby="child-data" className="flex flex-col gap-2 pt-2">
-          <h2 id="child-data" className="text-caption font-bold text-ink-muted">
-            {t('missed.child.dataHeading')}
-          </h2>
-          <button
-            type="button"
-            onClick={() => setDeleting(true)}
-            className="min-h-target w-full rounded-button border-2 border-error bg-surface px-4 text-label text-error"
-          >
-            {t('missed.child.delete', { name: child.firstName })}
-          </button>
-        </section>
-      </details>
+      {!past && (
+        <details className="mt-2 border-t border-divider pt-2">
+          <summary className="flex min-h-target cursor-pointer items-center gap-1 text-label text-primary-strong">
+            {t('missed.child.more')}
+          </summary>
+          <section aria-labelledby="child-data" className="flex flex-col gap-2 pt-2">
+            <h2 id="child-data" className="text-caption font-bold text-ink-muted">
+              {t('missed.child.dataHeading')}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setDeleting(true)}
+              className="min-h-target w-full rounded-button border-2 border-error bg-surface px-4 text-label text-error"
+            >
+              {t('missed.child.delete', { name: child.firstName })}
+            </button>
+          </section>
+        </details>
+      )}
 
       {deleting && <DeleteDialog classId={classId} child={child} onClose={() => setDeleting(false)} />}
     </div>

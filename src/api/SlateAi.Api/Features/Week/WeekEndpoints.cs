@@ -41,7 +41,8 @@ public static class WeekEndpoints
             .WithSummary("Plan a recap or skip it this week (T6 nudge)")
             .WithDescription(
                 "Change = send again. Replaying the same clientRequestId changes nothing. 409 when the week has no " +
-                "nudge or lessonId isn't the nudge's lesson (the week changed since she looked). Returns the week.");
+                "nudge or lessonId isn't the nudge's lesson (the week changed since she looked). 400 for a past week: it " +
+                "can only be looked at (T-170). Returns the week.");
         return app;
     }
 
@@ -88,6 +89,11 @@ public static class WeekEndpoints
         if (weekOf > SchoolClock.Today(clock))
         {
             return FutureWeek();
+        }
+
+        if (PastWeek.Is(date, SchoolClock.Today(clock)))
+        {
+            return PastWeek.ReadOnly();
         }
 
         if (await WeekAsync(classId, weekOf, ledger, store, curricula, clock, cancellationToken) is not { } week)

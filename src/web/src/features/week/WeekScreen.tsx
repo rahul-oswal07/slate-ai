@@ -10,10 +10,11 @@ import { type WeekSummary, weekSummary } from '../missed/levels'
 import { useLedger } from '../missed/useLedger'
 import { LEVEL_LOOK } from '../today/levelLook'
 import { useSchoolToday } from '../today/schoolDate'
+import { usePastWeek } from '../today/usePastWeek'
 import { formatSchoolTime } from '../today/schoolTime'
 import type { ReturnSpeed, Week, WeekReasons } from './types'
 import { StarsCard } from './StarsCard'
-import { nudgeText } from './weekText'
+import { nudgeText, pastNudgeText } from './weekText'
 import { useDecide, useWeek } from './useWeek'
 import { BackToToday, SchoolDateNav } from '../../app/SchoolDateNav'
 
@@ -31,28 +32,30 @@ function weekRange(from: string, to: string, language: string) {
  * T6 Week (FR-22, FR-21, FR-13): how quickly absent children came back this week and last, the families' reasons,
  * and the pacing nudge. Every number is counted in code from attendance; no AI on this screen. Teacher only.
  * The head teacher's view (T-99, G2, G5): one headline, then the chart; rows that would say 0 are hidden; stars fold.
+ * Every class can look back a week at a time, read-only (T-170).
  */
 export function WeekScreen() {
   const { t, i18n } = useTranslation()
   const headingRef = useFocusOnMount<HTMLHeadingElement>()
   const classId = useClassId()
   const today = useSchoolToday()
-  const query = useWeek(classId, today)
+  const { week: past } = usePastWeek()
+  const query = useWeek(classId, past ?? today)
   const chapters = useCurriculum().data?.chapters ?? []
   const week = query.data
   // The headline's counts come from the ledger for the same school day (T-99, D-130); without it, no headline.
-  const ledger = useLedger(classId).data
+  const ledger = useLedger(classId, past).data
   const summary = ledger ? weekSummary(ledger) : null
 
   return (
     <section aria-labelledby="week-title" className="flex flex-col gap-4 px-4 py-4">
       <div>
         <h1 id="week-title" ref={headingRef} tabIndex={-1} className="text-title">
-          {t('week.title')}
+          {t(past ? 'pastWeek.weekTitle' : 'week.title')}
         </h1>
         {week && (
           <p className="text-caption text-ink-muted">
-            {/* The demo can step a week back or pick a day here (T-134); otherwise just the range. */}
+            {/* Arrows to look back (T-170); the demo can also act as a past day here (T-134). */}
             <SchoolDateNav mode="week">{weekRange(week.from, week.to, i18n.language)}</SchoolDateNav>
           </p>
         )}
@@ -79,16 +82,20 @@ export function WeekScreen() {
       ) : week ? (
         <>
           {week.empty ? (
-            <p className="rounded-card border-[1.5px] border-edge bg-surface p-4 text-body-lg">{t('week.empty')}</p>
+            <p className="rounded-card border-[1.5px] border-edge bg-surface p-4 text-body-lg">{t(past ? 'pastWeek.noAbsences' : 'week.empty')}</p>
           ) : (
             <>
               {summary && summary.away > 0 && <Headline summary={summary} />}
-              <ReturnSpeedCard week={week} />
+              <ReturnSpeedCard week={week} past={past !== null} />
               <ReasonsCard reasons={week.reasons} />
             </>
           )}
-          <StarsCard stars={week.stars} />
-          <Pacing classId={classId} date={today} week={week} chapters={chapters} />
+          <StarsCard stars={week.stars} past={past !== null} />
+          {past ? (
+            <PastPacing week={week} chapters={chapters} />
+          ) : (
+            <Pacing classId={classId} date={today} week={week} chapters={chapters} />
+          )}
           <p className="text-caption text-ink-muted">{t('week.footer')}</p>
         </>
       ) : null}
@@ -145,8 +152,10 @@ const BUCKETS = [
 ] as const satisfies readonly (readonly [string, keyof ReturnSpeed])[]
 
 /** Headline, sentence, side-by-side bars and a screen-reader table, all from the same counts (B-06, B-09). */
-function ReturnSpeedCard({ week }: { week: Week }) {
+function ReturnSpeedCard({ week, past }: { week: Week; past: boolean }) {
   const { t } = useTranslation()
+  const thisLabel = t(past ? 'pastWeek.thatWeek' : 'week.thisWeek')
+  const lastLabel = t(past ? 'pastWeek.weekBefore' : 'week.lastWeek')
   const { thisWeek, lastWeek } = week
   const max = Math.max(1, ...BUCKETS.flatMap(([, key]) => [thisWeek[key] as number, lastWeek[key] as number]))
   // T-99: a length nobody was away for, this week or last, is not drawn (the headline and sentence still add up).
@@ -162,18 +171,18 @@ function ReturnSpeedCard({ week }: { week: Week }) {
         </span>
         <span className="text-caption text-ink-muted">
           {lastWeek.total > 0
-            ? t('week.sentence', { lastWithin: lastWeek.backWithinTwoDays, lastTotal: lastWeek.total })
-            : t('week.sentenceLastNone')}
+            ? t(past ? 'pastWeek.sentence' : 'week.sentence', { lastWithin: lastWeek.backWithinTwoDays, lastTotal: lastWeek.total })
+            : t(past ? 'pastWeek.sentenceNone' : 'week.sentenceLastNone')}
         </span>
       </p>
 
       <div aria-hidden="true" className="flex flex-col gap-2">
         <p className="flex gap-4 text-caption text-ink-muted">
           <span className="flex items-center gap-1">
-            <span className="inline-block size-3 rounded-sm bg-primary" /> {t('week.thisWeek')}
+            <span className="inline-block size-3 rounded-sm bg-primary" /> {thisLabel}
           </span>
           <span className="flex items-center gap-1">
-            <span className="inline-block size-3 rounded-sm border border-border bg-panel" /> {t('week.lastWeek')}
+            <span className="inline-block size-3 rounded-sm border border-border bg-panel" /> {lastLabel}
           </span>
         </p>
         {buckets.map(([label, key]) => (
@@ -192,8 +201,8 @@ function ReturnSpeedCard({ week }: { week: Week }) {
         <thead>
           <tr>
             <th scope="col">{t('week.daysAway')}</th>
-            <th scope="col">{t('week.thisWeek')}</th>
-            <th scope="col">{t('week.lastWeek')}</th>
+            <th scope="col">{thisLabel}</th>
+            <th scope="col">{lastLabel}</th>
           </tr>
         </thead>
         <tbody>
@@ -256,6 +265,23 @@ function ReasonsCard({ reasons }: { reasons: WeekReasons }) {
         ))}
       </ul>
       <p className="text-caption text-ink-muted">{t('week.private')}</p>
+    </section>
+  )
+}
+
+/** A past week's nudge and what she chose then (T-170): to look at only, no buttons. */
+function PastPacing({ week, chapters }: { week: Week; chapters: Chapter[] }) {
+  const { t, i18n } = useTranslation()
+  if (!week.nudge) {
+    return null
+  }
+  return (
+    <section aria-labelledby="nudge-title" className="flex flex-col gap-2 rounded-card border-[1.5px] border-edge bg-surface p-4">
+      <h2 id="nudge-title" className="text-title">
+        {t('pastWeek.nudgeTitle')}
+      </h2>
+      <p className="text-body">{pastNudgeText(t, week.nudge, chapters, i18n.language)}</p>
+      <p className="text-caption text-ink-muted">{t(`pastWeek.decision.${week.decision ?? 'none'}`)}</p>
     </section>
   )
 }

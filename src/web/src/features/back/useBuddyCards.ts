@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, NetworkError } from '../../api/client'
 import { db, saveSnapshot } from '../../offline/db'
-import type { BuddyCard, BuddyCards } from './types'
+import type { BuddyCard, BuddyCards, BuddyWeek } from './types'
 
 export const buddyKey = (classId: string, date: string) => ['buddy-cards', classId, date] as const
 
@@ -24,6 +24,29 @@ export function useBuddyCards(classId: string, date: string) {
       }
     },
     enabled: classId !== '',
+    retry: false,
+  })
+}
+
+/** A past week's cards, by the day each child came back (T-170), to look at only. Offline, the last snapshot. */
+export function useBuddyWeek(classId: string, week: string | null) {
+  return useQuery({
+    queryKey: ['buddy-week', classId, week],
+    queryFn: async () => {
+      const key = `buddy-week:${classId}:${week}`
+      try {
+        const cards = await api<BuddyWeek>(`/api/classes/${classId}/buddy-cards/week/${week}`)
+        await saveSnapshot(key, cards)
+        return cards
+      } catch (error) {
+        const snapshot = error instanceof NetworkError ? await db.snapshots.get(key) : undefined
+        if (!snapshot) {
+          throw error
+        }
+        return { ...(snapshot.value as BuddyWeek), savedAt: snapshot.savedAt }
+      }
+    },
+    enabled: classId !== '' && week !== null,
     retry: false,
   })
 }

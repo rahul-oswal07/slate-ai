@@ -9,6 +9,7 @@ import type { Chapter } from '../lessons/types'
 import { useCurriculum } from '../lessons/useLessons'
 import { LevelTag } from '../today/LevelTag'
 import { useSchoolToday } from '../today/schoolDate'
+import { usePastWeek } from '../today/usePastWeek'
 import { formatSchoolTime } from '../today/schoolTime'
 import { type Level, useTodaysAnswers } from '../today/useTodaysAnswers'
 import { dayName, lessonNames, thisWeek } from './ledgerText'
@@ -29,7 +30,8 @@ export function MissedScreen() {
   const { t, i18n } = useTranslation()
   const headingRef = useFocusOnMount<HTMLHeadingElement>()
   const classId = useClassId()
-  const ledger = useLedger(classId)
+  const { week: past, search } = usePastWeek()
+  const ledger = useLedger(classId, past)
   const chapters = useCurriculum().data?.chapters ?? []
   const [params, setParams] = useSearchParams()
   const view = params.get('view') === 'lesson' ? 'lesson' : 'child'
@@ -37,7 +39,7 @@ export function MissedScreen() {
   const data = ledger.data
   // Today's picture question level per child (T-92), the same as on Today.
   const answers = useTodaysAnswers(classId, useSchoolToday()).data
-  const levels = new Map<string, Level>((answers?.rows ?? []).map((r) => [r.childId, r.level]))
+  const levels = new Map<string, Level>((past ? [] : (answers?.rows ?? [])).map((r) => [r.childId, r.level]))
 
   const set = (key: 'view' | 'filter', value: string | null) =>
     setParams(
@@ -54,6 +56,7 @@ export function MissedScreen() {
     )
 
   const empty = data && data.lessons.length === 0 && data.children.every((c) => c.missedLessons.length === 0)
+  const emptyPast = past && data && data.lessons.length === 0 && data.children.every((c) => c.daysAwayThisWeek === 0)
 
   return (
     <section aria-labelledby="missed-title" className="flex flex-col gap-4 px-4 py-4">
@@ -81,7 +84,9 @@ export function MissedScreen() {
             {t('common.tryAgain')}
           </button>
         </div>
-      ) : empty ? (
+      ) : emptyPast ? (
+        <p className="rounded-card border-[1.5px] border-edge bg-surface p-4 text-body-lg">{t('pastWeek.missedNone')}</p>
+      ) : empty && !past ? (
         <div className="flex flex-col items-center gap-3 py-8 text-center">
           <Icon name="list" size={56} className="text-ink-muted" />
           <h2 className="text-title">{t('missed.emptyTitle')}</h2>
@@ -117,6 +122,8 @@ export function MissedScreen() {
               data={data}
               levels={levels}
               everyone={everyone}
+              past={past !== null}
+              search={search}
               onFilter={(all) => set('filter', all ? 'all' : null)}
             />
           ) : (
@@ -134,11 +141,16 @@ function ByChild({
   data,
   levels,
   everyone,
+  past,
+  search,
   onFilter,
 }: {
   data: Ledger
   levels: Map<string, Level>
   everyone: boolean
+  past: boolean
+  /** Keeps the past week on the child's own page (T-170). */
+  search: string
   onFilter: (all: boolean) => void
 }) {
   const { t } = useTranslation()
@@ -159,7 +171,7 @@ function ByChild({
                 everyone === all ? 'bg-primary text-on-primary' : 'bg-surface text-ink'
               }`}
             >
-              {all ? t('missed.filterAll', { n: data.children.length }) : t('missed.filterWeek', { n: absent.length })}
+              {all ? t('missed.filterAll', { n: data.children.length }) : t(past ? 'pastWeek.filter' : 'missed.filterWeek', { n: absent.length })}
             </button>
           ))}
         </div>
@@ -168,7 +180,7 @@ function ByChild({
           child view, one chip each. */}
       <div className="overflow-hidden rounded-button border-2 border-border bg-surface">
         <table className="w-full table-fixed text-left">
-          <caption className="sr-only">{t('missed.table.caption')}</caption>
+          <caption className="sr-only">{t(past ? 'pastWeek.missedCaption' : 'missed.table.caption')}</caption>
           <thead>
             <tr className="text-caption text-ink-muted">
               <th scope="col" className="py-2 pr-1 pl-3 font-normal">
@@ -190,6 +202,7 @@ function ByChild({
               <ChildRow
                 key={child.childId}
                 child={child}
+                search={search}
                 lessons={thisWeek(child, data.weekOf).length}
                 // The catch-up's level for this week's missed lessons (D-130); else today's picture question (T-92).
                 level={childLevel(child, data.weekOf) ?? levels.get(child.childId) ?? null}
@@ -202,13 +215,13 @@ function ByChild({
   )
 }
 
-function ChildRow({ child, lessons, level }: { child: LedgerChild; lessons: number; level: Level | null }) {
+function ChildRow({ child, search, lessons, level }: { child: LedgerChild; search: string; lessons: number; level: Level | null }) {
   const { t } = useTranslation()
   return (
     <tr className="border-t border-divider">
       <th scope="row" className="py-1 pr-1 pl-3 text-left align-middle font-normal">
         <Link
-          to={`/missed/${child.childId}`}
+          to={`/missed/${child.childId}${search}`}
           className="flex min-h-target items-center gap-0.5 rounded-sm text-label text-primary-strong underline underline-offset-4"
         >
           <span className="min-w-0 break-words">{child.firstName}</span>

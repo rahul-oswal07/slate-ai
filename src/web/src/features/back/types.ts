@@ -20,4 +20,7 @@ export type BuddyCard = {
   done: boolean
 }
 
+/** GET …/buddy-cards/week/{date} (T-170): the days of that week when a child came back. */
+export type BuddyWeek = { weekOf: string; days: { date: string; cards: BuddyCard[] }[]; savedAt?: number }
+
 export type BuddyCards = { date: string; cards: BuddyCard[]; savedAt?: number }
