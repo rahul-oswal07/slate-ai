@@ -83,6 +83,8 @@ describe('a family page without data (T-179)', () => {
     await userEvent.click(await screen.findByRole('button', { name }))
     await userEvent.click(screen.getByRole('button', { name: 'This one, send' }))
   }
+  /** The line on the page. The screen-reader announcement has the same words, comes 50 ms later and stays. */
+  const waitingLine = { selector: 'output span' }
   const backOnline = async () => {
     online = true
     await act(async () => void window.dispatchEvent(new Event('online')))
@@ -116,7 +118,7 @@ describe('a family page without data (T-179)', () => {
     const first = renderApp(`/p/${token}?step=3`)
     await choose('3 bundles of ten, 5 loose sticks')
     expect(await screen.findByText('Your answer')).toBeInTheDocument()
-    expect(await screen.findByText(/^Waiting to send\./)).toBeInTheDocument()
+    expect(await screen.findByText(/^Waiting to send\./, waitingLine)).toBeInTheDocument()
     first.unmount()
 
     renderApp(`/p/${token}?step=3`)
@@ -127,7 +129,7 @@ describe('a family page without data (T-179)', () => {
     expect(sent).toEqual([])
 
     await backOnline()
-    await waitFor(() => expect(screen.queryByText(/^Waiting to send\./)).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText(/^Waiting to send\./, waitingLine)).not.toBeInTheDocument())
     await backOnline()
     expect(sent.map((s) => s.body.choiceId)).toEqual([0, 1])
     expect(new Set(sent.map((s) => s.body.clientRequestId)).size).toBe(2)
@@ -155,7 +157,7 @@ describe('a family page without data (T-179)', () => {
     online = false
     renderApp(`/p/${token}?step=3`)
     await choose('3 bundles of ten, 5 loose sticks')
-    await screen.findByText(/^Waiting to send\./)
+    await screen.findByText(/^Waiting to send\./, waitingLine)
     page = catchUp({ answered: true, locked: true, choiceId: 2 }) // both tries used on the family's other phone
     fakeApi({ [`GET /api/p/${token}`]: () => ({ status: 200, body: page }), [`POST /api/p/${token}/answer`]: () => ({ status: 409 }) })
     await backOnline()
