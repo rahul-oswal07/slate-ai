@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built, not merged |
+| Status | Done (#407) |
 | Issue | #353 |
 | Owner | R |
 | Screens | T9-sign-in |
