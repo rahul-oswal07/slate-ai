@@ -103,6 +103,20 @@ describe('LoginScreen', () => {
     expect(localStorage.getItem('slate.teacher')).toBeNull()
   })
 
+  it('Forgot PIN says who can give a new one, and never asks for more (T-175)', async () => {
+    const calls = fakeApi({ 'GET /api/me': () => ({ status: 401 }) })
+    renderApp('/login')
+
+    const ask = await screen.findByRole('button', { name: 'Forgot PIN?' })
+    expect(ask).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText(/Ask your school’s admin/)).not.toBeVisible()
+    await userEvent.click(ask)
+
+    expect(ask).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText(/Ask your school’s admin/)).toBeVisible()
+    expect(calls.every((c) => c.key === 'GET /api/me')).toBe(true)
+  })
+
   it('locked out: says when to try again', async () => {
     fakeApi({
       'GET /api/me': () => ({ status: 401 }),

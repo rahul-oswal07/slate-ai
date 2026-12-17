@@ -337,6 +337,37 @@ public sealed class AuthEndpointTests
     }
 
     [Fact]
+    public async Task Wrong_pins_lock_an_unknown_phone_like_a_known_one_so_the_lock_tells_nothing()
+    {
+        // T-175: only a real number used to lock, so five tries said whether a phone has an account.
+        await using var factory = Create();
+        using var client = factory.CreateHttpsClient();
+
+        async Task<List<string>> TriesAsync(string phone)
+        {
+            var answers = new List<string>();
+            for (var i = 0; i < AuthEndpoints.MaxPinAttempts + 1; i++)
+            {
+                var response = await SignInAsync(client, phone, "9999");
+                answers.Add($"{(int)response.StatusCode} {(await response.Content.ReadAsStringAsync(Ct))}");
+            }
+
+            return answers;
+        }
+
+        var known = await TriesAsync(Phone);
+        var unknown = await TriesAsync("9111111111");
+
+        Assert.StartsWith("429", known[^1]);
+        Assert.Equal(known, unknown);
+
+        // Both open again at the same time, with a fresh set of tries.
+        _clock.Now = Now + AuthEndpoints.PinLockout;
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SignInAsync(client, "9111111111", "9999")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await SignInAsync(client, Phone, "9999")).StatusCode);
+    }
+
+    [Fact]
     public async Task She_changes_her_own_pin_and_only_this_phone_stays_signed_in()
     {
         await using var factory = Create();
