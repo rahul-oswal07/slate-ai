@@ -5,4 +5,10 @@ public sealed class ClassTeacher
 {
     public Guid ClassId { get; set; }
     public Guid TeacherId { get; set; }
+
+    /// <summary>When she last opened Today for this class (T-164, D-53).</summary>
+    public DateTimeOffset? TodayOpenedAt { get; set; }
+
+    /// <summary>When she last opened it on an earlier day than <see cref="TodayOpenedAt"/>, so a reload keeps the same window.</summary>
+    public DateTimeOffset? TodayOpenedBefore { get; set; }
 }

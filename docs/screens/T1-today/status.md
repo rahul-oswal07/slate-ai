@@ -9,6 +9,7 @@ Spec: [`spec.md`](spec.md)
 - **Holiday (T-163, D-134):** on a day of the school calendar (`/admin/calendar`) the attendance card says which holiday it is and its last day, and the steps, the next-step button, the recap reminder and the lesson card are hidden. "My class has school today" opens the register; once marked, the day is an ordinary one. Offline, the card comes from the saved copy of the day.
 - **Attendance:** a simulated SATS register arrives at 9:00 (retry 2 pm). The teacher's marking wins over a late feed, and the register works offline through the Dexie outbox (T-12, D-69).
 - There is a day strip (T-49).
+- **Since yesterday** (T-164, D-53): under the next-step button, what families did since she last opened Today for this class, and at least since the previous school day began: answers with their level, reasons for absence, stopped messages. The latest first, four rows and **See all**; each opens that child on Missed, in that week. No card when nothing happened. Today's own answers stay in the answers table. The window is kept per teacher and class and doesn't move when she reloads the same day.
 - **One next step:** under the day strip, one primary button follows the day: Record today's lesson → Confirm today's lesson → Check today's message → See answers. Every other button on Today is secondary. Nothing shows when there is nothing to do now (T-96).
 - Once the lesson is confirmed, the mic is outlined rather than the amber hero, unless she came back with Re-record (T-96).
 - **Lesson:** recorded as a voice note, with an optional photo, or picked from the list; confirmed on [T2 Lesson confirm](../T2-lesson-confirm/status.md). "Add a photo of the page" and "Pick from the list" sit side by side as outlined tiles (part of T-96).
@@ -29,6 +30,8 @@ Spec: [`spec.md`](spec.md)
 ## Known gaps and drafts
 
 - SATS is simulated.
+- "Since yesterday" shows catch-ups that were answered, not ones only opened: opens aren't recorded (D-36).
+- Its event lines, and all its te, ta and hi strings, are drafts for Monika; **See all** unfolds the list instead of opening Missed as her card says (T-164).
 - The record card's one-line lesson strings in kn, te, ta and hi are drafts for Monika (T-114).
 - The design card is not updated for T-108, T-109 or T-114, or for T-109 (the gear left the title row; Settings is in the header's profile menu) (Monika's file).
 - The design card is not updated for T-96's next-step button or outlined mic (Monika's file).

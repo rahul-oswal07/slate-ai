@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Proposed |
+| Status | Done (#427) |
 | Issue | #342 |
 | Owner | R |
 | Screens | T1-today |
@@ -34,3 +34,8 @@ Each line links to where it's shown in full. Counts are worked out in code.
 ## Notes
 
 - 27 Nov 2026: proposed.
+- 17 Dec 2026: built in `Features/SinceYesterday/` and `features/today/SinceYesterdayCard.tsx`. `GET …/since-yesterday` only reads; the app then notes the open with `POST …/since-yesterday/opened`, which moves tomorrow's window, never today's. While the demo acts as a past day nothing is noted.
+- 17 Dec 2026: the previous school day skips Sundays, second Saturdays and the calendar's holidays (T-163); the demo class has school every day (D-84).
+- 17 Dec 2026: **catch-ups "opened" are not shown** [CONFIRM: Rahul]. Nothing records an open, and D-36 says listens aren't tracked; showing them would mean starting to track families. Answered ones are shown.
+- 17 Dec 2026: **See all** unfolds the list on Today. The design card sends it to Missed, but Missed has no list of updates to land on.
+- 17 Dec 2026: the window, levels, a replayed open and six days away checked against a local Postgres. Not looked at in a browser; left: 360 px screenshots and axe; strings are drafts for Monika.

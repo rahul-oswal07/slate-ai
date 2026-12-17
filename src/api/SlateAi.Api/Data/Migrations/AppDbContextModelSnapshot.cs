@@ -608,6 +608,12 @@ namespace SlateAi.Api.Data.Migrations
                     b.Property<Guid>("TeacherId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("TodayOpenedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("TodayOpenedBefore")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("ClassId", "TeacherId");
 
                     b.HasIndex("TeacherId");
