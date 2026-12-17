@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Built, not merged |
+| Status | Done (#414) |
 | Issue | #348 |
 | Owner | R |
 | Screens | T4-missed-lessons, T5-back-today, T6-week |
