@@ -374,4 +374,23 @@ describe('PackageScreen', () => {
     expect(screen.getByRole('alert')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Withdraw (until 6 pm)' })).not.toBeInTheDocument()
   })
+
+  it('shows the picture question as the family reads it: a sum alone, other questions with their sentence (T-187)', async () => {
+    const asked = pkg({
+      check: { ...pkg().check, question: '246 · 642 · 624', options: [246, 642, 624], correctIndex: 1, prompt: 'ఏది పెద్ద సంఖ్య?' },
+    })
+    let current = pkg()
+    setup(() => current)
+    const { unmount } = renderApp('/approve/pkg-te')
+    await userEvent.click(await screen.findByRole('button', { name: 'Picture question' }))
+    expect(screen.getByText('434 − 171 = ?')).toBeInTheDocument()
+    expect(screen.queryByText('Which picture?')).not.toBeInTheDocument()
+    unmount()
+
+    current = asked
+    renderApp('/approve/pkg-te')
+    await userEvent.click(await screen.findByRole('button', { name: 'Picture question' }))
+    expect(await screen.findByText('ఏది పెద్ద సంఖ్య?')).toHaveAttribute('lang', 'te')
+    expect(screen.getByText('246 · 642 · 624')).toBeInTheDocument()
+  })
 })

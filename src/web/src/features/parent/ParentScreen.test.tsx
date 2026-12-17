@@ -325,4 +325,23 @@ describe('ParentScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Ravi’s lesson' })).toBeInTheDocument()
   })
+
+  it('P3: the sum shows once, as code wrote it, not again in the AI sentence (T-187)', async () => {
+    const check = { question: '103 + 463', prompt: 'Which picture shows 103 + 463?', options: [{ id: 0, number: 35 }, { id: 1, number: 25 }] }
+    setup(() => page({ check }))
+    renderApp(`/p/${token}?step=3`)
+
+    expect(await screen.findByText('103 + 463 = ?')).toBeInTheDocument()
+    expect(screen.getAllByText(/103 \+ 463/)).toHaveLength(1)
+    expect(screen.getByText('Ravi, tap the right picture')).toBeInTheDocument()
+  })
+
+  it('P3: a question that is only numbers keeps the sentence that says what is asked (T-187)', async () => {
+    const check = { question: '246 · 642 · 624', prompt: 'Which picture shows the biggest number?', options: [{ id: 0, number: 35 }, { id: 1, number: 25 }] }
+    setup(() => page({ check }))
+    renderApp(`/p/${token}?step=3`)
+
+    expect(await screen.findByText('Which picture shows the biggest number?')).toBeInTheDocument()
+    expect(screen.getByText('246 · 642 · 624')).toBeInTheDocument()
+  })
 })

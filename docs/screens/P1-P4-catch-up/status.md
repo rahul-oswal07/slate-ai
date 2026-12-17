@@ -13,12 +13,13 @@ Spec: [`spec.md`](spec.md)
 - Every step has Back (but Listen) and its title in one row, then the teacher line; a reopened link starts at Listen; Back from Done opens the answer page (T-116).
 - Listen shows the teacher's note under the teacher line when she wrote one, as she typed it (T-103).
 - The activity page links the lesson's video when it has one, before Next (T-103).
+- The question shows the sum once, as code wrote it. Only place value and biggest/smallest questions also show A3's sentence, which she sees on Approve too (T-187).
 - When her greeting is gone (she withdrew her consent or recorded another one), Listen starts with the computer voice and the lesson (T-172).
 - The page carries only what she approved at its version; a section she removed (video, note) is not shown (T-103).
 
 ## Known gaps and drafts
 
-- Not changed: the sum shows twice on the catch-up's question (in A3's sentence and as "103 + 463 = ?" under it).
+- A3 still writes a sentence for every picture question; for sums it is not shown (T-187).
 
 ## Open tasks
 

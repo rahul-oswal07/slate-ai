@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCurriculum } from '../lessons/useLessons'
-import { sumQuestion } from '../parent/sumQuestion'
+import { checkQuestion, needsSentence } from '../parent/sumQuestion'
 import { lessonNames } from './packageText'
 import { SegmentPlayer } from './SegmentPlayer'
 import { SECTION_ORDER, type SectionKind } from './sectionKinds'
@@ -96,7 +96,13 @@ function Body({ kind, pkg }: { kind: SectionKind; pkg: CatchUpPackage }) {
           <p className="text-caption text-ink-muted">
             {t('approve.sections.tests', { lesson: lessonNames(chapters, [pkg.check.competencyId], i18n.language)[0] })}
           </p>
-          <p className="text-title">{sumQuestion(pkg.check.question)}</p>
+          {/* As the family reads it (T-187): the sentence only where the numbers alone don't say what is asked. */}
+          {pkg.check.prompt && needsSentence(pkg.check.question) && (
+            <p lang={pkg.language} className="text-body">
+              {pkg.check.prompt}
+            </p>
+          )}
+          <p className="text-title">{checkQuestion(pkg.check.question)}</p>
           <ul className="flex gap-2" aria-label={t('approve.pkg.options')}>
             {pkg.check.options.map((option, i) => (
               <li

@@ -4,7 +4,7 @@ import { useAnnounce } from '../../components/useAnnounce'
 import { PrimaryButton, SecondaryButton } from './ParentParts'
 import { Sticks } from './Sticks'
 import { sticksText } from './sticksText'
-import { checkQuestion } from './sumQuestion'
+import { checkQuestion, needsSentence } from './sumQuestion'
 import type { ParentCatchUp } from './types'
 import { useAnswer } from './useParentPage'
 
@@ -53,6 +53,7 @@ export function AnswerStep({ token, page, onNext }: { token: string; page: Paren
   }
 
   const sending = answer.isPending
+  const sentence = needsSentence(check.question) ? check.prompt : null
   function send() {
     if (chosen === null) {
       return
@@ -69,8 +70,8 @@ export function AnswerStep({ token, page, onNext }: { token: string; page: Paren
 
   return (
     <div className="flex flex-col gap-4">
-      <p lang={check.prompt ? page.language : undefined} className="text-center text-title font-extrabold">
-        {check.prompt ?? t('parent.answer.prompt', { child: page.childName })}
+      <p lang={sentence ? page.language : undefined} className="text-center text-title font-extrabold">
+        {sentence ?? t('parent.answer.prompt', { child: page.childName })}
       </p>
       <p className="text-center text-display font-extrabold">{checkQuestion(check.question)}</p>
       <ul aria-label={t('parent.answer.options')} className="flex flex-col gap-3">
