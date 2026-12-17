@@ -1,17 +1,20 @@
 using Microsoft.Extensions.Options;
 using SlateAi.Api.Features.Attendance.Source;
+using SlateAi.Api.Features.Holidays;
 
 namespace SlateAi.Api.Features.Attendance;
 
 /// <summary>
 /// Loads a day's register, fetching it from the attendance source first when it is due and nothing from SATS is
 /// stored yet (D-45, D-69). Used by Today and by the 6 pm evening-message job, so the job finds the register
-/// even when nobody opened Today.
+/// even when nobody opened Today. On a holiday of the school calendar nothing is fetched (D-134): with no register it is
+/// not a school day, so no message is made and the ledger, the star and Week don't count it.
 /// </summary>
 public sealed class AttendanceDayLoader(
     IAttendanceStore store,
     IAttendanceSource source,
     SatsDemoHolds holds,
+    IHolidayStore holidays,
     IOptions<SatsOptions> options,
     TimeProvider clock)
 {
@@ -26,8 +29,10 @@ public sealed class AttendanceDayLoader(
 
         var now = clock.GetUtcNow();
         var rows = await store.GetDayAsync(classId, date, cancellationToken);
-        var noSchool = false;
-        var satsDue = now >= SchoolClock.At(date, options.Value.ArrivesAt) && !holds.IsHeld(classId, date);
+        var holiday = await holidays.FindAsync(date, cancellationToken);
+        // The demo class has a register every day, holidays too (D-84).
+        var noSchool = holiday is not null && !options.Value.EveryDayClassIds.Contains(classId);
+        var satsDue = !noSchool && now >= SchoolClock.At(date, options.Value.ArrivesAt) && !holds.IsHeld(classId, date);
         if (satsDue && rows.All(r => r.SourcePresent is null))
         {
             switch (await source.FetchAsync(classId, date, roster, cancellationToken))
@@ -42,6 +47,6 @@ public sealed class AttendanceDayLoader(
             }
         }
 
-        return AttendanceDay.Describe(classId, date, roster, rows, noSchool, now, options.Value);
+        return AttendanceDay.Describe(classId, date, roster, rows, noSchool, now, options.Value, holiday);
     }
 }

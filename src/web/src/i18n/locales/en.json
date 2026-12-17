@@ -167,6 +167,12 @@
         "chip": "Still missing after 2 pm",
         "title": "Attendance didn’t come in today. Mark it here so tonight’s messages can go.",
         "action": "Mark attendance"
+      },
+      "holiday": {
+        "title": "Holiday: {{name}}",
+        "body": "No attendance or lesson to record, and no messages tonight.",
+        "until": "The last day is {{date}}. No attendance or lesson to record until then, and no messages.",
+        "open": "My class has school today"
       }
     },
     "lesson": {
@@ -939,7 +945,8 @@
       "aiCalls": "AI calls",
       "lessonFeedback": "Lesson feedback",
       "prompts": "Prompts and models",
-      "jobs": "Jobs"
+      "jobs": "Jobs",
+      "calendar": "School calendar"
     },
     "greetings": {
       "title": "Teacher greetings",
@@ -1033,7 +1040,8 @@
       "aiCalls": "Every call to Claude and Sarvam: what it cost, how long it took and what failed.",
       "lessonFeedback": "The lesson the AI matched for each voice note, and what the teacher confirmed. Download them to test the AI.",
       "prompts": "Which prompt version and AI model this server uses for each step. Read only.",
-      "jobs": "What the 6 pm job did, what each class's messages are waiting for tonight, and Run now."
+      "jobs": "What the 6 pm job did, what each class's messages are waiting for tonight, and Run now.",
+      "calendar": "Holidays and breaks for every class, set ahead."
     },
     "children": {
       "title": "Children and phone numbers",
@@ -1572,6 +1580,33 @@
         "templateNotApproved": "Nothing goes: the teacher hasn’t approved the evening message.",
         "lessonNotConfirmed": "Nothing goes yet: today’s lesson isn’t confirmed.",
         "noAttendance": "Nothing goes yet: there is no register today."
+      }
+    },
+    "calendar": {
+      "title": "School calendar",
+      "intro": "For every class. On these days Today doesn’t ask for attendance or a lesson, no messages go, and the day doesn’t count for the weekly star or missed lessons. Sundays and second Saturdays are already holidays.",
+      "add": "Add holiday",
+      "name": "Name",
+      "nameHint": "Teachers see it as you write it, e.g. Dasara.",
+      "from": "First day",
+      "to": "Last day (if more than one)",
+      "added": "Added.",
+      "coming": "Now and coming",
+      "past": "Past",
+      "none": "None.",
+      "range": "{{from}} to {{to}}",
+      "hasRegister_one": "{{count}} class already has attendance on these days. It stays, and those days count for that class.",
+      "hasRegister_other": "{{count}} classes already have attendance on these days. It stays, and those days count for them.",
+      "remove": "Remove",
+      "removeOne": "Remove {{name}}",
+      "keep": "Keep",
+      "confirm": "Remove {{name}}? Its days become school days again.",
+      "error": {
+        "name": "Write a name.",
+        "from": "Choose the first day.",
+        "to": "The last day must be on or after the first, and 120 days at most.",
+        "overlaps": "Another holiday already has one of these days.",
+        "failed": "Could not save. Try again."
       }
     }
   },

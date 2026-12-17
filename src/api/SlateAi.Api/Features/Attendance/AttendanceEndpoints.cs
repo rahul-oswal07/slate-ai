@@ -32,7 +32,8 @@ public static class AttendanceEndpoints
             .WithDescription(
                 "Fetches the simulated SATS register when it is due (after Attendance:Sats:ArrivesAt IST) and " +
                 "nothing from SATS is stored yet (D-45, D-69). status: sats | manual | waiting | missing (after the " +
-                "Attendance:Sats:RetryAt retry, D-67) | noSchool.");
+                "Attendance:Sats:RetryAt retry, D-67) | noSchool. On a holiday of the school calendar (T-163, D-134) nothing is fetched: noSchool, " +
+                "with holiday { name, to }, unless she marked a register herself.");
 
         app.MapPost("/api/classes/{classId:guid}/attendance", MarkAsync)
             .RequireClassOwner()

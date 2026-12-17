@@ -8,7 +8,9 @@ using SlateAi.Api.Features.Attendance.Source;
 using SlateAi.Api.Features.CatchUps;
 using SlateAi.Api.Features.Delivery;
 using SlateAi.Api.Features.EveningMessages;
+using SlateAi.Api.Features.Holidays;
 using SlateAi.Api.Features.Jobs;
+using SlateAi.Api.Tests.Features.Holidays;
 using SlateAi.Api.Features.LessonAudio;
 using SlateAi.Api.Features.TodaysMessage;
 using SlateAi.Api.Tests.Features.Attendance;
@@ -130,6 +132,29 @@ public sealed class JobEndpointTests
     }
 
     [Fact]
+    public async Task Nothing_goes_on_a_holiday()
+    {
+        Approve();
+        var holidays = new FakeHolidayStore();
+        holidays.Holidays.Add(new AdminHoliday(Guid.NewGuid(), "Dasara", Today, Today, 0));
+        var attendance = new FakeAttendanceStore(ClassId, [Asha.Id, NoForm.Id]);
+        await using var factory = Create(more: services =>
+        {
+            services.AddSingleton<IHolidayStore>(holidays);
+            services.AddSingleton<IAttendanceStore>(attendance);
+            services.AddSingleton<IAttendanceSource>(new EveryoneAwaySource());
+        });
+        using var client = factory.CreateAdminClient();
+
+        Assert.Equal(new JobOutcome(), (await RunAsync(client, SendJobs.Evening)).Outcome);
+        Assert.Empty(_store.Messages);
+
+        // The same evening without the holiday: the register comes in and the message goes.
+        holidays.Holidays.Clear();
+        Assert.Equal(1, (await RunAsync(client, SendJobs.Evening)).Outcome.Sent);
+    }
+
+    [Fact]
     public async Task The_minute_run_is_noted_and_a_worker_that_stopped_shows_as_stuck()
     {
         Approve();
@@ -199,7 +224,7 @@ public sealed class JobEndpointTests
         _store.ApproveAsync(ClassId, Guid.NewGuid(), Wording.Version, TeacherId, Ct).GetAwaiter().GetResult();
     }
 
-    private ApiFactory Create(bool scheduler = false) =>
+    private ApiFactory Create(bool scheduler = false, Action<IServiceCollection>? more = null) =>
         FakeApi.Create(
             services =>
             {
@@ -216,6 +241,7 @@ public sealed class JobEndpointTests
                 ])));
                 services.AddSingleton(Wording);
                 services.AddSingleton<TimeProvider>(_clock);
+                more?.Invoke(services);
                 if (scheduler)
                 {
                     // Says the jobs are on without starting the timer: the test runs them itself.
@@ -224,6 +250,13 @@ public sealed class JobEndpointTests
                         && d.ImplementationFactory?.Method.ReturnType == typeof(EveningSendWorker)));
                 }
             });
+
+    private sealed class EveryoneAwaySource : IAttendanceSource
+    {
+        public Task<SourceResult> FetchAsync(
+            Guid classId, DateOnly date, IReadOnlyList<RosterChild> roster, CancellationToken cancellationToken) =>
+            Task.FromResult<SourceResult>(new SourceResult.Arrived(roster.Select(c => c.Id).ToHashSet(), Ist(9, 0)));
+    }
 
     private sealed class NotYetSource : IAttendanceSource
     {

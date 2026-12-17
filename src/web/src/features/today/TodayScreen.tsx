@@ -64,6 +64,8 @@ export function TodayScreen() {
   const absent = day.data && (day.data.status === 'sats' || day.data.status === 'manual') ? day.data.absentChildIds.length : 0
   const done = confirmed.length > 0 && absent > 0
   const attendanceDone = day.data?.status === 'sats' || day.data?.status === 'manual'
+  // A holiday (T-163): no lesson to ask for and no steps to show, until she marks a register or has a lesson already.
+  const holiday = day.data?.status === 'noSchool' && day.data.holiday != null && !lesson.data?.lesson
   const satsTime =
     day.data?.status === 'sats' && day.data.receivedAt
       ? formatSchoolTime(day.data.receivedAt, i18n.language, date)
@@ -108,19 +110,21 @@ export function TodayScreen() {
       </div>
       <BackToToday />
 
-      <DayStrip
-        attendanceDone={attendanceDone}
-        attendanceTime={satsTime}
-        lessonDone={confirmed.length > 0}
-        tonightDone={(evening.data?.sent ?? 0) > 0}
-      />
+      {!holiday && (
+        <DayStrip
+          attendanceDone={attendanceDone}
+          attendanceTime={satsTime}
+          lessonDone={confirmed.length > 0}
+          tonightDone={(evening.data?.sent ?? 0) > 0}
+        />
+      )}
 
       {/* The one next step (T-96): the only primary button on Today. Waits for the lesson day, so Record never flashes. */}
-      {!editing && lesson.data && (
+      {!editing && !holiday && lesson.data && (
         <NextStepButton classId={classId} date={date} lessonStatus={lesson.data.lesson?.status ?? null} todays={todays} />
       )}
 
-      <RecapCard classId={classId} date={date} chapters={chapters} />
+      {!holiday && <RecapCard classId={classId} date={date} chapters={chapters} />}
 
       <GreetingCard />
 
@@ -164,7 +168,7 @@ export function TodayScreen() {
           <AttendanceCard day={day.data} onEdit={() => setEditing(true)} />
         ))}
 
-      {!editing && (
+      {!editing && !holiday && (
         <LessonCard
           classId={classId}
           date={date}
